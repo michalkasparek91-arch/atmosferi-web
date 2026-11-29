@@ -91,6 +91,9 @@
 /* ---------- Services: two image cards ---------- */
 .h-services__intro { margin-top: 22px; }
 .h-services__intro .f-small { grid-column: 2 / 4; }
+.h-services__all-link { display:inline-block; color:inherit; border-bottom:1px solid currentColor; text-decoration:none; margin-left:.55em; padding-bottom:2px; }
+.h-services__all-link:hover { color:#fff; }
+.h-services__all-link:focus-visible { outline:2px solid currentColor; outline-offset:4px; }
 .h-services { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); margin-top: clamp(56px, 6vw, 110px); padding-inline: var(--pad); }
 .h-service { grid-column: auto; grid-row: auto; min-height: clamp(460px, 42vw, 680px); }
 .h-service img { object-position: center; }
