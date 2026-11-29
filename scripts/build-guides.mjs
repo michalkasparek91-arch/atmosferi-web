@@ -12,6 +12,20 @@ const categories = [
   {id:'technical', name:'Technical Guides', eyebrow:'04 / Details', description:'Drawing-led coordination checks for architectural images and built details.', image:'demos/atmosferi-viz/img/14-library-front.jpg'}
 ];
 for (const category of categories) if (!fs.existsSync(category.image)) throw Error('Guides image not found: '+category.image);
+// Each editorial category has one useful next step to a real commercial service.
+// These static English links are crawlable without JavaScript; the guide-hub UI
+// selects localized destinations for Czech and German readers.
+const categoryServices = {
+  digital: {href:'websites-for-architects.html',label:'Explore architecture website services'},
+  visualisation: {href:'architectural-visualisation-services-for-architects.html',label:'Explore architectural visualisation services'},
+  development: {href:'property-development-websites-and-visualisations.html',label:'Explore residential development websites and CGI'},
+  technical: {href:'architectural-visualisation-services-for-architects.html',label:'Explore visualisation briefs and image production'}
+};
+for (const category of categories) {
+  const service = categoryServices[category.id];
+  if (!service || !fs.existsSync(service.href)) throw Error('Missing guides service destination for '+category.id);
+}
+
 const types = node => [node?.['@type']].flat().filter(Boolean);
 const groupFor = file => {
   if (/property-development|residential-development|interactive-floor-plans|apartment-|phased-development|public-consultation/.test(file)) return 'development';
@@ -67,7 +81,8 @@ const sections=categories.map(category=>{
     '<span class="guidehub-entry__link">Read guide <span aria-hidden="true">↗</span></span></a></article>'
   ).join('\n');
   return '<section class="guidehub-section wrap" id="'+category.id+'" data-guide-section aria-labelledby="'+category.id+'-title">'+
-    '<div class="guidehub-section__head"><div><span class="guidehub-eyebrow">'+escape(category.eyebrow)+'</span><h2 id="'+category.id+'-title">'+escape(category.name)+'</h2><p>'+escape(category.description)+'</p></div>'+
+    '<div class="guidehub-section__head"><div><span class="guidehub-eyebrow">'+escape(category.eyebrow)+'</span><h2 id="'+category.id+'-title">'+escape(category.name)+'</h2><p>'+escape(category.description)+'</p>'+ 
+    '<a class="guidehub-section__service" data-guide-service="'+category.id+'" hreflang="en" href="'+escape(categoryServices[category.id].href)+'">'+escape(categoryServices[category.id].label)+' ↗</a></div>'+
     '<span class="guidehub-section__count">'+items.length+' articles</span></div>'+
     '<div class="guidehub-entries">'+rows+'</div></section>';
 }).join('\n');
@@ -98,7 +113,7 @@ const page=[
   '<div class="guidehub-topics">'+cards+'</div></section>',
   '<div class="guidehub-tools wrap"><label for="guides-search">Find a guide</label><div class="guidehub-tools__row"><input id="guides-search" type="search" placeholder="Search topics, details, keywords…" autocomplete="off" data-guides-search aria-controls="guidehub-results"><span aria-live="polite" data-guide-count>'+articles.length+' guides</span></div></div>',
   '<div id="guidehub-results">'+sections+'</div><div class="guidehub-no-results wrap" data-guide-empty hidden>No matching guides. Try another term.</div>',
-  '<section class="guidehub-cta wrap"><span class="guidehub-eyebrow">A project in mind?</span><h2>Architecture deserves<br>clear presentation.</h2><a href="contact.html">Discuss your project ↗</a></section></main>',
+  '<section class="guidehub-cta wrap"><span class="guidehub-eyebrow">A project in mind?</span><h2>Architecture deserves<br>clear presentation.</h2><a href="contact.html?via=guides_hub">Discuss your project ↗</a></section></main>',
   '<footer class="guidehub-footer wrap"><div><a href="index.html" class="guidehub-footer__brand">atmosferi°</a><p>Architecture, digital presentation &amp; visualisation.</p></div>',
   '<nav aria-label="Footer navigation"><a href="work.html">Work</a><a href="services.html">Services</a><a href="/guides" aria-current="page">All guides</a><a href="contact.html">Contact</a></nav>',
   '<p>© 2026 Atmosferi°</p></footer>',

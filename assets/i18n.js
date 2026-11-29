@@ -144,6 +144,48 @@
     agency.textContent = copy.agency;
     agency.setAttribute("href", "/for-agencies?lang=" + lang);
 
+    // Price comparisons must lead to the relevant published service language.
+    // Keep an English static href in HTML so crawlers and visitors without JS
+    // always have a valid target. No unpublished CZ/FR development page is assumed.
+    var pricingServiceRoutes = {
+      studio: {
+        en: "websites-for-architects.html",
+        cs: "weby-pro-architekty.html",
+        de: "webdesign-fuer-architekten.html"
+      },
+      development: {
+        en: "property-development-websites-and-visualisations.html",
+        de: "projektwebsite-bautraeger-3d-visualisierung.html"
+      },
+      visualisation: {
+        en: "architectural-visualisation-services-for-architects.html",
+        cs: "architektonicke-vizualizace-pro-architekty.html",
+        de: "architekturvisualisierung-fuer-architekten.html"
+      }
+    };
+    document.querySelectorAll("[data-pricing-service]").forEach(function (link) {
+      var service = link.getAttribute("data-pricing-service");
+      var destinations = pricingServiceRoutes[service];
+      if (!destinations) return;
+      var destinationLang = destinations[lang] ? lang : "en";
+      link.setAttribute("href", destinations[destinationLang]);
+      link.setAttribute("hreflang", destinationLang);
+    });
+
+    // Keep the homepage visualisation CTA aligned with the selected language.
+    // English remains the static, crawlable default. French does not have a
+    // standalone service page yet, so use its translated films/360 page.
+    var visualService = document.querySelector("[data-home-viz-service-link]");
+    if (visualService) {
+      var serviceRoutes = {
+        en: "architectural-visualisation-services-for-architects.html",
+        cs: "architektonicke-vizualizace-pro-architekty.html",
+        de: "architekturvisualisierung-fuer-architekten.html",
+        fr: "films.html?lang=fr"
+      };
+      visualService.setAttribute("href", serviceRoutes[lang] || serviceRoutes.en);
+    }
+
     var hasGuides = false;
     document.querySelectorAll("[data-footer-seo-lang]").forEach(function (link) {
       var visible = link.getAttribute("data-footer-seo-lang") === lang;

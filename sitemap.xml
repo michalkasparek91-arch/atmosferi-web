@@ -139,6 +139,9 @@
     <loc>https://www.atmosferi.com/architektonicka-vizualizace-bez-3d-modelu.html</loc>
   </url>
   <url>
+    <loc>https://www.atmosferi.com/architektonicke-vizualizace-pro-architekty.html</loc>
+  </url>
+  <url>
     <loc>https://www.atmosferi.com/architekturvisualisierung-fuer-architekten.html</loc>
   </url>
   <url>
@@ -393,10 +396,22 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.atmosferi.com/pricing.html"/>
   </url>
   <url>
+    <loc>https://www.atmosferi.com/projektwebsite-bautraeger-3d-visualisierung.html</loc>
+    <xhtml:link rel="alternate" hreflang="de" href="https://www.atmosferi.com/projektwebsite-bautraeger-3d-visualisierung.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.atmosferi.com/property-development-websites-and-visualisations.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.atmosferi.com/property-development-websites-and-visualisations.html"/>
+  </url>
+  <url>
     <loc>https://www.atmosferi.com/property-development-website-enquiry-handoff.html</loc>
   </url>
   <url>
     <loc>https://www.atmosferi.com/property-development-website-unit-availability-sync.html</loc>
+  </url>
+  <url>
+    <loc>https://www.atmosferi.com/property-development-websites-and-visualisations.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.atmosferi.com/property-development-websites-and-visualisations.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://www.atmosferi.com/projektwebsite-bautraeger-3d-visualisierung.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.atmosferi.com/property-development-websites-and-visualisations.html"/>
   </url>
   <url>
     <loc>https://www.atmosferi.com/protective-bollards-architectural-rendering-review.html</loc>

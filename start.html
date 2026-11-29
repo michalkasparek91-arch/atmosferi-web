@@ -126,7 +126,12 @@
     var form = document.getElementById("brief");
     var status = document.getElementById("briefStatus");
     var startedAt = Date.now(), busy = false;
-    var from = (location.search.match(/from=(\w+)/) || [])[1] || "";
+    var query = new URLSearchParams(location.search);
+    var from = ["viz", "web", "guides"].includes(query.get("from")) ? query.get("from") : "";
+    // Only coarse, explicitly allowlisted guide categories are sent with the
+    // enquiry. No browsing history, cookies or arbitrary query-string values.
+    var viaCandidate = query.get("via") || "";
+    var via = /^(guide_article|guides_(hub|digital|visualisation|development|technical))$/.test(viaCandidate) ? viaCandidate : "";
 
     // Close returns to the page the visitor came from when it is on this site.
     var close = document.getElementById("closeLink");
@@ -175,7 +180,7 @@
           project_type: needs.join(", ").slice(0, 100),
           started_at: startedAt,
           website: String(data.get("website") || ""),
-          details: { page: location.pathname, from: from, needs: needs, language: document.documentElement.lang || "en" }
+          details: { page: location.pathname, from: from, via: via || undefined, needs: needs, language: document.documentElement.lang || "en" }
         });
         form.classList.add("is-done");
         form.querySelector(".s-done").focus();

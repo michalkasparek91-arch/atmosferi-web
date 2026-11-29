@@ -333,8 +333,8 @@ window.I18N_DICT = {
     /* ---- subpages: services ---- */
     "Services — capabilities": "Leistungen — Fähigkeiten",
     "Design · Build · Visualise": "Design · Umsetzung · Visualisierung",
-    "Three disciplines, run end to end by one studio. We take a project from first grid to live deployment without a hand-off — and render the unbuilt along the way.":
-      "Drei Disziplinen, durchgängig von einem Studio. Wir bringen ein Projekt vom ersten Raster bis zum Live-Deployment ohne Übergabe — und rendern dabei das Ungebaute.",
+    "Architecture websites, web development and 3D visualisation for architecture studios and residential developers. One connected workflow brings project portfolios, architectural images, films and interactive presentations together.":
+      "Architektur-Websites, Webentwicklung und 3D-Visualisierung für Architekturbüros und Wohnbauentwickler. Ein abgestimmter Ablauf verbindet Projektportfolios, Architekturvisualisierungen, Filme und interaktive Präsentationen.",
     "Image-led, editorial design built around the architecture — not over it. Typographic systems, mathematical grids and restrained motion that let the work carry the colour. Every layout is drawn for the imagery it will hold.":
       "Bildgeführtes, editoriales Design rund um die Architektur — nicht darüber. Typografische Systeme, mathematische Raster und zurückhaltende Bewegung, die die Arbeit die Farbe tragen lassen. Jedes Layout ist für die Bilder gezeichnet, die es halten wird.",
     "Art direction & visual system": "Art-Direction & visuelles System",
@@ -872,8 +872,8 @@ window.I18N_DICT = {
     /* ---- subpages: services ---- */
     "Services — capabilities": "Služby — co umíme",
     "Design · Build · Visualise": "Návrh · Realizace · Vizualizace",
-    "Three disciplines, run end to end by one studio. We take a project from first grid to live deployment without a hand-off — and render the unbuilt along the way.":
-      "Tři disciplíny, vedené od začátku do konce jedním studiem. Projekt vezmeme od první mřížky až po živé spuštění bez předávání — a po cestě vyrenderujeme nepostavené.",
+    "Architecture websites, web development and 3D visualisation for architecture studios and residential developers. One connected workflow brings project portfolios, architectural images, films and interactive presentations together.":
+      "Architektonické weby, webový vývoj a 3D vizualizace pro architektonické ateliéry a developery. Propojuji projektová portfolia, vizualizace, filmy a interaktivní prezentace v jednom pracovním postupu.",
     "Image-led, editorial design built around the architecture — not over it. Typographic systems, mathematical grids and restrained motion that let the work carry the colour. Every layout is drawn for the imagery it will hold.":
       "Design vedený obrazem a editorialem, postavený kolem architektury — ne přes ni. Typografické systémy, matematické mřížky a střídmý pohyb, které nechávají dílo nést barvu. Každé rozvržení je nakresleno pro snímky, které ponese.",
     "Art direction & visual system": "Art direction a vizuální systém",

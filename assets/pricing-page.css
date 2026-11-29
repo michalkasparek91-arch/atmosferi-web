@@ -33,6 +33,8 @@
 .p-card li::before { content:'↗'; position:absolute; left:0; color:#111; }
 .p-card .f-pill { align-self:flex-start; font-size:15px; }
 .pricing-page .p-note { color:var(--mute); font-size:14px; line-height:1.55; max-width:75ch; margin-top:20px; }
+.pricing-page .p-note a { color:inherit; text-decoration:underline; text-underline-offset:3px; text-decoration-thickness:1px; }
+.pricing-page .p-note a:hover { color:#111; }
 .p-visual-prices { padding:clamp(75px,9vw,145px) var(--pad); border-top:1px solid #d1d1d1; }
 .p-visual-prices__head>div { min-width:0; }
 .pricing-page .p-visual-prices h2 { margin-top:25px; font-size:clamp(50px,5.5vw,100px); line-height:.96; letter-spacing:-.065em; }

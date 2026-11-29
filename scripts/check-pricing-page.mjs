@@ -16,9 +16,36 @@ assert(!html.includes('id="stack"')&&!html.includes('assets/pricing.js'));
 assert(html.includes('href="/guides?lang=en"')&&html.includes('data-footer-guides')&&html.includes('data-footer-agencies'), 'Localized footer links');
 for(const anchor of ['index.html#work','index.html#services','index.html#visuals']) assert(html.includes('href="'+anchor+'"'), 'Footer must navigate back to homepage section '+anchor);
 assert(fs.readFileSync('assets/pricing-page.js','utf8').includes("u.searchParams.set('lang',lang)"), 'Preserve language on subpage links');
+const serviceRoutes = {
+  studio: 'websites-for-architects.html',
+  development: 'property-development-websites-and-visualisations.html',
+  visualisation: 'architectural-visualisation-services-for-architects.html'
+};
+for (const [service,href] of Object.entries(serviceRoutes)) {
+  assert(html.includes('href="' + href + '" hreflang="en" data-pricing-service="' + service + '"'),
+    'pricing must provide a crawlable English service link: ' + service);
+  assert(fs.existsSync(href), 'missing commercial service file: ' + href);
+}
+assert(html.includes('Website packages exclude additional CGI, films, 360° tours and complex integrations.'),
+  'retain clear excluded-scope pricing terms');
+const localeSource = fs.readFileSync('assets/i18n.js','utf8');
+for (const service of ['studio','development','visualisation']) {
+  assert(localeSource.includes(service + ': {'), 'locale routing missing: ' + service);
+}
+for (const locale of ['de','cs','fr']) {
+  assert(localeSource.includes('var destinationLang = destinations[lang] ? lang : "en";'),
+    'unpublished language service must fall back to English');
+}
 assert(css.includes('@media(max-width:700px)'));
 const ctx={window:{I18N_DICT:{}}};vm.runInNewContext(fs.readFileSync('assets/pricing-page-i18n.js','utf8'),ctx);
 for(const lang of ['en','de','cs','fr'])assert(html.includes('data-i18n-langs="en,de,cs,fr"'));
+for (const lang of ['de','cs','fr']) {
+  for (const phrase of ['Explore the scope:', 'Architecture studio websites',
+      'Residential development websites','Before requesting a quote, see',
+      'architectural visualisation services and project workflow']) {
+    assert(ctx.window.I18N_DICT[lang][phrase], 'missing pricing translation: ' + lang + ' / ' + phrase);
+  }
+}
 for(const lang of ['de','cs','fr']){
   assert(ctx.window.I18N_DICT[lang]['Clear price.']);
   for(const key of ['Stills','Architectural films','360° tours','Interactive 3D'])assert(ctx.window.I18N_DICT[lang][key]);
