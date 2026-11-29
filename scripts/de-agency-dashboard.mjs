@@ -1,19 +1,55 @@
 import { createServer } from 'node:http';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { history, openPlan, scopeConfig, snapshot, states, updateControl, updateMunicipality, updateScope, workDir } from './lib/de-agency-plan.mjs';
+import { collectorStatus, history, openPlan, scopeConfig, snapshot, states, updateControl, updateMunicipality, updateScope, workDir } from './lib/de-agency-plan.mjs';
+import { zrobeeCatalog, initLibrary, saveProfile, changeProfile, libraryState, profileCsv, runLibraryPage } from './lib/zrobee-scrapers.mjs';
+import {scraperAnalytics} from './lib/scraper-analytics.mjs';
 
 const port = 4317;
 const host = `127.0.0.1:${port}`;
 const adminOrigin = 'https://www.atmosferi.com';
-const db = openPlan();
+const runTask = promisify(execFile);
+async function openDashboard() {
+  for(let attempt=0;;attempt++) {
+    let connection;
+    try { connection=openPlan();initLibrary(connection);return connection; }
+    catch(error) {
+      connection?.close();
+      if(![5,6].includes(error.errcode) || attempt>=12) throw error;
+      await delay(1500);
+    }
+  }
+}
+const db = await openDashboard();
+const analyticsCache=new Map();
+let catalog, nextPageBusy=false;
+function loadLibrary() {
+  if(!catalog) {
+    try { catalog=zrobeeCatalog(); }
+    catch { throw Object.assign(new Error('Katalog Zrobee nelze načíst. Zkontroluj sousední složku zrobee nebo nastavení ZROBEE_REPO.'),{status:503}); }
+  }
+  return catalog;
+}
+async function libraryTick() {
+  if(nextPageBusy || !db.prepare('select 1 from scraper_profiles where enabled=1 and next_at<=? limit 1').get(Date.now())) return;
+  nextPageBusy=true;
+  try { await runLibraryPage(db,loadLibrary()); }
+  catch(error){ console.error('Sběr Zrobee:',error.message); }
+  finally {nextPageBusy=false;}
+}
 const csvName = /^leads-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z-\d+\.csv$/;
 const assets = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/dashboard.css': ['dashboard.css', 'text/css; charset=utf-8'],
+  '/overview.js': ['overview.js', 'text/javascript; charset=utf-8'],
   '/dashboard.js': ['dashboard.js', 'text/javascript; charset=utf-8'],
+  '/zrobee': ['zrobee.html', 'text/html; charset=utf-8'],
+  '/zrobee.js': ['zrobee.js', 'text/javascript; charset=utf-8'],
+  '/outcomes.js': ['outcomes.js', 'text/javascript; charset=utf-8'],
 };
 
 async function list(folder, pattern) {
@@ -64,6 +100,34 @@ const server = createServer(async (req, res) => {
   const url = new URL(req.url, `http://${host}`);
   try {
     if (req.method === 'GET') {
+      const chart=url.pathname.match(/^\/api\/analytics\/(atmosferi|zrobee)$/);
+      if(chart) {
+        const project=chart[1], cached=analyticsCache.get(project);
+        if(cached && cached.until>Date.now()) return json(cached.data);
+        const data=scraperAnalytics(db,project,project==='zrobee'?loadLibrary():null);
+        analyticsCache.set(project,{data,until:Date.now()+60000});
+        return json(data);
+      }
+      if(url.pathname==='/fonts/norms.woff2') {
+        const font=await readFile(new URL('../admin/public/fonts/TTNormsProVariable.woff2',import.meta.url));
+        return res.writeHead(200,{'Content-Type':'font/woff2','Cache-Control':'private, max-age=86400'}).end(font);
+      }
+      if (url.pathname === '/api/library') {
+        const {categories,native,countries,envReady,denoReady}=loadLibrary();
+        return json({categories:categories.map(({id,name,category})=>({id,name,category})),native,countries,envReady,denoReady});
+      }
+      if (url.pathname === '/api/profiles') return json(libraryState(db));
+      if (url.pathname === '/api/collector') return json(collectorStatus(db));
+      if (url.pathname === '/api/daily-checks') {
+        const project=url.searchParams.get('project'),day=url.searchParams.get('day');
+        if (!['atmosferi','zrobee'].includes(project) || !/^\d{4}-\d{2}-\d{2}$/.test(day || '')) return json({error:'Neplatný výběr.'},400);
+        const start=new Date(day+'T00:00:00'),end=new Date(start);
+        end.setDate(end.getDate()+1);
+        if (!Number.isFinite(+start)) return json({error:'Neplatné datum.'},400);
+        return json(db.prepare('select host,city,term,outcome,email_found from web_checks where project=? and at>=? and at<? order by at desc,rowid desc limit 100').all(project,+start,+end));
+      }
+      const csv=url.pathname.match(/^\/profiles\/(\d+)\.csv$/);
+      if(csv) return res.writeHead(200,{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="zrobee-'+csv[1]+'.csv"'}).end(profileCsv(db,Number(csv[1]),loadLibrary()));
       if (url.pathname === '/api/summary') {
         if (req.headers.origin && ![adminOrigin, `http://${host}`].includes(req.headers.origin)) {
           return json({ error: 'Tento web nemá přístup ke stavu sběru.' }, 403);
@@ -93,7 +157,26 @@ const server = createServer(async (req, res) => {
         return res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${name}"` }).end(content);
       }
     }
-    if (req.method === 'PATCH' && url.pathname === '/api/control') return json(updateControl(db, await input(req)));
+    if(req.method==='PATCH' && url.pathname==='/api/profiles') {
+      const body=await input(req);
+      if(body.action==='save') return json({id:saveProfile(db,body,loadLibrary())});
+      if(nextPageBusy && body.action==='repeat') return json({error:'Počkej na dokončení právě zpracovávané stránky.'},409);
+      changeProfile(db,Number(body.id),body.action,loadLibrary());
+      if(body.action==='start' || body.action==='repeat') void libraryTick();
+      return json({ok:true});
+    }
+    if (req.method === 'PATCH' && url.pathname === '/api/control') {
+      const inputData = await input(req);
+      const state = updateControl(db, inputData);
+      if (inputData.paused === false) {
+        try {
+          await runTask('schtasks.exe', ['/Run', '/TN', 'Atmosferi - DE Marketing Agencies'], {windowsHide:true, timeout:10000});
+        } catch {
+          return json({error:'Sběr je povolený, ale okamžité spuštění úlohy Windows selhalo. Zkontroluj Plánovač úloh.'}, 503);
+        }
+      }
+      return json(state);
+    }
     if (req.method === 'PATCH' && url.pathname === '/api/scope') return json(updateScope(db, await input(req)));
     const municipality = url.pathname.match(/^\/api\/municipalities\/(\d{8}|[A-Z]{2}-[0-9a-f]{24})$/);
     if (req.method === 'PATCH' && municipality) {
@@ -119,4 +202,5 @@ function checkCatalogs() {
   refreshWorker.on('close', () => { refreshWorker = null; });
 }
 server.once('listening',checkCatalogs);
+setInterval(()=>void libraryTick(),30000).unref();
 setInterval(checkCatalogs,5*60000).unref();

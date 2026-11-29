@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { termsByKind } from './business-lead-taxonomy.mjs';
 import { markets } from './business-lead-markets.mjs';
 import { createHash } from 'node:crypto';
+import {initWebChecks,saveWebChecks,recentWebChecks} from './scraper-checks.mjs';
 
 export const workDir = fileURLToPath(new URL('../../artifacts/private/lead-finder/de-agencies/', import.meta.url));
 export const overtureJob = 'Overture Places';
@@ -19,9 +20,14 @@ const label = (value) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCa
 export function openPlan(filename = join(workDir, 'plan.sqlite')) {
   if (filename !== ':memory:') mkdirSync(workDir, { recursive: true });
   const db = new DatabaseSync(filename);
+  try { return initializePlan(db); }
+  catch(error) { db.close(); throw error; }
+}
+
+function initializePlan(db) {
+  db.exec('pragma busy_timeout=5000');
+  if (db.prepare('pragma journal_mode').get().journal_mode!=='wal') db.exec('pragma journal_mode=WAL');
   db.exec(`
-    PRAGMA busy_timeout=5000;
-    PRAGMA journal_mode=WAL;
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS municipalities (
       ags TEXT PRIMARY KEY, name TEXT NOT NULL, search_name TEXT NOT NULL, district TEXT NOT NULL,
@@ -49,17 +55,28 @@ export function openPlan(filename = join(workDir, 'plan.sqlite')) {
     CREATE TABLE IF NOT EXISTS plan_terms (country TEXT, kind TEXT, term TEXT, PRIMARY KEY(country,kind,term));
     CREATE TABLE IF NOT EXISTS plan_countries (country TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS run_history (id INTEGER PRIMARY KEY, ags TEXT, kind TEXT, term TEXT,
-      finished INTEGER, status TEXT, pages INTEGER, fetched INTEGER, contacts INTEGER, error TEXT);
+      finished INTEGER, status TEXT, pages INTEGER, fetched INTEGER, contacts INTEGER, error TEXT, engine TEXT);
     CREATE TABLE IF NOT EXISTS import_receipts (batch TEXT PRIMARY KEY, confirmed INTEGER NOT NULL, inserted INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS import_receipts_time ON import_receipts(confirmed);
+    CREATE TABLE IF NOT EXISTS web_outcomes (at INTEGER, outcome TEXT, count INTEGER);
+    CREATE INDEX IF NOT EXISTS web_outcomes_time ON web_outcomes(at);
+    CREATE TABLE IF NOT EXISTS crawl_timing(id integer primary key, finished integer not null,
+      sites integer not null, search_ms integer not null, web_ms integer not null, reused_pages integer not null);
+    CREATE INDEX IF NOT EXISTS crawl_timing_finished ON crawl_timing(finished);
     CREATE TABLE IF NOT EXISTS overture_sites (
       id INTEGER PRIMARY KEY, ags TEXT NOT NULL, searchTerm TEXT NOT NULL, url TEXT NOT NULL,
       title TEXT NOT NULL, placeId TEXT NOT NULL, datasets TEXT NOT NULL, eligible INTEGER NOT NULL DEFAULT 1, address TEXT
     );
     CREATE INDEX IF NOT EXISTS overture_city ON overture_sites(ags,id);
-    INSERT OR IGNORE INTO settings VALUES ('import_metrics_since', cast(unixepoch()*1000 as text));
-    INSERT OR IGNORE INTO settings VALUES ('paused', 'false'), ('kinds', '["marketing"]');
   `);
+  if (db.prepare("select count(*) n from settings where key in ('import_metrics_since','paused','kinds')").get().n!==3)
+    db.exec(`insert or ignore into settings values ('import_metrics_since', cast(unixepoch()*1000 as text)),
+      ('paused','false'),('kinds','["marketing"]')`);
+  initWebChecks(db);
+  if (!db.prepare('pragma table_info(run_history)').all().some(col => col.name === 'engine')) changes(db, () => {
+    if (!db.prepare('pragma table_info(run_history)').all().some(col => col.name === 'engine'))
+      db.exec('alter table run_history add column engine text');
+  });
   if (!db.prepare('pragma table_info(overture_sites)').all().some(col => col.name === 'eligible')) changes(db, () => {
     if (!db.prepare('pragma table_info(overture_sites)').all().some(col => col.name === 'eligible'))
       db.exec('alter table overture_sites add column eligible integer not null default 1');
@@ -115,6 +132,20 @@ function writeSetting(db, key, value) {
 
 export function control(db) {
   return { paused: readSetting(db, 'paused'), kinds: readSetting(db, 'kinds'), registry: readSetting(db, 'registry') };
+}
+
+export function recordCollector(db, phase) {
+  writeSetting(db, 'collector_state', { phase, at: Date.now() });
+}
+
+export function collectorStatus(db, timestamp = Date.now()) {
+  const paused = readSetting(db, 'paused');
+  const state = readSetting(db, 'collector_state');
+  const fresh = state && timestamp - state.at < (state.phase === 'working' ? 45000 : 125000);
+  const last = db.prepare('select finished from run_history order by id desc limit 1').get()?.finished;
+  const phase = paused ? (state?.phase === 'working' ? (fresh ? 'finishing' : 'unconfirmedStop') : 'paused')
+    : fresh ? (state.phase === 'paused' ? 'starting' : state.phase) : 'offline';
+  return { paused, phase, last: last ?? null, heartbeat: state?.at ?? null };
 }
 
 function countryConfig(db, country) {
@@ -290,9 +321,19 @@ export function claimJobs(db, limit, { catalogOnly = false, catalogSiteLimit = 4
     const state = control(db);
     if (state.paused) return [];
     const timestamp = now();
+    // Claims are serialized across all collectors. A crashed owner can be
+    // recovered immediately by the next scheduled instance.
+    const owner = readSetting(db, 'claim_owner');
+    if (owner && owner !== process.pid && db.prepare("select 1 from jobs where status='running' limit 1").get()) {
+      try { process.kill(owner, 0); }
+      catch (error) {
+        if (error.code === 'ESRCH') db.prepare("update jobs set status='retry',due=?,error='Předchozí proces skončil' where status='running'").run(timestamp);
+      }
+    }
     db.prepare("update jobs set status='retry', due=?, error='Předchozí běh se přerušil' where status='running' and started<?")
       .run(timestamp, timestamp - hour);
     if (db.prepare("select 1 from jobs where status='running' limit 1").get()) return [];
+    writeSetting(db, 'claim_owner', process.pid);
     db.exec(`update jobs set status='pending', due=0
       where status='done' and not exists (select 1 from search_progress p
         where p.ags=jobs.ags and p.kind=jobs.kind and p.term=jobs.term and p.cursor is null)`);
@@ -333,7 +374,7 @@ export function visitedWebsite(db, job, host) {
     .get(job.kind, `${job.kind}:${job.ags}`, host, now()));
 }
 
-export function finishJobs(db, jobs, visits) {
+export function finishJobs(db, jobs, visits, timing) {
   const finish = db.prepare(`update jobs set status=?, due=?, finished=?, failures=?, matches=?, fetched=?, contacts=?, error=?, force=?
     where ags=? and kind=? and term=?`);
   const visit = db.prepare('insert into visited values (?,?,?) on conflict(kind,host) do update set until=excluded.until');
@@ -342,6 +383,10 @@ export function finishJobs(db, jobs, visits) {
   changes(db, () => {
     const timestamp = now();
     for (const entry of jobs) {
+      saveWebChecks(db,'atmosferi',entry.webChecks);
+      for (const [reason,n] of Object.entries({...entry.webOutcomes,foundEmail:entry.rawEmails || 0})) {
+        if (n) db.prepare('insert into web_outcomes values (?,?,?)').run(timestamp,reason,n);
+      }
       const page = entry.paging;
       const error = entry.error || (!page ? 'Chybí výsledek vyhledávání. Dotaz se zkusí znovu.' : null);
       const fails = error ? entry.failures + 1 : 0;
@@ -353,12 +398,17 @@ export function finishJobs(db, jobs, visits) {
       }
       const status = error ? 'retry' : page.cursor ? 'pending' : 'done';
       const due = status === 'pending' ? 0 : timestamp + (error ? retry : 30 * 24 * hour);
-      db.prepare('insert into run_history(ags,kind,term,finished,status,pages,fetched,contacts,error) values (?,?,?,?,?,?,?,?,?)')
+      db.prepare('insert into run_history(ags,kind,term,finished,status,pages,fetched,contacts,error,engine) values (?,?,?,?,?,?,?,?,?,?)')
         .run(entry.ags, entry.kind, entry.term, timestamp, status,
           page ? Math.max(0, page.number - (entry.previous_engine === page.engine && entry.previous_cursor ? entry.previous_pages : 0)) : 0,
-          entry.batchFetched || 0, entry.batchContacts || 0, error);
+          entry.batchFetched || 0, entry.batchContacts || 0, error, page?.engine ?? entry.attemptedEngine ?? null);
       finish.run(status, due, timestamp, fails, entry.matches?.size ?? entry.matches, entry.fetched, entry.contacts,
         error, status === 'done' ? 0 : entry.force, entry.ags, entry.kind, entry.term);
+    }
+    if (timing) {
+      db.prepare('insert into crawl_timing(finished,sites,search_ms,web_ms,reused_pages) values(?,?,?,?,?)')
+        .run(timestamp,timing.sites,timing.searchMs,timing.webMs,timing.reusedPages);
+      db.prepare('delete from crawl_timing where finished<?').run(timestamp - 7*24*hour);
     }
     for (const [kind, host, contact] of visits) visit.run(kind, host, timestamp + (contact ? 14 : 2) * 24 * hour);
     db.prepare('delete from visited where until < ?').run(timestamp);
@@ -402,21 +452,46 @@ export function snapshot(db, options = {}, { includeRows = true } = {}) {
     from jobs j join municipalities m using (ags) left join search_progress p using (ags, kind, term) where j.started is not null
     order by (j.status='running') desc, j.started desc limit 15`).all();
   const catalogSettings = Object.fromEntries(db.prepare("select key,value from settings where key glob 'overture_coverage_??' or key glob 'overture_refresh_??'").all().map(r => [r.key,JSON.parse(r.value)]));
-  const overview = { ...state, current: currentMunicipality(db, state.kinds), counts, activity, recentImports: recentImports(db), catalogSettings };
+  const webOutcomes = db.prepare('select outcome,sum(count) n from web_outcomes where at>=? group by outcome').all(Date.now()-86400000);
+  const importedDay = db.prepare('select coalesce(sum(inserted),0) n from import_receipts where confirmed>=?').get(Date.now()-86400000).n;
+  const timing = db.prepare(`select count(*) batches,sum(sites) sites,sum(reused_pages) reusedPages,sum(search_ms) searchMs,sum(web_ms) webMs
+    from crawl_timing where finished>=?`).get(now()-hour);
+  const overview = { ...state, current: currentMunicipality(db, state.kinds), counts, activity, recentImports: recentImports(db), catalogSettings, webOutcomes, importedDay, timing, webChecks:recentWebChecks(db,'atmosferi') };
   if (!includeRows) return overview;
-  const filter = String(options.query ?? '').slice(0, 100);
-  const land = states.includes(options.land) ? options.land : '';
+  const country = Object.hasOwn(markets, options.country) ? options.country :
+    db.prepare('select country from plan_countries order by country limit 1').get()?.country ?? 'DE';
+  const filter = label(String(options.query ?? '').slice(0, 100));
+  const land = country === 'DE' && states.includes(options.land) ? options.land : '';
+  const page = Math.max(0, Math.min(500, Number.parseInt(options.page, 10) || 0));
+  // An unopened country's default cities have not been materialized as jobs yet.
+  if (country !== 'DE' && !readSetting(db,'scope_' + country)) {
+    const config = countryConfig(db,country);
+    const total = state.kinds.reduce((sum,kind) => sum + config.keywords[kind].length,0);
+    const cities = config.cities.filter(name => label(name).includes(filter) && ['', 'pending', undefined].includes(options.status));
+    const rows = cities.slice(page*25, (page+1)*25).map(name=>({name,country,enabled:1,preview:true,total,done:0,contacts:0,matched:cities.length}));
+    return {...overview,country,page,rows,coverage:{total:config.cities.length,done:0,partial:0,waiting:config.cities.length,
+      disabled:0,queries:total*config.cities.length,completeQueries:0}};
+  }
+  const localGroup = `select j.ags,count(*) total,sum(j.status='done') done,sum(j.status='running') running,
+    sum(j.status='retry') retry,count(j.started) touched,sum(j.contacts) contacts,max(j.finished) last
+    from municipalities m join jobs j using(ags) join plan_terms t on t.country=m.country and t.kind=j.kind and t.term=j.term
+    where m.country=? and m.active=1 and j.kind in (${kinds}) group by j.ags`;
+  const coverage = db.prepare(`select count(*) total,count(*) filter(where m.enabled=0) disabled,
+    count(*) filter(where m.enabled and s.total=s.done) done,
+    count(*) filter(where m.enabled and s.touched>0 and s.total>s.done) partial,
+    count(*) filter(where m.enabled and s.touched=0 and s.total>s.done) waiting,
+    coalesce(sum(s.total) filter(where m.enabled),0) queries,coalesce(sum(s.done) filter(where m.enabled),0) completeQueries
+    from (${localGroup}) s join municipalities m using(ags)`).get(country,...state.kinds);
   const filters = {
-    pending: 'm.enabled=1 and s.total>s.done and s.running=0 and s.retry=0', running: 's.running>0',
-    done: 's.total=s.done', retry: 's.retry>0', disabled: 'm.enabled=0',
+    pending: 'm.enabled=1 and s.touched=0', partial: 'm.enabled=1 and s.touched>0 and s.total>s.done', running: 'm.enabled=1 and s.running>0',
+    done: 'm.enabled=1 and s.total=s.done', retry: 'm.enabled=1 and s.retry>0', disabled: 'm.enabled=0',
   };
   const where = Object.hasOwn(filters, options.status) ? filters[options.status] : '1=1';
-  const page = Math.max(0, Math.min(500, Number.parseInt(options.page, 10) || 0));
-  const rows = db.prepare(`select m.*, s.*, count(*) over () as matched from municipalities m join (${grouped}) s using (ags)
+  const rows = db.prepare(`select m.*, s.*, count(*) over () as matched from municipalities m join (${localGroup}) s using (ags)
     where m.active=1 and instr(m.search_name,?) > 0 and (?='' or m.land=?) and ${where}
     order by m.priority desc, (s.running>0) desc, m.population desc, m.name limit 25 offset ?`)
-    .all(...state.kinds, label(filter), land, land, page * 25);
-  return { ...overview, rows, page };
+    .all(country,...state.kinds, filter, land, land, page * 25);
+  return { ...overview, country, coverage, rows, page };
 }
 
 // GV100AD fixed-width records. Record 40 is a district, 60 is a municipality.

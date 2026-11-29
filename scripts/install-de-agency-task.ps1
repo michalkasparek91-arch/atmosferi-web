@@ -16,14 +16,14 @@ $logLiteral = $logFolder.Replace("'", "''")
 $taskCommand = @'
 $log = Join-Path '{0}' ('collector-' + (Get-Date -Format 'yyyy-MM-dd') + '-utf8.log');
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8;
-& '{1}' '{2}' --background-de-agencies 2>&1 | Out-File -LiteralPath $log -Append -Encoding utf8;
+& '{1}' '{2}' --background-de-agencies --continuous 2>&1 | Out-File -LiteralPath $log -Append -Encoding utf8;
 exit $LASTEXITCODE
 '@ -f $logLiteral, $nodeLiteral, $entryLiteral
 $taskArguments = '-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -Command "' + ($taskCommand -replace '\r?\n', ' ') + '"'
 $action = New-ScheduledTaskAction -Execute $powershell -Argument $taskArguments -WorkingDirectory $repo
 $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
-$timer = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(15) -RepetitionInterval (New-TimeSpan -Minutes 15)
+$timer = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 1)
 $logon = New-ScheduledTaskTrigger -AtLogOn -User $user
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
     -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 40)

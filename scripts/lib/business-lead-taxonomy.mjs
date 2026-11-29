@@ -36,7 +36,7 @@ export const termsByKind = Object.fromEntries(Object.entries(generalTerms).map((
   [kind, [...terms, ...specialties[kind].map(([term]) => term)]]));
 
 const field = {
-  marketing: /(?:marketing(?:ov[aey])?|werbe|digital(?:ni)?|performance|seo|webdesign|kreativ|reklamni|komunikacni|kommunikations|branding|social.media|advertising|creative|pr)[ -]*(?:agentur|agency)|agence.{0,20}(?:marketing|publicite|digitale)|(?:marketing ugynokseg|agencja marketingowa)/,
+  marketing: /(?:marketing(?:ov[aey])?|werbe|digital(?:ni)?|performance|seo|sea|google ads(?: spezial)?|webdesign|kreativ|reklamni|komunikacni|kommunikations|branding|social.media|advertising|creative|pr)[ -]*(?:agentur|agency)|\bagentur f[uü]r (?:digital(?:es|e)? |online[ -]?)?(?:marketing|werbung|kommunikation|webdesign|branding|social media)\b|agence.{0,20}(?:marketing|publicite|digitale)|(?:marketing ugynokseg|agencja marketingowa)/,
   architect: /architekt|\barchitect(?:s|e|es|ural studio|ure (?:studio|practice|firm|agency))?\b|arkitekt|epitesz|urbanism|pracownia architektoniczna|stadtplanungsburo/,
   developer: /immobilienentwickl|immobilien.projektentwickl|projektentwickl.{0,44}(?:immobilien|wohnungsbau)|bautrager|realitn[iy] develop|property develop|real estate develop|residential develop|promoteur immobilier|ingatlanfejleszt|deweloper nieruchomosci/,
 };
@@ -46,7 +46,11 @@ export function classifyLeadTerm(kind, term, siteEvidence) {
   const evidence = siteEvidence.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
     .replace(/\b(?:fur|for|pro)\s+(?:immobilien)?projektentwickl\w*/g, '');
   const matches = specialties[kind].filter(([, , pattern]) => pattern.test(evidence));
-  const supported = field[kind].test(evidence) || (kind === 'architect' && matches.length > 0);
+  const digitalAgency = kind === 'marketing' && (
+    (/\be[ -]?commerce[ -]?agentur\b/.test(evidence) && /online[ -]?marketing|suchmaschinenoptimierung|performance[ -]?marketing/.test(evidence)) ||
+    /\bwe are (?:[a-z-]+ ){0,4}agency (?:creating|delivering|designing) (?:[a-z-]+ ){0,2}digital (?:experiences|campaigns|solutions)\b/.test(evidence)
+  );
+  const supported = field[kind].test(evidence) || digitalAgency || (kind === 'architect' && matches.length > 0);
   if (!supported) return null;
   return {
     term,

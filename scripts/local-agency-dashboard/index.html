@@ -6,60 +6,80 @@
   <title>Sběr kontaktů · Atmosferi</title>
   <link rel="stylesheet" href="/dashboard.css">
   <script src="/dashboard.js" type="module"></script>
+  <script src="/overview.js" type="module"></script>
 </head>
-<body>
+<body data-project="atmosferi">
   <header class="site-header">
     <div class="shell header-inner">
-      <a class="brand" href="/">Atmosferi°</a>
-      <a class="button secondary" href="https://www.atmosferi.com/admin/emaily/akvizice" target="_blank" rel="noopener noreferrer">Přejít do adminu <span aria-hidden="true">↗</span></a>
+      <a class="brand" href="/"><i aria-hidden="true"></i>Sběr kontaktů</a>
+      <nav class="app-nav" aria-label="Projekt"><a aria-current="page" href="/">Atmosferi</a><a href="/zrobee">Zrobee</a></nav>
+      <a class="button secondary" href="https://www.atmosferi.com/admin/emaily/akvizice" target="_blank" rel="noopener noreferrer">Admin <span aria-hidden="true">↗</span></a>
     </div>
   </header>
   <main class="shell">
     <div class="heading">
-      <div><h1>Sběr kontaktů</h1><p id="registry">Načítám registr německých obcí…</p></div>
-      <button id="pause" class="button" type="button" disabled>Pozastavit sběr</button>
+      <div><h1>Atmosferi<span aria-hidden="true">°</span></h1><p id="registry">Načítám registr obcí…</p></div>
+      <div class="collector-control">
+        <button id="pause" class="power-switch" role="switch" aria-label="Automatický sběr Atmosferi" aria-checked="false" type="button" disabled><i aria-hidden="true"></i><span>Automatický sběr</span></button>
+        <small id="collector-state" role="status">Ověřuji stav…</small>
+      </div>
     </div>
     <p id="notice" role="status" hidden></p>
+    <nav class="view-nav" aria-label="Sekce Atmosferi"><a href="#prehled">Přehled</a><a href="#plan">Plán sběru</a><a href="#historie">Historie a export</a></nav>
+    <div data-view="prehled">
     <div class="metrics" aria-label="Přehled sběru">
-      <div><span>Pokryté obce</span><strong id="covered">—</strong></div>
-      <div><span>Dokončené dotazy</span><strong id="queries">—</strong></div>
+      <div class="primary-kpi"><span>Nové kontakty v adminu</span><strong id="import-day">—</strong><small>Posledních 24 hodin</small></div>
       <div><span>Rozpracovaná obec</span><strong id="current">—</strong><small id="current-detail" class="muted"></small></div>
       <div><span>Dávky čekající na import</span><strong id="waiting">—</strong><small id="processed" class="muted"></small></div>
       <div><span>Nové kontakty v adminu za 60 min</span><strong id="import-rate">—</strong><small id="rate-since" class="muted"></small></div>
     </div>
-    <section class="panel scope">
-      <div><h2>Obory ve sběru</h2><p>Změna se projeví v další dávce.</p></div>
-      <fieldset id="kinds" aria-label="Obory ve sběru" disabled>
+    <div id="analytics"></div>
+    <details class="panel"><summary>Rychlost sběru za posledních 60 minut</summary><p id="speed-summary" class="section-note">Čeká na první měření.</p></details>
+    <section class="panel"><h2>Výsledky kontrol webů</h2><p class="section-note">Posledních 24 hodin</p><div id="web-outcomes"></div></section>
+    </div>
+    <div data-view="plan">
+    <section class="panel plan-country" aria-labelledby="scope-title">
+      <div class="country-line">
+        <div><label for="edit-country" id="scope-title">Plán sběru pro zemi</label>
+          <select id="edit-country" disabled aria-describedby="country-basis"></select>
+        </div>
+        <div class="country-actions"><label class="country-switch"><input id="country-enabled" type="checkbox" role="switch" disabled> Zařadit zemi do sběru</label>
+        <small id="active-summary"></small></div>
+      </div>
+      <output id="country-message" aria-live="polite"></output>
+      <div class="plan-coverage" aria-live="polite">
+        <div class="coverage-heading"><div><h2>Pokrytí obcí</h2><p id="country-basis"></p></div><strong id="covered">—</strong></div>
+        <div class="coverage-band" id="coverage-band" aria-hidden="true"></div>
+        <div id="coverage-key" aria-label="Filtrovat obce podle pokrytí"></div>
+        <div class="query-progress"><label for="queries-bar">Dokončené dotazy</label><progress id="queries-bar" value="0" max="1"></progress><span id="queries">—</span></div>
+      </div>
+    </section>
+    <details class="panel plan-settings"><summary>Nastavení výrazů, obcí a zdrojů</summary>
+      <form id="scope-form">
+        <p id="city-hint"></p>
+        <label class="editor-label" id="city-label">Obce · jedna na řádek<textarea id="scope-cities" rows="4"></textarea></label>
+        <div class="term-grid">
+          <label>Marketingové agentury<textarea id="term-marketing" rows="4"></textarea></label>
+          <label>Architekti<textarea id="term-architect" rows="4"></textarea></label>
+          <label>Realitní developeři<textarea id="term-developer" rows="4"></textarea></label>
+        </div>
+        <label id="catalog-label"><input id="scope-overture" type="checkbox"> Přidat agentury z Overture Places</label>
+        <details><summary>Podrobnosti katalogu</summary><p id="catalog-coverage"></p>
+          <small id="catalog-attribution" hidden>Hranice obcí © BKG <span id="boundary-year"></span>, dl-de/by-2-0. <a href="https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_vg_nuts.pdf" target="_blank" rel="noopener noreferrer">Datové zdroje VG250</a></small></details>
+        <div class="save-row"><button id="save-scope" class="button" disabled>Uložit změny</button><button id="reset-scope" class="button secondary" type="button" hidden>Zahodit úpravy</button><output id="scope-message" aria-live="polite"></output></div>
+      </form>
+      <fieldset id="kinds" disabled><legend>Aktivní obory pro všechny země</legend>
         <label><input type="checkbox" value="marketing"> Marketingové agentury</label>
         <label><input type="checkbox" value="architect"> Architekti</label>
         <label><input type="checkbox" value="developer"> Realitní developeři</label>
       </fieldset>
-    </section>
-    <section class="panel" aria-labelledby="scope-title">
-      <h2 id="scope-title">Země a vyhledávací výrazy</h2>
-      <form id="scope-form">
-        <fieldset id="active-countries"><legend>Aktivní země</legend></fieldset>
-        <label class="editor-label">Upravit plán pro zemi <select id="edit-country"></select></label>
-        <p id="city-hint"></p>
-        <label class="editor-label" id="city-label">Obce · jedna na řádek<textarea id="scope-cities" rows="4"></textarea></label>
-        <p>Každý výraz dej na vlastní řádek do oboru, do kterého patří jeho kontakty.</p>
-        <div class="term-grid">
-          <label>Marketingové agentury<textarea id="term-marketing" rows="5"></textarea></label>
-          <label>Architekti<textarea id="term-architect" rows="5"></textarea></label>
-          <label>Realitní developeři<textarea id="term-developer" rows="5"></textarea></label>
-        </div>
-        <label id="catalog-label"><input id="scope-overture" type="checkbox"> Přidat agentury z Overture Places</label>
-        <p id="catalog-coverage"></p>
-        <small id="catalog-attribution" hidden>Hranice obcí © BKG <span id="boundary-year"></span>, dl-de/by-2-0. <a href="https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_vg_nuts.pdf" target="_blank" rel="noopener noreferrer">Datové zdroje VG250</a></small>
-        <div class="save-row"><button id="save-scope" class="button" disabled>Uložit plán</button><button id="reset-scope" class="button secondary" type="button" hidden>Zahodit úpravy</button><output id="scope-message" aria-live="polite"></output></div>
-      </form>
-    </section>
+    </details>
     <section class="panel" aria-labelledby="plan-title">
-      <div class="panel-heading"><h2 id="plan-title">Plán obcí v aktivních zemích</h2><span id="matched" class="muted"></span></div>
+      <div class="panel-heading"><h2 id="plan-title">Obce v plánu</h2><span id="matched" class="muted"></span></div>
       <div class="filters">
-        <label>Obec, okres nebo AGS <input id="query" type="search" placeholder="Např. Leipzig"></label>
-        <label>Spolková země <select id="land"><option value="">Všechny země</option></select></label>
-        <label>Stav <select id="status"><option value="">Všechny stavy</option><option value="pending">Čeká</option><option value="running">Probíhá</option><option value="done">Prohledáno</option><option value="retry">Zkusí se znovu</option><option value="disabled">Pozastaveno</option></select></label>
+        <label>Najít obec <input id="query" type="search" placeholder="Název obce"></label>
+        <label id="land-label">Spolková země <select id="land"><option value="">Všechny spolkové země</option></select></label>
+        <label>Stav <select id="status"><option value="">Všechny stavy</option><option value="pending">Nezahájeno</option><option value="partial">Rozpracováno</option><option value="running">Právě probíhá</option><option value="done">Prohledáno</option><option value="retry">Čeká na opakování</option><option value="disabled">Pozastaveno</option></select></label>
       </div>
       <div class="table-wrap"><table>
         <thead><tr><th>Obec</th><th>Stav</th><th>Dotazy</th><th>Kontakty</th><th>Poslední kontrola</th><th>Správa</th></tr></thead>
@@ -67,7 +87,8 @@
       </table></div>
       <div class="pager"><button id="previous" class="button secondary" type="button">Předchozí</button><span id="page" class="muted"></span><button id="next" class="button secondary" type="button">Další</button></div>
     </section>
-    <div class="details">
+    </div>
+    <div data-view="historie"><div class="details">
       <section class="panel"><div class="panel-heading"><h2>Poslední dotazy</h2></div><ul id="activity" class="items"></ul></section>
       <section class="panel"><div class="panel-heading"><h2>Import a export</h2></div><div id="imports"></div>
         <div class="pager"><button id="imports-back" class="button secondary">Novější dávky</button><button id="imports-more" class="button secondary">Starší dávky</button></div>
@@ -76,6 +97,7 @@
     <section class="panel"><h2>Historie zpracování dotazů</h2><ul id="history" class="items"></ul>
       <div class="pager"><button id="history-back" class="button secondary">Novější dotazy</button><button id="history-more" class="button secondary">Starší dotazy</button></div>
     </section>
+    </div>
   </main>
 </body>
 </html>

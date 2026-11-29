@@ -4,10 +4,12 @@ import { claimJobs, control, currentMunicipality, finishJobs, openPlan, recordIm
 import { openAdminImporter } from './business-lead-admin.mjs';
 import { hasPairedDevice, openDeviceImporter } from './pc-lead-import.mjs';
 import { overturePage } from './overture-agencies.mjs';
+import { openContactCache } from './contact-page-cache.mjs';
 
 const pending = join(workDir, 'pending');
 const imported = join(workDir, 'imported');
 const importSize = 20;
+let pageCache;
 export const backgroundSearchBudget = 6;
 const batchPattern = /^batch-\d{13}-\d+-\d{2}\.json$/;
 
@@ -17,8 +19,19 @@ async function writeJson(path, data) {
   await rename(temporary, path);
 }
 
-export async function openBackgroundRun(searchBudget = backgroundSearchBudget, { catalogOnly = false, catalogSiteLimit = 40 } = {}) {
+export async function queueBackgroundRows(rows) {
   await mkdir(pending, { recursive: true });
+  const runId = `${Date.now()}-${process.pid}`;
+  for (let index = 0; index < rows.length; index += importSize) {
+    const number = String(index / importSize + 1).padStart(2, '0');
+    const batch = `batch-${runId}-${number}.json`;
+    const batchRows = rows.slice(index, index + importSize);
+    await writeJson(join(pending, batch), batchRows);
+    console.log(`Fronta do adminu: ${batchRows.length} (${batch}).`);
+  }
+}
+
+export async function openBackgroundRun(searchBudget = backgroundSearchBudget, { catalogOnly = false, catalogSiteLimit = 40 } = {}) {
   const db = openPlan();
   const settings = control(db);
   const jobs = claimJobs(db, searchBudget, { catalogOnly, catalogSiteLimit });
@@ -36,12 +49,21 @@ export async function openBackgroundRun(searchBudget = backgroundSearchBudget, {
   if (catalogOnly) console.log(`Overture · společná dávka pro ${jobs.length} obcí: ${jobs.map(job => job.name).join(', ')}.`);
   else console.log(`Obec: ${jobs[0].name} (${jobs[0].ags}) · dotazů v dávce: ${jobs.length}.`);
   const visits = [];
+  try { pageCache ??= openContactCache(join(workDir,'public-pages.sqlite')); }
+  catch(error) { console.warn('Mezipaměť webů:',error.message); }
   return {
+    pageCache,
     jobs,
     searchBudget: catalogOnly ? jobs.length : searchBudget,
     overturePage: (job, cursor, size) => overturePage(db, job.ags, cursor, size),
     visited: (job, host) => visitedWebsite(db, job, host),
-    visit(job, host, lead) {
+    visit(job, host, lead, outcome, foundEmail) {
+      if (outcome) {
+        (job.webChecks ??= []).push({host,term:job.term,city:job.name,outcome,emailFound:foundEmail});
+        job.webOutcomes ??= {};
+        job.webOutcomes[outcome] = (job.webOutcomes[outcome] || 0) + 1;
+        if (foundEmail) job.rawEmails = (job.rawEmails || 0) + 1;
+      }
       job.batchFetched = (job.batchFetched || 0) + 1;
       if (lead) job.batchContacts = (job.batchContacts || 0) + 1;
       job.fetched = (job.fetched ?? 0) + 1;
@@ -50,16 +72,9 @@ export async function openBackgroundRun(searchBudget = backgroundSearchBudget, {
       visits.push([scope, host, Boolean(lead?.email)]);
       if (lead) visits.push([scope, new URL(lead.website).hostname.replace(/^www\./, ''), Boolean(lead.email)]);
     },
-    async save(rows) {
-      const runId = `${Date.now()}-${process.pid}`;
-      for (let index = 0; index < rows.length; index += importSize) {
-        const number = String(index / importSize + 1).padStart(2, '0');
-        const batch = `batch-${runId}-${number}.json`;
-        const batchRows = rows.slice(index, index + importSize);
-        await writeJson(join(pending, batch), batchRows);
-        console.log(`Fronta do adminu: ${batchRows.length} (${batch}).`);
-      }
-      finishJobs(db, jobs, visits);
+    async save(rows,timing) {
+      await queueBackgroundRows(rows);
+      finishJobs(db, jobs, visits, timing);
       db.close();
     },
   };

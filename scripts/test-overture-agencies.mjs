@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { openPlan, claimJobs, finishJobs, currentMunicipality, updateControl, recordImport, recentImports } from './lib/de-agency-plan.mjs';
 import { loadOverture, overtureJob, overturePage } from './lib/overture-agencies.mjs';
-import { collect, search } from './find-business-leads.mjs';
+import { collect, crawlCapacity, search } from './find-business-leads.mjs';
 import { municipalBoundaryIndex } from './lib/business-lead-boundaries.mjs';
 import { scopeConfig, updateScope } from './lib/de-agency-plan.mjs';
 import { siteLocality } from './lib/business-lead-web.mjs';
@@ -92,7 +92,7 @@ test('same-release city aliases append unseen hosts and retain independent compl
   assert.equal(db.prepare("select count(*) n from jobs where ags in ('04','05')").get().n,0);
 });
 
-test('small towns share eight workers, preserve their own cursor and serialize shared domains', async t => {
+test('small towns share workers, preserve their own cursor and serialize shared domains', async t => {
   const db = openPlan(':memory:');
   t.after(() => db.close());
   const rows = [];
@@ -137,7 +137,7 @@ test('small towns share eight workers, preserve their own cursor and serialize s
       assert.ok(db.prepare("select cursor from search_progress where ags='8'").get().cursor);
     }
   }
-  assert.equal(peak,8);
+  assert.ok(peak >= 2 && peak <= 12);
   assert.equal(seenIds.size,rows.length);
   assert.deepEqual(claimJobs(db,12,{catalogOnly:true}),[]);
   assert.equal(db.prepare("select sum(fetched) n from run_history").get().n,rows.length);
@@ -253,15 +253,21 @@ test('Seznam accepts only the confirmed end-of-range redirect', async t => {
 test('Bing continues through overlapping domains and stops at a repeated result page after restart', async t => {
   const pages = ['a', 'b', 'c', 'b'];
   let requests = 0;
-  t.mock.method(globalThis, 'fetch', async () => {
+  t.mock.method(globalThis, 'fetch', async url => {
     const path = pages[requests++];
-    return { ok: true, text: async () => `<rss><item><link>https://studio.example/${path}</link></item></rss>` };
+    assert.equal(Number(url.searchParams.get('first') || 1), 1 + (requests-1)*10);
+    const next = new URL(url);
+    next.searchParams.set('first', 1+requests*10);
+    const dest = Buffer.from('https://studio.example/'+path).toString('base64url');
+    return { ok:true, text:async () => `<li class="b_algo"><h2><a href="/ck/a?u=a1${dest}">Studio</a></h2></li>
+      <a class="sb_pagN sb_pagN_bp" href="${next.href}">Next</a>` };
   });
-  const values = { countries: 'DE', types: 'marketing', engine: 'bing', limit: '40' };
+  const values = { countries: 'DE', types: 'marketing', engine: 'auto', limit: '40' };
   const job = { name: 'Berlin', ags: '11000000', kind: 'marketing', term: 'Werbeagentur' };
   const background = { jobs: [job], visited: () => true, save() {}, searchBudget: 2 };
   await collect(values, background);
-  assert.equal(job.paging.cursor, '3');
+  assert.equal(job.paging.engine, 'bing');
+  assert.equal(job.paging.cursor, 'first:21');
   job.previous_engine = 'bing';
   job.previous_cursor = job.paging.cursor;
   job.previous_pages = job.paging.number;
@@ -270,4 +276,43 @@ test('Bing continues through overlapping domains and stops at a repeated result 
   assert.equal(requests, 4);
   assert.equal(job.paging.cursor, null);
   assert.equal(job.matches.size, 1);
+});
+
+test('Bing verification pages do not complete an existing query', async t => {
+  const response = new Response('<html><h1>Verify your request</h1></html>');
+  t.mock.method(globalThis,'fetch',async () => response);
+  await assert.rejects(search('Agentur','DE','de','bing','first:31',{pageable:true}), /nevrátil rozpoznatelnou/);
+});
+
+test('automatic search tries Bing first and resumes the fallback cursor after restart', async t => {
+  const calls = [];
+  const q = 'Werbeagentur "Hamburg"';
+  const next = 'https://search.seznam.cz/?'+new URLSearchParams({q,from:'10'});
+  t.mock.method(globalThis,'fetch',async url => {
+    calls.push(url.hostname);
+    const html = url.hostname === 'www.bing.com' ? '<li class="b_no">Keine Ergebnisse</li>' :
+      '<a data-e-a="heading" title="Přejít na: https://studio.de" href="https://studio.de">Studio</a>' +
+      (url.searchParams.has('from') ? '' : '<a data-e-a="next" href="'+next+'">Další</a>');
+    return {ok:true,url:url.href,text:async()=>html};
+  });
+  const values = {countries:'DE',types:'marketing',engine:'auto',limit:'40'};
+  const job = {kind:'marketing',term:'Werbeagentur',name:'Hamburg',ags:'02'};
+  const batch = {jobs:[job],visited:()=>true,save(){},searchBudget:1};
+  const key = process.env.SERPER_API_KEY;
+  delete process.env.SERPER_API_KEY;
+  try {
+    await collect(values,batch);
+    assert.equal(job.paging.engine,'seznam');
+    Object.assign(job,{previous_engine:job.paging.engine,previous_cursor:job.paging.cursor,previous_pages:1,previous_hosts:'[]'});
+    await collect(values,batch);
+    assert.equal(job.paging.cursor,null);
+    assert.deepEqual(calls,['www.bing.com','search.seznam.cz','search.seznam.cz']);
+  } finally { if (key !== undefined) process.env.SERPER_API_KEY=key; }
+});
+
+test('crawl capacity respects memory pressure and CPU capacity', () => {
+  assert.equal(crawlCapacity(4, 2*2**30),24);
+  assert.equal(crawlCapacity(4, 768*2**20),9);
+  assert.equal(crawlCapacity(4, 128*2**20),2);
+  assert.equal(crawlCapacity(32, 8*2**30),32);
 });

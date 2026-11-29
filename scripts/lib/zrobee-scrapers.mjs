@@ -1,0 +1,274 @@
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+import { spawn, spawnSync } from 'node:child_process';
+import { csvCell, search } from '../find-business-leads.mjs';
+import { findSiteContact, hostKey, websiteUrl } from './business-lead-web.mjs';
+import { markets } from './business-lead-markets.mjs';
+import {initWebChecks,saveWebChecks,recentWebChecks} from './scraper-checks.mjs';
+
+const repo = resolve(process.env.ZROBEE_REPO || fileURLToPath(new URL('../../../zrobee/',import.meta.url)));
+const locales = {CZ:'cs-CZ', SK:'sk-SK', AT:'de-AT', HU:'hu-HU', US:'en-US'};
+const deno = process.env.ZROBEE_DENO || join(repo,'deno.exe');
+const direct = new Set(['worker','sk','hu','mindenuzlet','osm-services']);
+const names = {worker:'Firmy.cz',sk:'Azet',at:'Herold',hu:'Maďarský katalog',mindenuzlet:'MindenÜzlet',
+  'osm-services':'OpenStreetMap',nrpp:'NRPP', 'us-wa-bulk':'Washington · hromadný registr'};
+const fail = (message,status=400) => { throw Object.assign(new Error(message),{status}); };
+const fold = s => s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+const countryOf = id => id==='worker'?'CZ':id==='mindenuzlet'?'HU':id==='nrpp'?'US':id.startsWith('us-')?'US':id==='osm-services'?'Více zemí':id.split('-').at(-1).toUpperCase();
+
+export function zrobeeCatalog(root=repo) {
+  const data = join(root,'scripts','data');
+  const categories = JSON.parse(readFileSync(join(data,'contact-discovery-taxonomy.json'),'utf8'));
+  const rules = JSON.parse(readFileSync(join(data,'website-service-catalog.json'),'utf8'));
+  const byName = new Map(rules.map(rule => [rule.name,rule.phrases]));
+  const native = readdirSync(join(root,'scripts')).filter(file=>/^local-scrape-[a-z0-9-]+\.ts$/.test(file)).map(file=>{
+    const id=file.slice(13,-3);
+    return {id,title:names[id] || id.replaceAll('-',' '),file,country:countryOf(id),direct:direct.has(id),
+      // Unknown new Deno entries require a declared contract before launch.
+      available: direct.has(id) || ['at','branchen-at','ceg-hu','dasschnelle-at','firmenfreund-at','firmenwebseiten-at','gsol-at',
+        'nrpp','stadtkarte-at','szakkatalogus-hu','tudakozobazis-hu','us-aappsa','us-ca','us-chicago','us-nyc-dob','us-tx','us-wa','us-wa-bulk'].includes(id)};
+  });
+  for(const item of native) {
+    const limit=item.id==='osm-services'?[]:['--limit=1'];
+    item.write=item.direct?limit:[...limit,'--apply'];
+    if(!item.direct) item.preview=limit;
+    if(['hu','mindenuzlet'].includes(item.id)) item.preview=['--limit=1','--dry-run'];
+  }
+  const manifest=JSON.parse(readFileSync(new URL('../zrobee-sources.json',import.meta.url),'utf8'));
+  for(const item of manifest) {
+    if(!/^[a-z0-9-]+$/.test(item.id) || !/^(?:local-|capture-)[a-z0-9-]+\.ts$/.test(item.file) ||
+        native.some(s=>s.id===item.id) || ![item.preview,item.write].filter(Boolean).every(args=>Array.isArray(args) && args.every(a=>typeof a==='string'))) throw Error('Neplatná definice zdroje Zrobee.');
+    native.push({...item,available:existsSync(join(root,'scripts',item.file))});
+  }
+  return {categories:categories.map(c=>({...c,phrases:byName.get(c.name) || [c.name]})), native, countries:Object.keys(locales),
+    envReady:existsSync(join(root,'.env')),denoReady:existsSync(deno)};
+}
+
+export function initLibrary(db) {
+  initWebChecks(db);
+  db.exec(`create table if not exists scraper_profiles(id integer primary key,name text not null,config text not null unique,
+    enabled integer not null default 0, next_at integer not null default 0, message text);
+    create table if not exists scraper_tasks(profile integer, service text, term text not null, cursor text,
+    pages integer not null default 0,done integer not null default 0,primary key(profile,service));
+    create table if not exists scraper_seen(profile integer,service text,host text,primary key(profile,service,host));
+    create table if not exists scraper_pages(profile integer,service text,signature text,primary key(profile,service,signature));
+    create table if not exists scraper_results(profile integer,service text,host text,company text,email text,phone text,
+    website text,city text,evidence text,primary key(profile,service,host));
+    create table if not exists scraper_runs(id integer primary key,profile integer,at integer,status text,detail text,pid integer);
+    create table if not exists scraper_native_metrics(run integer primary key,before_stats text,after_stats text,inserted integer);
+    create table if not exists scraper_web_counts(run integer,reason text,n integer,primary key(run,reason));`);
+}
+function transaction(db,fn) {
+  db.exec('begin immediate');
+  try { const result=fn(); db.exec('commit'); return result; }
+  catch (error) { db.exec('rollback'); throw error; }
+}
+const clean = (s,max) => typeof s==='string' && s.trim().length<=max && !/[\x00-\x1f]/.test(s) ? s.trim() : '';
+export function saveProfile(db,input,catalog) {
+  const name=clean(input.name,100);
+  if (!name) fail('Zadej název profilu.');
+  let config, selected=[];
+  if (input.native) {
+    const adapter=catalog.native.find(s=>s.id===input.native && s.available);
+    if (!adapter) fail('Tento zdroj nemá podporovaný způsob spuštění.');
+    if (!['preview','write'].includes(input.mode) || !Array.isArray(adapter[input.mode])) fail('Ověř cílový režim originálu.');
+    config={native:adapter.id,mode:input.mode};
+  } else {
+    const {country,engine}=input;
+    const city=clean(input.city,120),keyword=clean(input.keyword,120);
+    if (!city || !Object.hasOwn(locales,country) || !['bing','seznam'].includes(engine)) fail('Vyber zemi, město a vyhledávač.');
+    selected=catalog.categories.filter(c=>(!input.group || c.category===input.group) && (!input.service || c.id===input.service));
+    if (!selected.length || (keyword && selected.length!==1)) fail('Vlastní výraz patří k jedné vybrané podkategorii.');
+    config={country,city,engine,group:input.group || '',service:input.service || '',keyword};
+  }
+  return transaction(db,()=>{
+    const json=JSON.stringify(config);
+    db.prepare('insert into scraper_profiles(name,config) values(?,?) on conflict(config) do update set name=excluded.name').run(name,json);
+    const {id}=db.prepare('select id from scraper_profiles where config=?').get(json);
+    const add=db.prepare('insert or ignore into scraper_tasks(profile,service,term) values(?,?,?)');
+    for(const c of selected) add.run(id,c.id,config.keyword || c.labels[locales[config.country]] || c.name);
+    return id;
+  });
+}
+
+function nativeStats(native) {
+  const folders={at:'at-scrape',hu:'hu-scrape','011info':'011info-rs/import'};
+  const folder=folders[native] || native;
+  const file=join(repo,'artifacts',folder,'status.json');
+  try {
+    const status=JSON.parse(readFileSync(file,'utf8'));
+    const totals=Object.fromEntries(['processed','inserted','merged','skipped'].filter(k=>Number.isSafeInteger(status[k])).map(k=>[k,status[k]]));
+    return {totals,pid:status.pid,at:statSync(file).mtimeMs};
+  } catch {return null;}
+}
+
+export function libraryState(db) {
+  const profiles=db.prepare(`select p.*,(select count(*) from scraper_tasks where profile=p.id) total,
+    (select count(*) from scraper_tasks where profile=p.id and done=1) done,
+    (select count(*) from scraper_results where profile=p.id) results from scraper_profiles p order by id desc`).all()
+    .map(p=>({...p,config:JSON.parse(p.config)}));
+  const since=Date.now()-86400000;
+  const outcomes=db.prepare('select reason as outcome,sum(n) n from scraper_web_counts c join scraper_runs r on r.id=c.run where r.at>=? group by reason').all(since);
+  const runs=db.prepare('select r.*,p.name,p.config,m.after_stats,m.inserted from scraper_runs r join scraper_profiles p on p.id=r.profile left join scraper_native_metrics m on m.run=r.id order by r.id desc limit 30').all();
+  for(const run of runs) {
+    const {native}=JSON.parse(run.config);
+    delete run.config;
+    if(!native) continue;
+    const stats=run.after_stats ? JSON.parse(run.after_stats) : run.status==='nativeRunning' ? nativeStats(native) : null;
+    if(stats?.at>=run.at && (!stats.pid || stats.pid===run.pid)) run.sourceTotals=stats.totals;
+    delete run.after_stats;
+    if(run.status==='nativeRunning' && run.pid) {
+      try {process.kill(run.pid,0);} catch(error) {
+        if(error.code==='ESRCH') {
+          run.status='interrupted'; run.detail='Proces skončil bez potvrzení výsledku.';
+          db.prepare('update scraper_runs set status=?,detail=? where id=?').run(run.status,run.detail,run.id);
+        }
+      }
+    }
+  }
+  const nativeInserted=db.prepare('select sum(inserted) as n from scraper_native_metrics').get().n;
+  return {profiles,runs,outcomes,nativeInserted,webChecks:recentWebChecks(db,'zrobee'),errors:db.prepare("select count(*) n from scraper_runs where status in ('failed','interrupted') and at>=?").get(since).n};
+}
+function record(db,id,status,detail) {
+  return db.prepare('insert into scraper_runs(profile,at,status,detail) values(?,?,?,?)').run(id,Date.now(),status,detail).lastInsertRowid;
+}
+
+export function changeProfile(db,id,action,catalog) {
+  const profile=db.prepare('select * from scraper_profiles where id=?').get(id);
+  if (!profile) fail('Profil nebyl nalezen.',404);
+  const config=JSON.parse(profile.config);
+  if(config.native) {
+    if (action!=='start') fail('Originál se spouští jako samostatná úloha.');
+    return startNative(db,profile,config,catalog);
+  }
+  if(!['start','pause','repeat'].includes(action)) fail('Neplatná akce.');
+  transaction(db,()=>{
+    if(action==='repeat'){
+      if(profile.enabled) fail('Nejdřív pozastav tento profil.');
+      db.prepare('delete from scraper_pages where profile=?').run(id);
+      db.prepare('delete from scraper_seen where profile=?').run(id);
+      db.prepare('update scraper_tasks set done=0,pages=0,cursor=null where profile=?').run(id);
+    } else if(action==='start' && !db.prepare('select 1 from scraper_tasks where profile=? and done=0').get(id)) fail('Tento průchod už skončil. Použij nový průchod.');
+    db.prepare('update scraper_profiles set enabled=?,next_at=?,message=null where id=?')
+      .run(Number(action!=='pause'),action==='pause'?profile.next_at:0,id);
+  });
+}
+
+function startNative(db,profile,config,catalog) {
+  const item=catalog.native.find(s=>s.id===config.native && s.available);
+  if(!item || !catalog.denoReady) fail('Chybí originální skript nebo deno.exe v projektu Zrobee.');
+  if(config.mode==='write' && !catalog.envReady) fail('Pro zápis chybí místní konfigurace Zrobee (.env).');
+  const active=db.prepare("select id,pid from scraper_runs where status='nativeRunning'").all();
+  for(const run of active){
+    try {process.kill(run.pid,0);}
+    catch(error){if(error.code!=='ESRCH') throw error;db.prepare("update scraper_runs set status='interrupted',detail='Proces již neběží.' where id=?").run(run.id);continue;}
+    fail('Jiný originální scraper už běží.',409);
+  }
+  const version=spawnSync(deno,['--version'],{encoding:'utf8',windowsHide:true,timeout:5000});
+  const major=Number(/^deno (\d+)/.exec(version.stdout || '')?.[1]);
+  if(!major) fail('Verzi Deno se nepodařilo zjistit.');
+  const args=['run','--no-prompt','--no-lock',major===1?'--node-modules-dir=false':'--node-modules-dir=none','--allow-net','--allow-read','--allow-env',
+    '--allow-write=artifacts,scraper-sk-errors.log,scraper-errors.log','--config=supabase/functions/deno.json'];
+  if(config.mode==='write') args.push(major===1?'--env=.env':'--env-file=.env');
+  if(item.id==='mindenuzlet') args.push('--unstable-kv');
+  if(!Array.isArray(item[config.mode])) fail('Režim tohoto zdroje už není dostupný.');
+  args.push('scripts/'+item.file,...item[config.mode]);
+  const env=Object.fromEntries(Object.entries(process.env).filter(([key])=>
+    /^(?:path|systemroot|windir|userprofile|localappdata|appdata|temp|tmp|homedrive|homepath|deno_dir)$/i.test(key)));
+  const started=Date.now(), before=nativeStats(item.id);
+  const child=spawn(deno,args,{cwd:repo,env,windowsHide:true,stdio:['ignore','ignore','pipe']});
+  let diagnostic='';
+  child.stderr.setEncoding('utf8');
+  child.stderr.on('data',chunk=>{ diagnostic=(diagnostic+chunk).slice(-8000); });
+  const run=record(db,profile.id,'nativeRunning',item.title);
+  db.prepare('insert into scraper_native_metrics(run,before_stats) values(?,?)').run(run,JSON.stringify(before));
+  db.prepare('update scraper_runs set pid=? where id=?').run(child.pid ?? null,run);
+  const finish=(status,detail)=>db.prepare("update scraper_runs set status=?,detail=? where id=? and status='nativeRunning'").run(status,detail,run);
+  child.once('error',()=>finish('failed','Nepodařilo se spustit Deno.'));
+  child.once('close',code=>{
+    const after=nativeStats(item.id);
+    if(after && after.at>=started && (!after.pid || after.pid===child.pid)) {
+      const delta=after.totals.inserted-(before?.totals.inserted ?? 0);
+      db.prepare('update scraper_native_metrics set after_stats=?,inserted=? where run=?')
+        .run(JSON.stringify(after),config.mode==='write' && Number.isSafeInteger(delta) && delta>=0?delta:null,run);
+    }
+    const reasons=[[/AlreadyExists|already exists/i,'Zdroj má existující zámek.'],[/NotFound|cannot find|os error 2/i,'Chybí vstupní soubor nebo snímek registru.'],
+      [/key|credential|unauthorized/i,'Chybí platné připojení ke Zrobee.'],[/permission|NotCapable/i,'Proces nemá potřebná oprávnění.'],[/timeout|network|connection/i,'Selhalo síťové připojení.']];
+    const reason=reasons.find(([pattern])=>pattern.test(diagnostic))?.[1] || 'Zkontroluj stav originálu ve Zrobee.';
+    finish(code===0?'done':'failed',code===0?'Originál dokončil běh.':'Kód '+code+' · '+reason);
+  });
+}
+
+export async function runLibraryPage(db,catalog,{searchPage=search,crawl=findSiteContact}={}) {
+  const job=db.prepare(`select p.id,p.config,t.service,t.term,t.cursor,t.pages from scraper_profiles p join scraper_tasks t on t.profile=p.id
+    where p.enabled=1 and p.next_at<=? and t.done=0 order by p.next_at,p.id,t.pages,t.service limit 1`).get(Date.now());
+  if(!job) return;
+  const cfg=JSON.parse(job.config), cat=catalog.categories.find(c=>c.id===job.service);
+  try {
+    if (!cat) throw Error('Podkategorie už není v katalogu Zrobee.');
+    const [language,,, ,contactPaths]=markets[cfg.country];
+    const page=await searchPage(job.term+' "'+cfg.city+'"',cfg.country,language,cfg.engine,job.cursor,{pageable:true});
+    const signature=createHash('sha256').update(JSON.stringify(page.results.map(r=>r.url).sort())).digest('hex');
+    const repeated=!!db.prepare('select 1 from scraper_pages where profile=? and service=? and signature=?').get(job.id,job.service,signature);
+    const seen=new Set(), results=[], counts={}, checks=[];
+    const phrases=[...new Set([cat.name,...cat.phrases,...Object.values(cat.labels)].filter(Boolean).map(fold))];
+    const classify=(_kind,term,evidence)=>{
+      const text=fold(evidence);
+      return phrases.some(p=>text.includes(p)) ? {term} : null;
+    };
+    const candidates=[];
+    for (const result of repeated?[]:page.results){
+      const url=websiteUrl(result.url); if(!url) continue;
+      const host=hostKey(url);
+      if(seen.has(host) || db.prepare('select 1 from scraper_seen where profile=? and service=? and host=?').get(job.id,job.service,host)) continue;
+      seen.add(host);
+      candidates.push({...result,url,title:result.title || '',country:cfg.country,type:'zrobee',targetCity:cfg.city,
+        searchTerm:job.term,contactPaths,job:true});
+    }
+    const queue=candidates.values();
+    async function verify() {
+      for(const candidate of queue) {
+        const lead=await crawl(candidate,{classify});
+        const reason=candidate.webOutcome || (lead?.email?'email':lead?'phoneOnly':'noContact');
+        checks.push({host:hostKey(candidate.url),term:job.term,city:cfg.city,outcome:reason,emailFound:candidate.webEmailFound});
+        counts[reason]=(counts[reason] || 0)+1;
+        if(candidate.webEmailFound) counts.foundEmail=(counts.foundEmail || 0)+1;
+        if(lead) results.push(lead);
+      }
+    }
+    await Promise.all(Array.from({length:Math.min(4,candidates.length)},verify));
+    const cursor=page.results.length && !repeated ? page.nextCursor : null;
+    transaction(db,()=>{
+      saveWebChecks(db,'zrobee',checks);
+      const add=db.prepare('insert or ignore into scraper_seen values(?,?,?)');
+      for(const host of seen) add.run(job.id,job.service,host);
+      const put=db.prepare(`insert into scraper_results values(?,?,?,?,?,?,?,?,?) on conflict(profile,service,host) do update set
+        company=excluded.company,email=coalesce(excluded.email,email),phone=coalesce(excluded.phone,phone),evidence=case when excluded.email is not null then excluded.evidence else evidence end`);
+      for(const lead of results) put.run(job.id,job.service,hostKey(new URL(lead.website)),lead.company,lead.email?.value??null,
+        lead.phone?.value??null,lead.website,lead.city,lead.email?.source || lead.phone?.source || lead.website);
+      db.prepare('insert or ignore into scraper_pages values(?,?,?)').run(job.id,job.service,signature);
+      db.prepare('update scraper_tasks set done=?,cursor=?,pages=pages+1 where profile=? and service=?').run(Number(!cursor),cursor??null,job.id,job.service);
+      db.prepare('update scraper_profiles set next_at=?,message=null,enabled=enabled and exists(select 1 from scraper_tasks where profile=? and done=0) where id=?')
+        .run(Date.now()+900000,job.id,job.id);
+      const run=record(db,job.id,'page',cat.name+' · strana '+(job.pages+1)+' · webů '+seen.size+' · kontaktů '+results.length);
+      const counter=db.prepare('insert into scraper_web_counts values(?,?,?)');
+      for(const [reason,n] of Object.entries(counts)) counter.run(run,reason,n);
+    });
+  } catch(error) {
+    db.prepare('update scraper_profiles set message=?,next_at=? where id=?').run(error.message.slice(0,220),Date.now()+900000,job.id);
+    record(db,job.id,'failed',error.message.slice(0,220));
+  }
+}
+
+export function profileCsv(db,id,catalog) {
+  const byId=new Map(catalog.categories.map(c=>[c.id,c]));
+  const profile=db.prepare('select config from scraper_profiles where id=?').get(id);
+  if(!profile) fail('Profil nebyl nalezen.',404);
+  const {country,engine}=JSON.parse(profile.config);
+  const rows=db.prepare('select r.*,t.term from scraper_results r join scraper_tasks t using(profile,service) where profile=? order by service,company').all(id);
+  return '\uFEFF'+[['ID podkategorie','Kategorie','Podkategorie','Firma','E-mail','Telefon','Web','Město','Země','Vyhledávač','Hledaný výraz','Zdroj kontaktu'],
+    ...rows.map(r=>[r.service,byId.get(r.service)?.category,byId.get(r.service)?.name,r.company,r.email,r.phone,r.website,r.city,country,engine,r.term,r.evidence])]
+    .map(row=>row.map(csvCell).join(';')).join('\r\n');
+}

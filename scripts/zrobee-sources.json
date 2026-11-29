@@ -1,0 +1,6 @@
+[
+  {"id":"arany-archive","title":"Aranyoldalak · archiv katalogu","country":"HU","file":"local-aranyoldalak-archive.ts","preview":["--limit=1"]},
+  {"id":"011info","title":"011info","country":"RS","file":"local-011info-rs.ts","preview":["--root=artifacts/011info-rs/data","--limit=1"],"write":["--root=artifacts/011info-rs/data","--limit=1","--apply"]},
+  {"id":"kvo","title":"KVO · členský seznam","country":"AT","file":"capture-at-kvo.ts","preview":[]},
+  {"id":"reparaturnetzwerk","title":"Reparaturnetzwerk","country":"AT","file":"capture-at-reparaturnetzwerk.ts","preview":[]}
+]

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zrobee · Sběr kontaktů</title><link rel="stylesheet" href="/dashboard.css"><script src="/zrobee.js" type="module"></script><script src="/overview.js" type="module"></script></head>
+<body data-project="zrobee"><header class="site-header"><div class="shell header-inner"><a class="brand" href="/zrobee"><i aria-hidden="true"></i>Sběr kontaktů</a>
+<nav class="app-nav" aria-label="Projekt"><a href="/">Atmosferi</a><a aria-current="page" href="/zrobee">Zrobee</a></nav></div></header>
+<main class="shell"><div class="heading"><div><h1>Zrobee</h1><p id="coverage">Načítám knihovnu zdrojů…</p></div>
+<a class="button" href="#new-profile">Přidat profil</a></div><p id="message" role="status" aria-live="polite"></p>
+<nav class="view-nav" aria-label="Sekce Zrobee"><a href="#prehled">Přehled</a><a href="#profily">Profily a zdroje</a><a href="#historie">Historie běhů</a></nav>
+<div data-view="prehled"><div class="metrics"><div class="primary-kpi"><span>Kontakty v místních exportech</span><strong id="result-count">—</strong><small>Všechny profily</small></div><div><span>Uložené profily</span><strong id="profile-count">—</strong></div><div><span>Vloženo původními scrapery</span><strong id="native-count">—</strong><small class="muted">Podle dostupných počítadel zápisu</small></div><div><span>Chybné běhy za 24 hodin</span><strong id="error-count">—</strong></div></div>
+<div id="analytics"></div><section class="panel"><h2>Výsledky kontrol webů</h2><p class="section-note">Vyhledávací profily · posledních 24 hodin</p><div id="outcomes"></div></section></div>
+<div data-view="profily">
+<section class="panel"><h2>Moje profily</h2><div id="profiles"></div></section>
+<section class="panel" id="new-profile"><h2>Nový profil</h2>
+<form id="editor"><div class="filters"><label>Název profilu<input id="name" maxlength="100" required placeholder="Např. Instalatéři · Brno"></label>
+<label>Typ sběru<select id="type"><option value="search">Vyhledávání podle podkategorií</option><option value="native">Původní scraper Zrobee</option></select></label></div>
+<div id="search-fields"><div class="filters"><label>Země<select id="country"></select></label><label>Město nebo obec<input id="city" maxlength="120" placeholder="Brno"></label>
+<label>Vyhledávač<select id="engine"><option value="seznam">Seznam</option><option value="bing">Bing</option></select></label></div>
+<div class="filters"><label>Kategorie<select id="group"></select></label><label>Podkategorie<select id="service"></select></label>
+<label>Vlastní hledaný výraz<input id="keyword" maxlength="120" placeholder="Výchozí výraz podle jazyka"></label></div>
+<p>Každá podkategorie má vlastní hledaný výraz a pozici ve výsledcích. Kontakty najdeš v CSV u profilu.</p></div>
+<div id="native-fields" hidden><div class="filters"><label>Původní zdroj<select id="native"></select></label><label>Výstup<select id="mode"></select></label></div>
+<p id="native-hint"></p></div>
+<div class="save-row"><button class="button" id="save" disabled>Uložit profil</button></div></form></section>
+</div><section class="panel" data-view="historie"><h2>Historie Zrobee</h2><ul id="runs" class="items"></ul></section>
+</main></body></html>

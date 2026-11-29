@@ -1,3 +1,4 @@
+import { renderOutcomes } from './outcomes.js';
 const select = (id) => document.getElementById(id);
 const number = new Intl.NumberFormat('cs-CZ');
 const dates = new Intl.DateTimeFormat('cs-CZ', { dateStyle: 'short', timeStyle: 'short' });
@@ -35,17 +36,24 @@ function notify(message, error = false) {
 
 function renderPlan(data) {
   plan = data;
+  select('import-day').textContent=amount(data.importedDay);
+  const speed=data.timing;
+  if(speed?.batches) select('speed-summary').textContent=[
+    amount(speed.sites)+' kontrol webů v '+amount(speed.batches)+' dávkách',
+    amount(speed.reusedPages)+' stránek z mezipaměti',
+    'Vyhledávání '+amount(Math.round(speed.searchMs/1000))+' s',
+    'Kontroly webů '+amount(Math.round(speed.webMs/1000))+' s'
+  ].join(' · ');
+  else select('speed-summary').textContent='Za poslední hodinu zatím není dokončená měřená dávka.';
+  renderOutcomes(select('web-outcomes'),data.webOutcomes,'Admin za 24 hodin potvrdil '+amount(data.importedDay)+' nových kontaktů.',data.webChecks);
   if (scope) renderCatalog(select('edit-country').value);
   const { counts, current, registry } = data;
   if (registry) {
     select('registry').innerHTML = `Německo · ${amount(registry.count)} obcí · <a href="https://www.destatis.de/DE/Themen/Laender-Regionen/Regionales/Gemeindeverzeichnis/_inhalt.html" target="_blank" rel="noopener noreferrer">Destatis</a> ${escape(registry.date)}`;
   } else select('registry').textContent = 'Čeká se na načtení registru obcí.';
-  select('pause').disabled = false;
-  select('pause').textContent = data.paused ? 'Obnovit sběr' : 'Pozastavit sběr';
   select('kinds').disabled = false;
   for (const checkbox of select('kinds').querySelectorAll('input')) checkbox.checked = data.kinds.includes(checkbox.value);
-  select('covered').textContent = `${amount(counts.done)} / ${amount(counts.municipalities)}`;
-  select('queries').textContent = `${amount(counts.searches_done)} / ${amount(counts.queries)}`;
+  renderCoverage(data.coverage);
   if (data.recentImports) {
     select('import-rate').textContent = amount(data.recentImports.inserted);
     select('rate-since').textContent = 'Od ' + stamp(data.recentImports.since);
@@ -61,15 +69,16 @@ function renderPlan(data) {
   }
   const matched = data.rows[0]?.matched ?? 0;
   select('matched').textContent = `${amount(matched)} obcí`;
+  const openMunicipalities = new Set([...select('municipalities').querySelectorAll('details[open] [data-ags]')].map(row=>row.dataset.ags));
   select('municipalities').innerHTML = data.rows.length ? data.rows.map((row) => {
-    const status = !row.enabled ? 'disabled' : row.running ? 'running' : row.retry ? 'retry' : row.done === row.total ? 'done' : 'pending';
+    const status = !row.enabled ? 'disabled' : row.running ? 'running' : row.retry ? 'retry' : row.done === row.total && row.total ? 'done' : row.touched ? 'partial' : 'pending';
     const area = [row.country, row.district !== row.name ? row.district : '', row.land, row.country === 'DE' ? row.ags : ''].filter(Boolean).join(' · ');
     return `<tr><td><strong>${escape(row.name)}</strong><small>${escape(area)}</small></td>
-      <td>${chip(status)}</td><td>${amount(row.done)} / ${amount(row.total)}</td><td>${amount(row.contacts)}</td>
-      <td>${escape(stamp(row.last))}</td><td><div class="row-buttons" data-ags="${escape(row.ags)}">
+      <td>${chip(status, status === 'partial' ? 'Rozpracováno' : words[status])}</td><td>${amount(row.done)} / ${amount(row.total)}</td><td>${amount(row.contacts)}</td>
+      <td>${escape(stamp(row.last))}</td><td>${row.preview ? 'Návrh plánu' : `<details ${openMunicipalities.has(row.ags)?'open':''}><summary>Spravovat</summary><div class="row-buttons" data-ags="${escape(row.ags)}">
       <button class="button secondary" type="button" data-action="priority" aria-pressed="${Boolean(row.priority)}">${row.priority ? 'Odebrat prioritu' : 'Přednostně'}</button>
       <button class="button secondary" type="button" data-action="enabled" aria-pressed="${Boolean(row.enabled)}">${row.enabled ? 'Pozastavit' : 'Povolit'}</button>
-      <button class="button secondary" type="button" data-action="rescan" ${row.running ? 'disabled' : ''}>Znovu</button></div></td></tr>`;
+      <button class="button secondary" type="button" data-action="rescan" ${row.running ? 'disabled' : ''}>Znovu</button></div></details>`}</td></tr>`;
   }).join('') : '<tr><td colspan="6">Žádné obce pro tento filtr.</td></tr>';
   select('page').textContent = `${page + 1} / ${Math.max(1, Math.ceil(matched / 25))}`;
   select('previous').disabled = page === 0;
@@ -78,6 +87,42 @@ function renderPlan(data) {
     <small>${escape(stamp(job.started))} · ${amount(job.pages)} stran výsledků · ${amount(job.matches)} webů ve výsledcích · ${amount(job.fetched)} načtených · ${amount(job.contacts)} kontaktů</small>
     ${job.error ? `<small>${escape(job.error)}</small>` : ''}</li>`).join('') || '<li>Zatím žádné dotazy.</li>';
 }
+
+const coverageGroups = [['done','Prohledáno','done'],['partial','Rozpracováno','partial'],['waiting','Nezahájeno','pending'],['disabled','Pozastaveno','disabled']];
+function renderCoverage(stats) {
+  if (!stats) return;
+  select('covered').textContent = amount(stats.done) + ' / ' + amount(stats.total);
+  select('queries').textContent = amount(stats.completeQueries) + ' / ' + amount(stats.queries);
+  select('queries-bar').max = stats.queries || 1;
+  select('queries-bar').value = stats.completeQueries;
+  const band = select('coverage-band');
+  band.replaceChildren();
+  const key = select('coverage-key');
+  for (const [name,label,filter] of coverageGroups) {
+    if (stats[name]) {
+      const segment = document.createElement('span');
+      segment.className = 'tone-' + name;
+      segment.style.flexGrow = stats[name];
+      band.append(segment);
+    }
+    let button = key.querySelector('[data-filter="'+filter+'"]');
+    if (!button) {
+      button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.filter = filter;
+      button.innerHTML = '<i aria-hidden="true" class="tone-'+name+'"></i>'+label+' <b></b>';
+      key.append(button);
+    }
+    button.querySelector('b').textContent = amount(stats[name]);
+    button.setAttribute('aria-pressed',String(select('status').value === filter));
+  }
+}
+select('coverage-key').addEventListener('click',event=>{
+  const button = event.target.closest('[data-filter]');
+  if (!button) return;
+  select('status').value = select('status').value === button.dataset.filter ? '' : button.dataset.filter;
+  page=0; void refresh();
+});
 
 function renderImports(data, exports) {
   select('imports-back').disabled = importsPage === 0;
@@ -98,13 +143,18 @@ function renderHistory(data) {
   select('history-back').disabled = historyPages.length === 1;
   select('history-more').disabled = !historyNext;
   select('history').innerHTML = data.rows.map(row => `<li><strong>${escape(row.name)} · ${escape(row.country)}</strong> · ${escape(row.term)} ${chip(row.status, row.status === 'pending' ? 'Pokračuje další stranou' : undefined)}
-    <small>${stamp(row.finished)} · stran v dávce ${amount(row.pages)} · zkontrolovaných webů ${amount(row.fetched)} · nalezených kontaktů ${amount(row.contacts)}</small>
+    <small>${stamp(row.finished)} · ${row.engine ? escape(({bing:'Bing',seznam:'Seznam',overture:'Overture Places',serper:'Serper'})[row.engine] || row.engine) + ' · ' : ''}stran v dávce ${amount(row.pages)} · zkontrolovaných webů ${amount(row.fetched)} · nalezených kontaktů ${amount(row.contacts)}</small>
     ${row.error ? '<small>' + escape(row.error) + '</small>' : ''}</li>`).join('') || '<li>První záznam se objeví po dokončení další dávky. Starší importy najdeš v části Import a export.</li>';
 }
 
 function renderCountry() {
   const country = select('edit-country').value;
   const config = scope.markets[country];
+  select('country-enabled').checked = scope.active.includes(country);
+  select('country-enabled').disabled = false;
+  select('active-summary').textContent = 'Ve sběru · '+scope.active.map(code=>scope.markets[code].name).join(', ');
+  select('country-basis').textContent = country === 'DE' ? 'Obce německého registru zařazené do plánu' : 'Pokrytí obcí v nastaveném seznamu pro '+config.name;
+  select('land-label').hidden = country !== 'DE';
   for (const kind of categories) select('term-' + kind).value = config.keywords[kind].join('\n');
   select('scope-cities').value = config.cities.join('\n');
   select('city-label').hidden = country === 'DE';
@@ -127,8 +177,6 @@ function renderCatalog(country) {
 
 function renderScope(config, selected) {
   scope = config;
-  select('active-countries').innerHTML = '<legend>Aktivní země</legend>' + Object.entries(scope.markets).map(([code, market]) =>
-    `<label><input type="checkbox" value="${escape(code)}" ${scope.active.includes(code) ? 'checked' : ''}>${escape(market.name)}</label>`).join('');
   const picker = select('edit-country');
   picker.replaceChildren(...Object.entries(scope.markets).map(([code, market]) => new Option(market.name, code)));
   picker.value = selected || scope.active[0];
@@ -138,12 +186,49 @@ function renderScope(config, selected) {
   renderCountry();
 }
 
-select('edit-country').addEventListener('change', renderCountry);
+select('edit-country').addEventListener('change', () => {
+  page=0;
+  for (const id of ['query','land','status','country-message','scope-message']) {
+    if (id.endsWith('message')) select(id).textContent=''; else select(id).value='';
+  }
+  renderCountry();
+  select('covered').textContent='…';
+  select('queries').textContent='…';
+  select('queries-bar').removeAttribute('value');
+  select('coverage-band').replaceChildren();
+  select('coverage-key').replaceChildren();
+  select('municipalities').replaceChildren();
+  void refresh();
+});
+select('country-enabled').addEventListener('change', async event => {
+  const country = select('edit-country').value, toggle = event.target;
+  const active = toggle.checked ? [...new Set([...scope.active,country])] : scope.active.filter(code=>code!==country);
+  if (!active.length || mutation) {
+    toggle.checked = scope.active.includes(country);
+    select('country-message').textContent = mutation ? 'Probíhá ukládání.' : 'Nejdřív zapni jinou zemi, nebo vypni celý sběr přepínačem nahoře.';
+    return;
+  }
+  mutation=true;
+  toggle.disabled=true;
+  select('edit-country').disabled=true;
+  select('scope-form').inert=true;
+  try {
+    const {cities,keywords,overture}=scope.markets[country];
+    renderScope(await api('/api/scope',{revision:scope.revision,country,active,cities,keywords,overture}),country);
+    select('country-message').textContent=active.includes(country)?'Země je zařazená do sběru.':'Sběr v této zemi je pozastavený.';
+    void refresh();
+  } catch(error) {
+    select('country-message').textContent=error.message;
+    toggle.checked=scope.active.includes(country);
+    try { renderScope(await api('/api/scope'),country); } catch { /* Keep the last confirmed settings. */ }
+  } finally { mutation=false;toggle.disabled=false;select('edit-country').disabled=false;select('scope-form').inert=false; }
+});
 select('scope-form').addEventListener('input', event => {
   if (event.target.id === 'edit-country' || !scope) return;
   select('save-scope').disabled = false;
   select('reset-scope').hidden = false;
-  if (!event.target.closest('#active-countries')) select('edit-country').disabled = true;
+  select('edit-country').disabled = true;
+  select('country-enabled').disabled = true;
   select('scope-message').textContent = 'Neuložené změny';
 });
 select('reset-scope').addEventListener('click', async () => {
@@ -156,7 +241,7 @@ select('scope-form').addEventListener('submit', async event => {
   const lines = id => select(id).value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
   const country = select('edit-country').value;
   const payload = { revision: scope.revision, country,
-    active: [...select('active-countries').querySelectorAll('input:checked')].map(box => box.value),
+    active: scope.active,
     cities: lines('scope-cities'), overture: select('scope-overture').checked,
     keywords: Object.fromEntries(categories.map(kind => [kind, lines('term-' + kind)])) };
   mutation = true;
@@ -165,14 +250,14 @@ select('scope-form').addEventListener('submit', async event => {
     renderScope(await api('/api/scope', payload), country);
     page = 0;
     select('scope-message').textContent = 'Uloženo. Nový plán platí od další dávky.';
-    await refresh();
+    void refresh();
   } catch (error) { select('scope-message').textContent = error.message; }
   finally { mutation = false; select('scope-form').inert = false; }
 });
 
 async function refresh() {
   const version = ++requestVersion;
-  const filters = new URLSearchParams({ page, query: select('query').value, land: select('land').value, status: select('status').value });
+  const filters = new URLSearchParams({ page, country:select('edit-country').value, query: select('query').value, land: select('land').value, status: select('status').value });
   try {
     const [data, imports, exports, past, config] = await Promise.all([api(`/api/plan?${filters}`), api('/api/imports?page=' + importsPage), api('/api/exports'),
       api('/api/history?before=' + (historyPages.at(-1) || '')), scope ? null : api('/api/scope')]);
@@ -195,7 +280,45 @@ async function change(path, body, confirmation) {
   finally { mutation = false; }
 }
 
-select('pause').addEventListener('click', () => void change('/api/control', { paused: !plan.paused }, plan.paused ? 'Sběr pokračuje.' : 'Sběr se zastaví po dokončení právě běžící dávky.'));
+const power = select('pause');
+const workerState = select('collector-state');
+let powerPending = false;
+let powerVersion = 0;
+const phaseText = {
+  working: 'Sběr pracuje', finishing: 'Dokončuje rozpracovanou dávku', paused: 'Vypnuto', unconfirmedStop: 'Proces zatím nepotvrdil zastavení',
+  waiting: 'Čeká na další kontrolu plánu', starting: 'Čeká na spuštění',
+  offline: 'Proces se nehlásí', error: 'Běh selhal · čeká na opakování',
+};
+async function refreshPower() {
+  const version = ++powerVersion;
+  try {
+    const data = await api('/api/collector');
+    if (version !== powerVersion) return;
+    power.setAttribute('aria-checked', String(!data.paused));
+    power.querySelector('span').textContent = data.paused ? 'Sběr vypnutý' : 'Sběr zapnutý';
+    power.disabled = powerPending;
+    workerState.textContent = [phaseText[data.phase], data.last && 'Poslední dávka ' + stamp(data.last)].filter(Boolean).join(' · ');
+  } catch {
+    if (version !== powerVersion) return;
+    workerState.textContent = 'Panel je nedostupný · stav nelze ověřit';
+    power.disabled = true;
+  }
+}
+power.addEventListener('click', async () => {
+  if (powerPending) return;
+  powerPending = true;
+  ++powerVersion;
+  power.disabled = true;
+  const paused = power.getAttribute('aria-checked') === 'true';
+  try {
+    await api('/api/control', {paused});
+    notify('');
+  } catch (error) { notify(error.message, true); }
+  finally { powerPending = false; await refreshPower(); }
+});
+void refreshPower();
+setInterval(() => { if (!document.hidden && !powerPending) void refreshPower(); }, 4000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !powerPending) void refreshPower(); });
 select('kinds').addEventListener('change', (event) => {
   const selected = [...select('kinds').querySelectorAll('input:checked')].map((checkbox) => checkbox.value);
   if (selected.length) void change('/api/control', { kinds: selected }, 'Rozsah sběru uložen.');

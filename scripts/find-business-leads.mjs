@@ -4,8 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { bingResults, findSiteContact, hostKey, seznamNextPage, seznamResults, websiteUrl } from './lib/business-lead-web.mjs';
+import { availableParallelism, freemem } from 'node:os';
+import { bingWebPage, findSiteContact, hostKey, seznamNextPage, seznamResults, websiteUrl } from './lib/business-lead-web.mjs';
 import { backgroundSearchBudget, drainDirectQueue, openBackgroundRun } from './lib/de-agency-background.mjs';
+import { control, openPlan, recordCollector } from './lib/de-agency-plan.mjs';
 import { openAdminImporter } from './lib/business-lead-admin.mjs';
 import { hasPairedDevice } from './lib/pc-lead-import.mjs';
 import { overtureJob } from './lib/overture-agencies.mjs';
@@ -23,7 +25,7 @@ node scripts/find-business-leads.mjs [volby]
   --term Innenarchitektur   Konkrétní německý výraz pro jeden obor
   --pages 1                 Stránky na dotaz (1–5)
   --limit 50                Nejvýše tolik různých webů za běh (1–1000)
-  --engine auto             Seznam bez klíče, případně seznam, bing nebo serper
+  --engine auto             Bing se zálohou, případně seznam, bing nebo serper
   --write-admin             Uložit do Agentury · akvizice → K prověření
   --background-de-agencies  Další dávka německých marketingových agentur pro plánovač
   --help                    Zobrazit nápovědu
@@ -94,14 +96,40 @@ export async function search(query, country, language, engine, cursor, { pageabl
       nextCursor: organic.length ? String(page + 1) : null };
   }
   const url = new URL('https://www.bing.com/search');
-  url.search = new URLSearchParams({ q: query, cc: country.toLowerCase(), setlang: language, format: 'rss' });
-  if (page > 1) url.searchParams.set('first', String((page - 1) * 10 + 1));
+  url.search = new URLSearchParams({ q: query, cc: country.toLowerCase(), setlang: language });
+  if (cursor) {
+    const first = String(cursor).startsWith('first:') ? Number(cursor.slice(6)) : (page - 1) * 10 + 1;
+    if (!Number.isSafeInteger(first) || first < 1) throw new Error('Neplatná pozice Bingu.');
+    url.searchParams.set('first', String(first));
+  }
   const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
   if (!response.ok) throw new Error(`Bing HTTP ${response.status}`);
-  const xml = await response.text();
-  if (!/<rss\b/i.test(xml)) throw new Error('Bing místo RSS vrátil jinou stránku.');
-  const results = bingResults(xml);
-  return { results, nextCursor: results.length ? String(page + 1) : null };
+  return bingWebPage(await response.text(), url);
+}
+
+export function crawlCapacity(cores = availableParallelism(), freeBytes = freemem()) {
+  const memorySlots = Math.floor((freeBytes / 1048576 - 384) / 40);
+  return Math.max(2, Math.min(32, cores * 6, memorySlots));
+}
+
+let bingRetryAt = 0;
+async function searchForCollector(query, position, auto, options) {
+  const firstBing = auto && query.engine === 'bing' && !position.cursor;
+  const request = () => search(query.query, query.country, query.language, query.engine, position.cursor, options);
+  if (!firstBing) return request();
+  if (Date.now() >= bingRetryAt) {
+    try {
+      const page = await request();
+      if (page.results.some(result => candidateWebsite(result.url))) return page;
+      console.log('Bing · bez použitelných webů pro ' + query.query);
+    } catch (error) {
+      bingRetryAt = Date.now() + 5 * 60000;
+      console.warn('Bing · další pokus za pět minut:', error.message);
+    }
+  }
+  query.engine = process.env.SERPER_API_KEY ? 'serper' : 'seznam';
+  console.log('Záložní zdroj: ' + query.engine + ' · ' + query.query);
+  return request();
 }
 
 function sourceId(lead) {
@@ -122,14 +150,14 @@ function notes(lead) {
   ].filter(Boolean).join('\n');
 }
 
-function adminRow(lead, engine) {
+export function adminRow(lead, engine) {
   return {
     source_id: sourceId(lead), company_name: lead.company, email: lead.email.value, website: lead.website,
     city: lead.city || null, source_name: `pc-lead-finder:${lead.engine || engine}`, notes: notes(lead),
   };
 }
 
-function csvCell(value) {
+export function csvCell(value) {
   const text = String(value ?? '');
   const safe = /^[\s\uFEFF]*[=+\-@]/.test(text) ? `'${text}` : text;
   return `"${safe.replaceAll('"', '""')}"`;
@@ -161,11 +189,38 @@ async function main() {
     pages: { type: 'string', default: '1' }, limit: { type: 'string', default: '50' },
     engine: { type: 'string', default: 'auto' }, 'write-admin': { type: 'boolean' }, help: { type: 'boolean' },
     'background-de-agencies': { type: 'boolean' },
+    continuous: { type: 'boolean' },
     term: { type: 'string' },
   } });
   if (values.help) { console.log(help); return; }
   if (!values['background-de-agencies']) return collect(values);
+  if (!values.continuous) return backgroundBatch(values);
+  const db = openPlan();
+  try { await runContinuous(db, () => backgroundBatch(values)); }
+  finally { db.close(); }
+}
 
+export async function runContinuous(db, batch) {
+  // Give Windows a clean restart point before the scheduled task's time limit.
+  const deadline = Date.now() + 25 * 60000;
+  const heartbeat = setInterval(() => {
+    try { recordCollector(db, 'working'); }
+    catch (error) { console.warn('Stav sběru:', error.message); }
+  }, 10000);
+  try {
+    while (!control(db).paused && Date.now() < deadline) {
+      recordCollector(db, 'working');
+      if (!await batch()) break;
+    }
+    recordCollector(db, control(db).paused ? 'paused' : 'waiting');
+  } catch (error) {
+    recordCollector(db, 'error');
+    throw error;
+  } finally { clearInterval(heartbeat); }
+}
+
+async function backgroundBatch(values) {
+  let claimed = false;
   const catalogDeadline = Date.now() + 7 * 60_000;
   try { await importAfterCollection(); } catch (error) { console.warn('Import před sběrem:', error.message); }
   let remainingSearches = backgroundSearchBudget;
@@ -174,6 +229,7 @@ async function main() {
     const available = Math.min(remainingSearches, Math.floor(remainingSites / 20));
     const background = await openBackgroundRun(available);
     if (background.waiting) break;
+    claimed = true;
     const batch = await collect({ ...values, countries: background.jobs[0].country, cities: undefined, limit: String(remainingSites) }, background);
     remainingSearches -= batch.requests;
     remainingSites -= batch.sites;
@@ -185,17 +241,20 @@ async function main() {
     const siteLimit = 40;
     const background = await openBackgroundRun(siteLimit, { catalogOnly: true, catalogSiteLimit: siteLimit });
     if (background.waiting) break;
+    claimed = true;
     const batch = await collect({ ...values, countries: background.jobs[0].country, cities: undefined, limit: String(siteLimit) }, background);
     if (batch.unresolvedError || !batch.requests) break;
   }
   await importAfterCollection();
+  return claimed;
 }
 
 export async function collect(values, background = null, crawlSite = findSiteContact) {
   const countries = list(values.countries, (value) => value.toUpperCase());
   const selectedTypes = list(values.types, (value) => value.toLowerCase());
   const cities = values.cities === undefined ? null : list(values.cities);
-  const engine = values.engine === 'auto' ? (process.env.SERPER_API_KEY ? 'serper' : 'seznam') : values.engine;
+  const auto = values.engine === 'auto';
+  const engine = auto ? 'bing' : values.engine;
   const pages = background?.searchBudget ?? integer(values.pages, '--pages', 5);
   const limit = integer(values.limit, '--limit', 1000);
   if (!countries.length || countries.some((country) => !Object.hasOwn(markets, country))) throw new Error('Neznámá země. Použijte --help.');
@@ -214,12 +273,12 @@ export async function collect(values, background = null, crawlSite = findSiteCon
     return {
       country, countryName, language, targetCity: job.name, type: job.kind,
       contactPaths, job, searchTerm: job.term, query: `${job.term} ${searchLocation}`,
-      engine: job.term === overtureJob ? 'overture' : engine,
+      engine: job.term === overtureJob ? 'overture' : auto && job.previous_cursor ? job.previous_engine : engine,
     };
   }) : countries.flatMap((country) => {
     const [language, countryName, defaultCities, terms, contactPaths] = markets[country];
     return (cities || defaultCities).flatMap((city) => selectedTypes.map((type) => ({
-      country, countryName, language, targetCity: city, type, contactPaths,
+      country, countryName, language, targetCity: city, type, contactPaths, engine,
       searchTerm: values.term || terms[Object.keys(types).indexOf(type)],
       query: `${values.term || terms[Object.keys(types).indexOf(type)]} ${city}`,
     })));
@@ -235,6 +294,7 @@ export async function collect(values, background = null, crawlSite = findSiteCon
   const exhausted = new Set();
   const retried = new Set();
   console.log(`Zdroje: ${[...new Set(queries.map(query => query.engine || engine))].join(', ')}.`);
+  const started = performance.now();
   let requests = 0;
   let failures = 0;
   searches: for (let page = 1; page <= pages && exhausted.size < queries.length; page++) {
@@ -247,7 +307,7 @@ export async function collect(values, background = null, crawlSite = findSiteCon
       try {
         const { results, nextCursor, sourceLimit } = source === 'overture'
           ? background.overturePage(query.job, position.cursor, query.job.catalogPageSize)
-          : await search(query.query, query.country, query.language, source, position.cursor, {
+          : await searchForCollector(query, position, auto, {
             pageable: Boolean(background) || pages > 1, widen: Boolean(background),
           });
         if (query.job && !position.cursor) {
@@ -266,18 +326,18 @@ export async function collect(values, background = null, crawlSite = findSiteCon
         const count = position.hosts.size - previous;
         let continuation = nextCursor;
         let repeatedPage = false;
-        if (source === 'bing' && results.length) {
+        if (query.engine === 'bing' && results.length) {
           const urls = results.map(result => result.url).sort();
           const signature = createHash('sha256').update(JSON.stringify(urls)).digest('hex');
           repeatedPage = position.signatures.has(signature);
           if (repeatedPage) continuation = null;
           position.signatures.add(signature);
         }
-        if (source === 'serper' && (!count || position.number >= 100)) continuation = null;
+        if (query.engine === 'serper' && (!count || position.number >= 100)) continuation = null;
         if (query.job) {
           query.job.matches = position.hosts;
-          if (source === 'bing') query.job.signatures = position.signatures;
-          query.job.paging = { engine: source, cursor: continuation, number: sourceLimit ? position.number - 1 : position.number };
+          if (query.engine === 'bing') query.job.signatures = position.signatures;
+          query.job.paging = { engine: query.engine, cursor: continuation, number: sourceLimit ? position.number - 1 : position.number };
           query.job.error = null;
         }
         if (sourceLimit) console.log(`[${query.country}] ${query.query} · limit zdroje: Seznam vrátil první stránku.`);
@@ -288,7 +348,10 @@ export async function collect(values, background = null, crawlSite = findSiteCon
         position.number++;
       } catch (error) {
         failures++;
-        if (query.job) query.job.error = error.message;
+        if (query.job) {
+          query.job.error = error.message;
+          query.job.attemptedEngine = query.engine;
+        }
         if (background && error.name === 'TimeoutError' && !retried.has(index) && requests < background.searchBudget) {
           retried.add(index);
         } else exhausted.add(index);
@@ -349,21 +412,25 @@ export async function collect(values, background = null, crawlSite = findSiteCon
     console.log(`Overture Places · doplněno ${candidates.size - before} webů z místního katalogu k původním ${before}.`);
   }
   if (!background && !candidates.size) throw new Error('Vyhledávání nevrátilo použitelné weby.');
-  console.log(`Kontroluji ${candidates.size} nalezených webů.`);
+  const workers = Math.min(background ? crawlCapacity() : 4, candidates.size);
+  const crawlStarted = performance.now();
+  console.log(`Kontroluji ${candidates.size} nalezených webů · ${workers} souběžně · vyhledávání ${Math.round((crawlStarted-started)/1000)} s.`);
   const leads = new Map();
   const emails = new Set();
   const sites = [...candidates.values()];
   const inFlight = new Map();
   let next = 0;
+  let reusedPages = 0;
   async function crawl() {
     while (next < sites.length) {
       const site = sites[next++];
       const host = hostKey(site.url);
-      const pending = (inFlight.get(host) ?? Promise.resolve()).then(() => crawlSite(site));
+      const pending = (inFlight.get(host) ?? Promise.resolve()).then(() => crawlSite(site,{cache:background?.pageCache}));
       inFlight.set(host, pending);
       const lead = await pending;
+      reusedPages += site.reusedPages || 0;
       if (inFlight.get(host) === pending) inFlight.delete(host);
-      background?.visit(site.job, host, lead);
+      background?.visit(site.job, host, lead, site.webOutcome, site.webEmailFound);
       if (!lead) continue;
       const id = sourceId(lead);
       if (lead.email && emails.has(lead.email.value)) continue;
@@ -372,7 +439,9 @@ export async function collect(values, background = null, crawlSite = findSiteCon
       leads.set(id, lead);
     }
   }
-  await Promise.all(Array.from({ length: Math.min(background ? 8 : 4, sites.length) }, crawl));
+  await Promise.all(Array.from({ length: workers }, crawl));
+  const webMs=Math.round(performance.now()-crawlStarted);
+  console.log(`Kontroly webů dokončeny za ${Math.round(webMs/1000)} s. · stránek z mezipaměti: ${reusedPages}.`);
   const contacts = [...leads.values()];
   const output = (!background || contacts.length) ? await saveCsv(contacts, engine) : null;
   const withEmail = contacts.filter((lead) => lead.email).length;
@@ -381,7 +450,8 @@ export async function collect(values, background = null, crawlSite = findSiteCon
   console.log(`Kontaktů: ${contacts.length}, s e-mailem: ${withEmail}, s telefonem: ${withPhone}.`);
   if (failures) console.warn(`Selhalo ${failures} z ${requests} požadavků na vyhledávač.`);
   if (background) {
-    await background.save(contacts.filter((lead) => lead.email).map((lead) => adminRow(lead, engine)));
+    await background.save(contacts.filter((lead) => lead.email).map((lead) => adminRow(lead, engine)),
+      {sites:sites.length, searchMs:Math.round(crawlStarted-started), webMs, reusedPages});
   }
   if (values['write-admin'] && withEmail) {
     const inserted = await saveToAdmin(contacts, engine);
