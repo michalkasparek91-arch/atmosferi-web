@@ -113,4 +113,35 @@ for (const target of [
     'work portfolio must link to real service details: ' + target);
 }
 
+// A visitor arriving at the primary language-specific architecture website
+// service should reach the matching visualisation offer, not just a gallery.
+// Norwegian does not yet have a dedicated static rendering offer.
+const visualisationCluster = [
+  ['websites-for-architects.html', 'architectural-visualisation-services-for-architects.html'],
+  ['weby-pro-architekty.html', 'architektonicke-vizualizace-pro-architekty.html'],
+  ['webdesign-fuer-architekten.html', 'architekturvisualisierung-fuer-architekten.html'],
+  ['nettsider-for-arkitekter.html', 'index.html#visuals']
+];
+for (const [source, target] of visualisationCluster) {
+  const page = fs.readFileSync(source, 'utf8');
+  const section = page.match(/<section class="wrap section seo-split"><h2>[\s\S]*?<\/h2><div><p>[\s\S]*?<\/p><a class="arrow-link" href="([^"]+)">/);
+  assert(section, source + ': visualisation recommendation section missing');
+  assert.equal(section[1], target, source + ': visualisation link should lead to the intended service');
+  if (target !== 'index.html#visuals') assert(fs.existsSync(target), source + ': linked service must exist');
+}
+const englishStudio = fs.readFileSync('websites-for-architects.html', 'utf8');
+assert(englishStudio.includes('href="property-development-websites-and-visualisations.html"'),
+  'EN architecture websites service must link to the complete property-development offering');
+assert(englishStudio.includes('href="interactive-floor-plan-design-real-estate.html"'),
+  'EN service should retain the standalone apartment selector option');
+const czStudio = fs.readFileSync('weby-pro-architekty.html', 'utf8');
+const generator = fs.readFileSync('scripts/build-international-seo.mjs', 'utf8');
+assert(czStudio.includes('Podívejte se na <a href="architektonicke-vizualizace-pro-architekty.html"'),
+  'Czech explanatory FAQ must retain its visualisation service path');
+assert(generator.includes('Podívejte se na <a href="architektonicke-vizualizace-pro-architekty.html"'),
+  'Czech FAQ service link must be preserved by regeneration');
+assert(generator.includes('visualisationLinks[p.lang]'), 'language service destinations must be generated');
+assert(generator.includes('href="property-development-websites-and-visualisations.html"'),
+  'English developer service link must be preserved by regeneration');
+
 console.log('Commercial service-to-guide paths are relevant, reciprocal and locale-correct.');

@@ -3,6 +3,13 @@ import fs from 'node:fs';
 // Static, useful service pages: language versions, not near-identical city pages.
 // No runtime translation is required for their indexable content or metadata.
 const origin = 'https://www.atmosferi.com';
+// Prefer real, language-matched service pages over the homepage image gallery.
+// Norwegian has no published dedicated visualisation service; keep the gallery.
+const visualisationLinks = {
+  en: 'architectural-visualisation-services-for-architects.html',
+  cs: 'architektonicke-vizualizace-pro-architekty.html',
+  de: 'architekturvisualisierung-fuer-architekten.html',
+};
 const pages = [
   {
     lang:'en', file:'websites-for-architects.html', locale:'en_US', label:'English',
@@ -13,7 +20,7 @@ const pages = [
     intro:'Your buildings deserve a website that explains the thinking behind them. I design and build project-led websites for independent architects, architecture firms and property developers, with room for photography, drawings and the details that make each project different.',
     author:'I’m Michal Kašpárek, an architect and the founder of Atmosferi. I bring more than a decade of architectural visualisation experience to website design and development. You work directly with the person designing and building your site.',
     audience:'A portfolio, a practice or a development.',
-    cards:[['Architecture portfolios','A clear project index, carefully ordered imagery and individual project pages. Plans, location, project status, credits and a concise story give visitors context beyond a beautiful image.'],['Architecture firm websites','Connect your projects with your services, people and approach. Make it easy for a prospective client to understand the kinds of commissions you take on and how to start a conversation.'],['Property development websites','Present a development through its architecture, location and available information. Renders and plans can explain a project before construction; the scope can include availability information or an enquiry journey. Explore <a href="interactive-floor-plan-design-real-estate.html">interactive floor plan design for residential developments</a> when a building needs a unit selector.']],
+    cards:[['Architecture portfolios','A clear project index, carefully ordered imagery and individual project pages. Plans, location, project status, credits and a concise story give visitors context beyond a beautiful image.'],['Architecture firm websites','Connect your projects with your services, people and approach. Make it easy for a prospective client to understand the kinds of commissions you take on and how to start a conversation.'],['Property development websites','Present a development through its architecture, location and available information. Renders and plans can explain a project before construction; the scope can include availability information or an enquiry journey. For a complete project presentation, see <a href="property-development-websites-and-visualisations.html">residential development websites and architectural CGI</a>. A standalone <a href="interactive-floor-plan-design-real-estate.html">interactive floor plan selector</a> can be useful when the building needs clearer unit navigation.']],
     deliver:'Design, development and the images in between.',
     deliverText:'The work can include site structure, visual design, responsive development, project content and a way to manage updates. I can work with your existing photography and drawings, or create architectural renders, films and 360° views where new imagery is needed. The final scope follows your actual content and business needs.',
     process:'How we work together.',
@@ -44,7 +51,7 @@ const pages = [
     proof:'Prohlédněte si přístup.', proofText:'V portfoliu najdete funkční koncepty webů pro fiktivní architektonická studia. Ukazují možnosti kompozice a ovládání, které si můžete sami vyzkoušet.',
     work:'Prohlédnout koncepty webů', pricing:'Ceník a rozsah spolupráce', visuals:'Architektonické vizualizace',
     faq:'Otázky před spoluprací.',
-    questions:[['Můžete přepracovat stávající web ateliéru?','Ano. Začneme rozborem projektového archivu, struktury stránek a současné prezentace. Vhodné podklady můžeme využít znovu. Rozsah redesignu si odsouhlasíme před zahájením.'],['Může být web ve více jazycích?','Ano. Navrhneme samostatné jazykové adresy, překlady a odkazy mezi verzemi. Součástí zadání je výběr jazyků a dohoda, kdo překlady dodá nebo zkontroluje.'],['Vytváříte také vizualizace architektury?','Ano. Vizualizace, architektonické filmy a 360° prohlídky mohou být součástí webu, pokud pomohou projekt vysvětlit. Mohou tvořit i samostatnou zakázku.'],['Kolik stojí web pro architekta?','Záleží na počtu typů stránek, rozsahu projektů, jazycích, správě obsahu a nových vizualizacích. Ceník popisuje výchozí rozsah; konkrétní zadání nacením individuálně.']],
+    questions:[['Můžete přepracovat stávající web ateliéru?','Ano. Začneme rozborem projektového archivu, struktury stránek a současné prezentace. Vhodné podklady můžeme využít znovu. Rozsah redesignu si odsouhlasíme před zahájením.'],['Může být web ve více jazycích?','Ano. Navrhneme samostatné jazykové adresy, překlady a odkazy mezi verzemi. Součástí zadání je výběr jazyků a dohoda, kdo překlady dodá nebo zkontroluje.'],['Vytváříte také vizualizace architektury?','Ano. Vizualizace, architektonické filmy a 360° prohlídky mohou být součástí webu, pokud pomohou projekt vysvětlit. Mohou tvořit i samostatnou zakázku. Podívejte se na <a href="architektonicke-vizualizace-pro-architekty.html">architektonické vizualizace pro ateliéry</a>, jejich rozsah, podklady a průběh spolupráce.'],['Kolik stojí web pro architekta?','Záleží na počtu typů stránek, rozsahu projektů, jazycích, správě obsahu a nových vizualizacích. Ceník popisuje výchozí rozsah; konkrétní zadání nacením individuálně.']],
     cta:'Promluvme si o vašem webu.', ctaText:'Pošlete současný web, několik projektů a představu, co chcete změnit.', email:'Probrat projekt',nav:['Projekty','Služby','Ceník','Studio','Kontakt'],languages:'Jazyk této stránky',
   },
   {
@@ -63,7 +70,7 @@ const pages = [
     remote:'Von Prag aus, über Grenzen hinweg.',
     remoteText:'Atmosferi sitzt in Prag, Tschechien, und arbeitet digital mit Architekturbüros weltweit zusammen, auch in der deutschsprachigen Schweiz, Deutschland und Österreich. Kommunikation, Abstimmungstermine, Sprachversionen und Leistungen vereinbaren wir zu Projektbeginn.',
     proof:'Entdecken Sie die Herangehensweise.',proofText:'Das Portfolio enthält funktionierende Websitekonzepte für fiktive Architekturbüros. Entdecken Sie Gestaltung, Projektseiten und Interaktionen direkt im Browser.',
-    work:'Websitekonzepte ansehen',pricing:'Preise und Leistungsumfang',visuals:'Architekturvisualisierung entdecken',
+    work:'Websitekonzepte ansehen',pricing:'Preise und Leistungsumfang',visuals:'Architekturvisualisierung für Architekturbüros',
     faq:'Fragen vor dem Projekt.',
     questions:[['Überarbeiten Sie bestehende Architekturwebsites?','Ja. Zuerst prüfen wir Projektarchiv, Seitenstruktur und aktuelle Präsentation. Geeignetes Material kann weiterverwendet werden. Den Umfang vereinbaren wir vor Beginn.'],['Kann die Website mehrsprachig sein?','Ja. Wir können eigene Sprach-URLs, übersetzte Inhalte und Sprachverknüpfungen planen. Im Briefing legen wir Sprachen sowie Lieferung und Prüfung der Übersetzungen fest, auch für regionale Begriffe.'],['Erstellen Sie auch Architekturvisualisierungen?','Ja. Visualisierungen, Architekturfilme und 360°-Ansichten können das Projekt erklären und Teil der Website sein. Sie können auch separat beauftragt werden.'],['Was kostet eine Website für Architekten?','Der Preis hängt von Seitentypen, Projektinhalten, Sprachen, Inhaltsverwaltung und neuen Bildern ab. Die Preisseite erläutert den Ausgangsumfang. Für Ihr Briefing erhalten Sie ein individuelles Angebot.']],
     cta:'Sprechen wir über Ihre Website.',ctaText:'Schicken Sie Ihre aktuelle Website, einige Projekte und Ihre Vorstellungen für die Veränderung.',email:'Projekt besprechen',nav:['Projekte','Leistungen','Preise','Studio','Kontakt'],languages:'Sprache dieser Seite',
@@ -121,7 +128,7 @@ for(const p of pages){
 <main><header class="seo-hero"><div class="wrap"><p class="eyebrow">${p.eyebrow}</p><h1>${p.heading}</h1><p class="seo-intro">${p.intro}</p><a class="arrow-link" href="mailto:info@atmosferi.com">${p.email} ↗</a></div></header>
 <div class="wrap">${languageLinks(p)}</div>
 <section class="wrap section seo-about"><p class="seo-author">${p.author}</p><h2>${p.audience}</h2><div class="seo-cards">${p.cards.map(([h,t])=>`<article><h3>${h}</h3><p>${t}</p></article>`).join('')}</div></section>
-<section class="wrap section seo-split"><h2>${p.deliver}</h2><div><p>${p.deliverText}</p><a class="arrow-link" href="index.html#visuals">${p.visuals} ↗</a></div></section>
+<section class="wrap section seo-split"><h2>${p.deliver}</h2><div><p>${p.deliverText}</p><a class="arrow-link" href="${visualisationLinks[p.lang] || 'index.html#visuals'}">${p.visuals} ↗</a></div></section>
 <section class="wrap section"><h2>${p.process}</h2><div class="seo-cards">${p.steps.map(([h,t])=>`<article><h3>${h}</h3><p>${t}</p></article>`).join('')}</div></section>
 <section class="wrap section seo-split"><h2>${p.remote}</h2><p>${p.remoteText}</p></section>
 <section class="wrap section seo-proof"><h2>${p.proof}</h2><p>${p.proofText}</p><div class="seo-links"><a class="arrow-link" href="work.html${langSuffix}">${p.work} →</a><a class="arrow-link" href="pricing.html${langSuffix}">${p.pricing} →</a></div></section>
