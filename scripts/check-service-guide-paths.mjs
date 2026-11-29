@@ -61,4 +61,26 @@ const landing = fs.readFileSync('interactive-floor-plan-design-real-estate.html'
 assert(landing.includes('href="interactive-floor-plans-property-development-website.html"'), 'service must explain the decision guide');
 assert(fs.existsSync('interactive-floor-plan-design-real-estate.html'), 'service landing missing');
 
+// Google Search Console (2026-11-28 report) shows that the apartment
+// selector decision guide is the most visible non-brand article. Its
+// decision-making section must point to the complete commercial service,
+// not only to a bottom-of-page related links grid.
+assert(decision[1].includes('href="property-development-websites-and-visualisations.html"'),
+  'floor-plan guide must link to the development service in the decision section');
+
+// These are discoverable service paths, not footer-only or hidden language links.
+const serviceHub = fs.readFileSync('services.html', 'utf8');
+for (const target of [
+  'property-development-websites-and-visualisations.html',
+  'architectural-visualisation-services-for-architects.html',
+  'architektonicke-vizualizace-pro-architekty.html',
+  'architekturvisualisierung-fuer-architekten.html'
+]) {
+  assert(fs.existsSync(target), 'service page missing: ' + target);
+  assert(serviceHub.includes('href="' + target + '"'), 'service hub missing direct link: ' + target);
+}
+const reviewGuide = fs.readFileSync('architectural-rendering-feedback-revision-checklist.html', 'utf8');
+assert(reviewGuide.includes('href="architectural-visualisation-services-for-architects.html"'),
+  'rendering review guide must link directly to the rendering service');
+
 console.log('Commercial service-to-guide paths are relevant, reciprocal and locale-correct.');
