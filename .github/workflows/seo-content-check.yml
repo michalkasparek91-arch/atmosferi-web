@@ -200,6 +200,7 @@ jobs:
             ]);
             const modified = path === 'interactive-floor-plans-property-development-website.html' ? '2026-11-29'
               : path === 'multilingual-architecture-portfolio-website-qa.html' ? '2026-11-29'
+              : path === 'architecture-project-case-study-website-template.html' ? '2026-11-29'
               : path === 'cms-for-architecture-portfolio-website.html' ? '2026-11-22'
               : updatedOn20261121.has(path) ? '2026-11-21' : published;
             assert(schema['@graph'].some(item => item['@type'] === 'Article' && item.datePublished === published && item.dateModified === modified), path + ': publication / modification dates');
@@ -342,7 +343,7 @@ jobs:
               assert(h.includes('class="guide-table-wrap"') && h.includes('scope="col"'), path + ': accessible, responsive template table');
               const ids = new Set([...h.matchAll(/<section id="([^"]+)"/g)].map(m => m[1]));
               const anchors = [...h.matchAll(/<a href="#([^"]+)"/g)].map(m => m[1]);
-              assert(anchors.length === 12 && anchors.every(id => ids.has(id)), path + ': functioning contents index');
+              assert(anchors.length >= 12 && anchors.every(id => ids.has(id)), path + ': functioning contents index and in-article template shortcut');
               assert(schema['@graph'].some(item => item['@type'] === 'WebPage' && item.url === url), path + ': WebPage URL');
               assert(schema['@graph'].some(item => item['@type'] === 'Article' && item.mainEntityOfPage['@id'] === url + '#webpage'), path + ': Article relationship');
               assert(fs.readFileSync('guides.html', 'utf8').includes('href="' + path + '"'), path + ': auto-generated guide listing');
