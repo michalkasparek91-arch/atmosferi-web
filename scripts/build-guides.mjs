@@ -113,7 +113,7 @@ const page=[
   '<div class="guidehub-topics">'+cards+'</div></section>',
   '<div class="guidehub-tools wrap"><label for="guides-search">Find a guide</label><div class="guidehub-tools__row"><input id="guides-search" type="search" placeholder="Search topics, details, keywords…" autocomplete="off" data-guides-search aria-controls="guidehub-results"><span aria-live="polite" data-guide-count>'+articles.length+' guides</span></div></div>',
   '<div id="guidehub-results">'+sections+'</div><div class="guidehub-no-results wrap" data-guide-empty hidden>No matching guides. Try another term.</div>',
-  '<section class="guidehub-cta wrap"><span class="guidehub-eyebrow">A project in mind?</span><h2>Architecture deserves<br>clear presentation.</h2><a href="contact.html">Discuss your project ↗</a></section></main>',
+  '<section class="guidehub-cta wrap"><span class="guidehub-eyebrow">A project in mind?</span><h2>Architecture deserves<br>clear presentation.</h2><a href="contact.html?via=guides_hub">Discuss your project ↗</a></section></main>',
   '<footer class="guidehub-footer wrap"><div><a href="index.html" class="guidehub-footer__brand">atmosferi°</a><p>Architecture, digital presentation &amp; visualisation.</p></div>',
   '<nav aria-label="Footer navigation"><a href="work.html">Work</a><a href="services.html">Services</a><a href="/guides" aria-current="page">All guides</a><a href="contact.html">Contact</a></nav>',
   '<p>© 2026 Atmosferi°</p></footer>',

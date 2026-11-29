@@ -90,6 +90,63 @@
     }
   }
 
+  /* ---- First-party, consent-free enquiry attribution -----------------
+   * No analytics request, cookie, storage or raw referrer. Only a fixed
+   * category code is carried via same-origin links and included when a
+   * person actually submits a form.
+   * ------------------------------------------------------------------- */
+  var GUIDE_VIA = /^(guide_article|guides_(hub|digital|visualisation|development|technical))$/;
+  function referralCode() {
+    var candidate = new URLSearchParams(location.search).get('via') || '';
+    return GUIDE_VIA.test(candidate) ? candidate : '';
+  }
+  function editorialArticle() {
+    return Array.from(document.querySelectorAll('script[type="application/ld+json"]')).some(function (script) {
+      try {
+        var data = JSON.parse(script.textContent || '');
+        var nodes = Array.isArray(data['@graph']) ? data['@graph'] : [data];
+        return nodes.some(function (node) {
+          var kinds = [].concat(node['@type'] || []);
+          return kinds.includes('Article');
+        });
+      } catch (_) { return false; }
+    });
+  }
+  function initInquiryAttribution() {
+    editorialArticleCache = editorialArticle();
+    var via = referralCode() || (editorialArticleCache ? 'guide_article' : '');
+    var commercial = new Set([
+      'websites-for-architects.html', 'weby-pro-architekty.html', 'webdesign-fuer-architekten.html',
+      'architectural-visualisation-services-for-architects.html',
+      'architektonicke-vizualizace-pro-architekty.html',
+      'architekturvisualisierung-fuer-architekten.html',
+      'property-development-websites-and-visualisations.html',
+      'projektwebsite-bautraeger-3d-visualisierung.html',
+      'interactive-floor-plan-design-real-estate.html'
+    ]);
+    var visualPages = new Set([
+      'architectural-visualisation-services-for-architects.html',
+      'architektonicke-vizualizace-pro-architekty.html',
+      'architekturvisualisierung-fuer-architekten.html'
+    ]);
+    var currentFile = location.pathname.split('/').pop();
+    document.querySelectorAll('a[href]').forEach(function (link) {
+      var href = link.getAttribute('href');
+      if (!href || href.startsWith('#') || href.startsWith('mailto:') || href.startsWith('tel:')) return;
+      var url;
+      try { url = new URL(href, location.href); } catch (_) { return; }
+      if (url.origin !== location.origin) return;
+      var target = url.pathname.split('/').pop();
+      var isInquiry = target === 'start.html' || target === 'contact.html';
+      if (!isInquiry && !(editorialArticleCache && commercial.has(target))) return;
+      if (via) url.searchParams.set('via', via);
+      if (target === 'start.html' && visualPages.has(currentFile) && !url.searchParams.has('from')) {
+        url.searchParams.set('from', 'viz');
+      }
+      link.href = url.pathname + url.search + url.hash;
+    });
+  }
+  var editorialArticleCache = false;
   /* ---- Contact form: real server submission ------------------------ */
   function initForm() {
     var form = document.getElementById('contact-form');
@@ -120,7 +177,7 @@
         email: address, message: msg, project_type: form.querySelector('[name="project_type"]').value,
         budget: form.querySelector('[name="budget"]').value, website: form.querySelector('[name="website"]').value,
         started_at: startedAt,
-        details: { language: document.documentElement.lang || 'en', page: location.pathname }
+        details: { language: document.documentElement.lang || 'en', page: location.pathname, via: referralCode() || undefined }
       };
       try {
         await AtmosferiInquiry.send(payload);
@@ -169,6 +226,7 @@
     initColor();
     initMenu();
     initChoices();
+    initInquiryAttribution();
     initForm();
     initSwitcher();
   }
