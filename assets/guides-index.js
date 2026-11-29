@@ -119,6 +119,9 @@ setText('[data-guide-empty]', t.empty);
 setText('.guidehub-cta .guidehub-eyebrow', t.ctaEyebrow);
 setHtml('.guidehub-cta h2', t.cta);
 setText('.guidehub-cta a', t.ctaLink);
+// The direct contact route carries a category, not a browsing history.
+const hubEnquiry = document.querySelector('.guidehub-cta a');
+if (hubEnquiry) hubEnquiry.setAttribute('href', 'contact.html?via=guides_hub&lang=' + language);
 setText('.guidehub-footer > div p', t.footer);
 document.querySelectorAll('.nav .wordmark').forEach(a => a.setAttribute('aria-label', t.home));
 
@@ -154,7 +157,7 @@ groups.forEach((group, i) => {
   const service = group.querySelector('[data-guide-service]');
   const choice = serviceChoices[language]?.[group.id] || serviceChoices.en[group.id];
   if (service && choice) {
-    service.setAttribute('href', choice[0]);
+    service.setAttribute('href', choice[0] + '?via=guides_' + group.id);
     service.setAttribute('hreflang', choice[2]);
     service.textContent = choice[1] + ' ↗';
   }
