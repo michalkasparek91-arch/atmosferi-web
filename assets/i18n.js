@@ -144,6 +144,20 @@
     agency.textContent = copy.agency;
     agency.setAttribute("href", "/for-agencies?lang=" + lang);
 
+    // Keep the homepage visualisation CTA aligned with the selected language.
+    // English remains the static, crawlable default. French does not have a
+    // standalone service page yet, so use its translated films/360 page.
+    var visualService = document.querySelector("[data-home-viz-service-link]");
+    if (visualService) {
+      var serviceRoutes = {
+        en: "architectural-visualisation-services-for-architects.html",
+        cs: "architektonicke-vizualizace-pro-architekty.html",
+        de: "architekturvisualisierung-fuer-architekten.html",
+        fr: "films.html?lang=fr"
+      };
+      visualService.setAttribute("href", serviceRoutes[lang] || serviceRoutes.en);
+    }
+
     var hasGuides = false;
     document.querySelectorAll("[data-footer-seo-lang]").forEach(function (link) {
       var visible = link.getAttribute("data-footer-seo-lang") === lang;
