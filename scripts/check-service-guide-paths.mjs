@@ -99,4 +99,18 @@ for (const localized of [
   'fr: "films.html?lang=fr"'
 ]) assert(homepageI18n.includes(localized), 'missing localized visualisation route ' + localized);
 
+// A visitor evaluating the fictional demos should be able to continue
+// directly to real website-service scope, without treating demos as clients.
+const workIndex = fs.readFileSync('work.html','utf8');
+assert(workIndex.includes('The studios and projects are fictional'),
+  'work demo portfolio must retain its clear fictional-project disclaimer');
+for (const target of [
+  'websites-for-architects.html',
+  'property-development-websites-and-visualisations.html'
+]) {
+  const opening = workIndex.match(/<p class="pagehead__lead">([\s\S]*?)<\/p>/)?.[1] || '';
+  assert(opening.includes('href="' + target + '"'),
+    'work portfolio must link to real service details: ' + target);
+}
+
 console.log('Commercial service-to-guide paths are relevant, reciprocal and locale-correct.');
