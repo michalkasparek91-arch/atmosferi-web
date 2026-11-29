@@ -262,7 +262,7 @@ const emailPattern = /(?<![a-z\d.!#$%&'*+/=?^_`{|}~-])[a-z\d.!#$%&'*+/=?^_`{|}~-
 const roleEmail = /^(?:info|kontakt|contact|office|hello|hallo|ahoj|studio|team|recepce|reception|mail|anfrage|enquiry|enquiries|sales|obchod|poptavky)(?:[.\d+_-]|@)/;
 const emailServices = /^(?:gmail\.com|seznam\.cz|email\.cz|outlook\.com|gmx\.(?:at|de|ch|net)|web\.de|icloud\.com|centrum\.(?:cz|sk)|post\.cz|azet\.sk|wp\.pl|onet\.pl)$/;
 const contactPage = /(?:kontakt|contact|napiste|spojeni|get-in-touch|impressum|imprint|legal-notice|mentions-legales|(?:^|\/)about(?:-us)?(?:\/|$)|o-nas|o_nas|kapcsolat|contatti|over-ons|nous-joindre)/i;
-const companyPage = /(?:^|\/)(?:leistungen|services|uber-uns|ueber-uns|unternehmen|profil|about(?:-us)?|agentur|studio)(?:\/|$)/i;
+const companyPage = /(?:^|\/)(?:leistungen|services?|sluzby|sluzba|angebot|uber-uns|ueber-uns|unternehmen|profil|about(?:-us)?|agentur|studio)(?:\/|$)/i;
 const nonCompanyIdentity = /(?:internationaler|deutscher|europaischer) verband der|(?:international|european|german) (?:federation|association) of|\bbranchen(?:buch|verzeichnis)\b|\b(?:directory|Verzeichnis) (?:of|fur|der)\b/i;
 const phoneLabel = /(?:telefon|phone|téléphone|tel(?:\.|\s*:)|mobil(?:e|ní)?)[\s:]*((?:\+|00)?\d[\d().\-\s]{6,24}\d)/giu;
 const folded = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -472,7 +472,9 @@ export async function findSiteContact(candidate, { read = readPage, classify = c
         classify(candidate.type, candidate.searchTerm, services)) break;
     const discovered = [...targets.values()].filter(unchecked).sort((a,b)=>priority(a)-priority(b));
     const fallback = fallbackPaths.find(unchecked);
-    const url = discovered.find(link=>priority(link)<2) || (!email && fallback) || discovered[0] || fallback;
+    const needsServiceEvidence = email && !classify(candidate.type, candidate.searchTerm, services);
+    const serviceLink = needsServiceEvidence && discovered.find(link => companyPage.test(folded(link.pathname)));
+    const url = serviceLink || discovered.find(link=>priority(link)<2) || (!email && fallback) || discovered[0] || fallback;
     if (!url) break;
     checkedPaths.add(pageKey(url));
     const page = await load(url);
