@@ -69,6 +69,29 @@ const texts = {
   }
 };
 const t = texts[language];
+// Category next-steps are ordinary links, not translated aliases or fake
+// language-specific URLs. Czech development has no dedicated offer yet.
+const serviceChoices = {
+  en: {
+    digital: ['websites-for-architects.html','Explore architecture website services','en'],
+    visualisation: ['architectural-visualisation-services-for-architects.html','Explore architectural visualisation services','en'],
+    development: ['property-development-websites-and-visualisations.html','Explore residential development websites and CGI','en'],
+    technical: ['architectural-visualisation-services-for-architects.html','Explore visualisation briefs and image production','en']
+  },
+  cs: {
+    digital: ['weby-pro-architekty.html','Weby pro architekty a ateliéry','cs'],
+    visualisation: ['architektonicke-vizualizace-pro-architekty.html','Architektonické vizualizace na zakázku','cs'],
+    development: ['property-development-websites-and-visualisations.html','Developerské weby a CGI (anglicky)','en'],
+    technical: ['architektonicke-vizualizace-pro-architekty.html','Vizualizace pro architektonické ateliéry','cs']
+  },
+  de: {
+    digital: ['webdesign-fuer-architekten.html','Webdesign für Architekturbüros','de'],
+    visualisation: ['architekturvisualisierung-fuer-architekten.html','Architekturvisualisierung für Architekten','de'],
+    development: ['projektwebsite-bautraeger-3d-visualisierung.html','Projektwebsites und 3D-Visualisierung für Bauträger','de'],
+    technical: ['architekturvisualisierung-fuer-architekten.html','Visualisierungen für Architekturprojekte','de']
+  }
+};
+
 const setText = (selector, value) => { const el = document.querySelector(selector); if (el) el.textContent = value; };
 const setHtml = (selector, value) => { const el = document.querySelector(selector); if (el) el.innerHTML = value; };
 const localeSuffix = '?lang=' + language;
@@ -128,6 +151,13 @@ groups.forEach((group, i) => {
   setText('#' + group.id + ' h2', c[1]);
   setText('#' + group.id + ' .guidehub-section__head p', c[2]);
   setText('#' + group.id + ' .guidehub-section__count', matches + ' ' + articleNoun(matches));
+  const service = group.querySelector('[data-guide-service]');
+  const choice = serviceChoices[language]?.[group.id] || serviceChoices.en[group.id];
+  if (service && choice) {
+    service.setAttribute('href', choice[0]);
+    service.setAttribute('hreflang', choice[2]);
+    service.textContent = choice[1] + ' ↗';
+  }
 });
 const apply = () => {
   const query = search ? search.value.trim().toLocaleLowerCase() : '';
