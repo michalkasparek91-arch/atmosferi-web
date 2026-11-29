@@ -12,6 +12,20 @@ const categories = [
   {id:'technical', name:'Technical Guides', eyebrow:'04 / Details', description:'Drawing-led coordination checks for architectural images and built details.', image:'demos/atmosferi-viz/img/14-library-front.jpg'}
 ];
 for (const category of categories) if (!fs.existsSync(category.image)) throw Error('Guides image not found: '+category.image);
+// Each editorial category has one useful next step to a real commercial service.
+// These static English links are crawlable without JavaScript; the guide-hub UI
+// selects localized destinations for Czech and German readers.
+const categoryServices = {
+  digital: {href:'websites-for-architects.html',label:'Explore architecture website services'},
+  visualisation: {href:'architectural-visualisation-services-for-architects.html',label:'Explore architectural visualisation services'},
+  development: {href:'property-development-websites-and-visualisations.html',label:'Explore residential development websites and CGI'},
+  technical: {href:'architectural-visualisation-services-for-architects.html',label:'Explore visualisation briefs and image production'}
+};
+for (const category of categories) {
+  const service = categoryServices[category.id];
+  if (!service || !fs.existsSync(service.href)) throw Error('Missing guides service destination for '+category.id);
+}
+
 const types = node => [node?.['@type']].flat().filter(Boolean);
 const groupFor = file => {
   if (/property-development|residential-development|interactive-floor-plans|apartment-|phased-development|public-consultation/.test(file)) return 'development';
@@ -67,7 +81,8 @@ const sections=categories.map(category=>{
     '<span class="guidehub-entry__link">Read guide <span aria-hidden="true">↗</span></span></a></article>'
   ).join('\n');
   return '<section class="guidehub-section wrap" id="'+category.id+'" data-guide-section aria-labelledby="'+category.id+'-title">'+
-    '<div class="guidehub-section__head"><div><span class="guidehub-eyebrow">'+escape(category.eyebrow)+'</span><h2 id="'+category.id+'-title">'+escape(category.name)+'</h2><p>'+escape(category.description)+'</p></div>'+
+    '<div class="guidehub-section__head"><div><span class="guidehub-eyebrow">'+escape(category.eyebrow)+'</span><h2 id="'+category.id+'-title">'+escape(category.name)+'</h2><p>'+escape(category.description)+'</p>'+ 
+    '<a class="guidehub-section__service" data-guide-service="'+category.id+'" hreflang="en" href="'+escape(categoryServices[category.id].href)+'">'+escape(categoryServices[category.id].label)+' ↗</a></div>'+
     '<span class="guidehub-section__count">'+items.length+' articles</span></div>'+
     '<div class="guidehub-entries">'+rows+'</div></section>';
 }).join('\n');

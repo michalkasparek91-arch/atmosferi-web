@@ -33,6 +33,9 @@ body.guides-page{background:#f7f7f7;color:#111112;font-family:'Geist',Arial,sans
 .guidehub-section__head{display:flex;justify-content:space-between;align-items:end;gap:20px;margin-bottom:40px}
 .guides-page .guidehub-section h2{font-size:clamp(44px,6.2vw,92px);line-height:1;letter-spacing:-.065em;margin:14px 0 18px;max-width:15ch}
 .guidehub-section__head p{font-size:clamp(16px,1.6vw,20px);color:#68686a;line-height:1.45;margin:0;max-width:48ch}
+.guidehub-section__service{display:inline-flex;align-items:center;margin-top:22px;padding-bottom:5px;border-bottom:1px solid currentColor;font-size:15px;line-height:1.45;font-weight:600;text-decoration:none;color:#242425;max-width:100%}
+.guidehub-section__service:hover{color:#69696c}
+.guidehub-section__service:focus-visible{outline:2px solid currentColor;outline-offset:4px}
 .guidehub-section__count{font-size:13px;color:#737376;white-space:nowrap;padding-bottom:6px}
 .guidehub-entries{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(28px,5vw,85px)}
 .guidehub-entry{border-top:1px solid #c9c9cb;min-width:0}
