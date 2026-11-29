@@ -202,6 +202,7 @@ jobs:
               : path === 'multilingual-architecture-portfolio-website-qa.html' ? '2026-11-29'
               : path === 'architecture-project-case-study-website-template.html' ? '2026-11-29'
               : path === 'architectural-rendering-feedback-revision-checklist.html' ? '2026-11-29'
+              : path === 'architectural-rendering-material-finish-approval-checklist.html' ? '2026-11-29'
               : path === 'cms-for-architecture-portfolio-website.html' ? '2026-11-22'
               : updatedOn20261121.has(path) ? '2026-11-21' : published;
             assert(schema['@graph'].some(item => item['@type'] === 'Article' && item.datePublished === published && item.dateModified === modified), path + ': publication / modification dates');
