@@ -65,4 +65,41 @@ const guideScript=fs.readFileSync('assets/guides-index.js','utf8');
 assert(guideScript.includes("article.dataset.guideLang === language"), 'guides: language-specific filtering');
 for (const lang of ['en','cs','de']) assert(guideScript.includes(lang + ':'), 'guides: localized UI '+lang);
 assert(html.includes('aria-controls="guidehub-results"'),'guides: search target');
+// Each of the four editorial sections must offer one clearly separated,
+// crawlable next step to a real service. This does not turn guide cards into
+// advertisements or alter the article inventory / language filtering.
+const categoryServices = {
+  digital: 'websites-for-architects.html',
+  visualisation: 'architectural-visualisation-services-for-architects.html',
+  development: 'property-development-websites-and-visualisations.html',
+  technical: 'architectural-visualisation-services-for-architects.html',
+};
+assert.equal((html.match(/data-guide-service="/g)||[]).length,4,
+  'guides: exactly one commercial next step per category');
+for (const [id, file] of Object.entries(categoryServices)) {
+  assert(fs.existsSync(file),'guides: commercial service not found: '+file);
+  const marker = 'data-guide-service="'+id+'" hreflang="en" href="'+file+'"';
+  assert(html.includes(marker),'guides: missing crawlable service link for '+id);
+}
+const indexJs=fs.readFileSync('assets/guides-index.js','utf8');
+for (const [source, expected] of Object.entries({
+  'cs: digital':'weby-pro-architekty.html',
+  'cs: visualisation':'architektonicke-vizualizace-pro-architekty.html',
+  'cs: development':'property-development-websites-and-visualisations.html',
+  'de: digital':'webdesign-fuer-architekten.html',
+  'de: visualisation':'architekturvisualisierung-fuer-architekten.html',
+  'de: development':'projektwebsite-bautraeger-3d-visualisierung.html'
+})) {
+  const [locale,id]=source.split(': ');
+  const localeBlock=indexJs.slice(indexJs.indexOf('  '+locale+': {', indexJs.indexOf('const serviceChoices = {')));
+  assert(localeBlock.includes(id+": ['"+expected+"'"),
+    'guides: localized '+source+' service destination missing');
+  assert(fs.existsSync(expected),'guides: missing '+source+' destination file '+expected);
+}
+assert(indexJs.includes("development: ['property-development-websites-and-visualisations.html','Developerské weby a CGI (anglicky)','en']"),
+  'guides: label EN-only developer offer accurately for Czech users');
+assert(indexJs.includes("service.setAttribute('hreflang', choice[2])"),
+  'guides: preserve real service destination language');
+assert(fs.readFileSync('assets/guides-index.css','utf8').includes('.guidehub-section__service:focus-visible'),
+  'guides: service links need keyboard focus styling');
 console.log('Guides directory OK: '+listed.length+' indexable Article pages in four groups, canonical route, sitemap, links, structured data and core-page navigation.');
