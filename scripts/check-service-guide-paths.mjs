@@ -83,4 +83,20 @@ const reviewGuide = fs.readFileSync('architectural-rendering-feedback-revision-c
 assert(reviewGuide.includes('href="architectural-visualisation-services-for-architects.html"'),
   'rendering review guide must link directly to the rendering service');
 
+// The homepage visualisation card must lead to the relevant service, not
+// the films-only page. Static English HTML stays crawlable; i18n switches
+// CZ/DE visitors to their genuine localized service landing.
+const homepage = fs.readFileSync('index.html','utf8');
+assert(homepage.includes('href="architectural-visualisation-services-for-architects.html" data-home-viz-service-link'),
+  'homepage visualisation card must link to the rendering service');
+assert(homepage.includes('href="films.html"'),
+  'films and 360 tours should retain a separate homepage entry');
+const homepageI18n = fs.readFileSync('assets/i18n.js','utf8');
+for (const localized of [
+  'en: "architectural-visualisation-services-for-architects.html"',
+  'cs: "architektonicke-vizualizace-pro-architekty.html"',
+  'de: "architekturvisualisierung-fuer-architekten.html"',
+  'fr: "films.html?lang=fr"'
+]) assert(homepageI18n.includes(localized), 'missing localized visualisation route ' + localized);
+
 console.log('Commercial service-to-guide paths are relevant, reciprocal and locale-correct.');
