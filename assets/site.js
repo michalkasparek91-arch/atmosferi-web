@@ -212,6 +212,10 @@
         form.reset();
         form.querySelectorAll('.choice[aria-pressed="true"]').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
         form.querySelectorAll('input[type="hidden"]').forEach(function (input) { input.value = ''; });
+        // This form remains usable after success. A new enquiry needs a new
+        // UUID; only retries of the same unfinished submission reuse the old one.
+        submissionId = typeof AtmosferiInquiry.requestId === 'function'
+          ? AtmosferiInquiry.requestId() : null;
         startedAt = Date.now();
       } catch (err) {
         // A saved enquiry with a failed email notification must not be sent twice.
