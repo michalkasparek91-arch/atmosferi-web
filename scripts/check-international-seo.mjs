@@ -18,8 +18,12 @@ for(const [lang,file] of pages){
   assert(fs.existsSync(href.replace(/^\//,'')),`${file}: broken local asset/link ${href}`);
  }
  const enquiryHref=['cs','de'].includes(lang)?`start.html?lang=${lang}&amp;from=web`:'start.html?from=web';
- assert.equal(h.split('href="'+enquiryHref+'"').length-1,2,
-   file+': header and hero should open the website enquiry with the correct language and category');
+ assert.equal(h.split('href="'+enquiryHref+'"').length-1,3,
+   file+': header, hero and final CTA should open the website enquiry with the correct language and category');
+ assert(h.includes('<div class="seo-cta__actions"><a class="arrow-link" href="'+enquiryHref+'"'),
+   file+': closing CTA must lead to the brief form');
+ assert(h.includes('class="seo-cta__email" href="mailto:info@atmosferi.com"'),
+   file+': retain a direct email alternative');
  const starterPrices={en:'€2,400',cs:'2 400 €',de:'2.400 €',nb:'2 400 €'};
  assert(h.includes(starterPrices[lang]),file+': low-price compact portfolio needs visibility in FAQ');
  assert(!/€8,900|€4,900|8 900 €|4 900 €|8.900 €|4.900 €/.test(h),

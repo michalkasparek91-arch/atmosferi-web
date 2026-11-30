@@ -53,7 +53,10 @@ const english=read(pages.get('en'));
 assert(german.includes('2.400 €')&&german.includes('400 €')&&german.includes('individuell angeboten'),'German service explains low entry and individual quote');
 assert(prices.includes('€2,400')&&prices.includes('€400')&&prices.includes('Tailored quote'),'public starting-price parity and tailored scope');
 assert(german.includes('fiktives Website-Konzept'),'fictional demo attribution');
-assert(german.includes('start.html?lang=de'),'German-language contact flow');
+assert.equal((german.match(/href="start[.]html[?]lang=de&amp;from=web"/g)||[]).length,5,
+  'all five German developer CTAs should preselect Website while preserving locale');
+assert(!german.includes('href="start.html?lang=de"'),
+  'unclassified German developer inquiry links must not return');
 for(const id of ['leistungen','interessenten','wohnungsfinder','bilder','daten','zusammenarbeit','preise','fragen','anfrage']){
   assert(german.includes('id="'+id+'"'),'German service section '+id);
 }
