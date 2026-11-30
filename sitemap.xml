@@ -426,6 +426,7 @@
     <loc>https://www.atmosferi.com/projektwebsite-bautraeger-3d-visualisierung.html</loc>
     <xhtml:link rel="alternate" hreflang="de" href="https://www.atmosferi.com/projektwebsite-bautraeger-3d-visualisierung.html"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://www.atmosferi.com/property-development-websites-and-visualisations.html"/>
+    <xhtml:link rel="alternate" hreflang="cs" href="https://www.atmosferi.com/web-pro-developersky-projekt.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.atmosferi.com/property-development-websites-and-visualisations.html"/>
   </url>
   <url>
@@ -438,6 +439,7 @@
     <loc>https://www.atmosferi.com/property-development-websites-and-visualisations.html</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://www.atmosferi.com/property-development-websites-and-visualisations.html"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://www.atmosferi.com/projektwebsite-bautraeger-3d-visualisierung.html"/>
+    <xhtml:link rel="alternate" hreflang="cs" href="https://www.atmosferi.com/web-pro-developersky-projekt.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.atmosferi.com/property-development-websites-and-visualisations.html"/>
   </url>
   <url>
@@ -560,6 +562,13 @@
   </url>
   <url>
     <loc>https://www.atmosferi.com/wayfinding-signage-architectural-rendering-review.html</loc>
+  </url>
+  <url>
+    <loc>https://www.atmosferi.com/web-pro-developersky-projekt.html</loc>
+    <xhtml:link rel="alternate" hreflang="cs" href="https://www.atmosferi.com/web-pro-developersky-projekt.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.atmosferi.com/property-development-websites-and-visualisations.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://www.atmosferi.com/projektwebsite-bautraeger-3d-visualisierung.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.atmosferi.com/property-development-websites-and-visualisations.html"/>
   </url>
   <url>
     <loc>https://www.atmosferi.com/webdesign-fuer-architekten.html</loc>
