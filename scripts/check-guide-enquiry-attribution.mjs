@@ -11,7 +11,7 @@ const generator = load('scripts/build-guides.mjs');
 const formScript = load('scripts/check-start-form.mjs');
 
 assert(start.includes('via: via || undefined'), 'start form must transmit allowlisted via category');
-assert(start.includes('var via = /^(guide_article|guides_(hub|digital|visualisation|development|technical))$/'),
+assert(start.includes('var via = /^(guide_(article|digital|visualisation|development|technical)|guides_(hub|digital|visualisation|development|technical))$/'),
   'start form must reject arbitrary and PII-like attribution values');
 assert(site.includes("via: referralCode() || undefined"),
   'contact form must transmit the same allowlisted category');
@@ -74,8 +74,8 @@ const editorial = simulate(
    'mailto:info@atmosferi.com',
    '#decision']
 );
-assert.equal(editorial[0], '/property-development-websites-and-visualisations.html?via=guide_article');
-assert.equal(editorial[1], '/contact.html?via=guide_article');
+assert.equal(editorial[0], '/property-development-websites-and-visualisations.html?via=guide_development');
+assert.equal(editorial[1], '/contact.html?via=guide_development');
 assert.equal(editorial[2], 'https://other.example/start.html', 'do not alter external links');
 assert.equal(editorial[3], 'mailto:info@atmosferi.com', 'do not alter email links');
 assert.equal(editorial[4], '#decision', 'do not alter section anchors');
@@ -92,6 +92,14 @@ assert.equal(startRoute.searchParams.get('from'), 'viz');
 assert.equal(startRoute.searchParams.get('lang'), 'en');
 assert.equal(contactRoute.searchParams.get('via'), 'guides_visualisation');
 assert.equal(visual[2], 'websites-for-architects.html', 'service pages do not tag unrelated links');
+
+// Existing `guide_article` links remain accepted for backwards compatibility.
+const legacy = simulate(
+  '/architectural-visualisation-services-for-architects.html',
+  '?via=guide_article', 'Service', ['start.html?lang=en']
+);
+assert.equal(new URL(legacy[0], 'https://www.atmosferi.com').searchParams.get('via'), 'guide_article',
+  'pre-existing article-origin links remain accepted');
 
 const forged = simulate(
   '/property-development-websites-and-visualisations.html',

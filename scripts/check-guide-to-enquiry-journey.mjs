@@ -68,7 +68,7 @@ const fromGuide = simulate(
    'contact.html', 'https://other.example/start.html', '#reflect', 'mailto:info@atmosferi.com']
 );
 for (let i=0; i<5; i++)
-  assert(new URL(fromGuide[i], host).searchParams.get('via') === 'guide_article',
+  assert(new URL(fromGuide[i], host).searchParams.get('via') === 'guide_technical',
     'guide must preserve source on directly related service/hub/enquiry link '+i);
 assert.equal(fromGuide[5], 'https://other.example/start.html', 'external link unchanged');
 assert.equal(fromGuide[6], '#reflect', 'on-page anchor unchanged');
@@ -79,7 +79,7 @@ const fromServices = simulate(fromGuide[0], [site, bridge], 'Service',
   ['architectural-visualisation-services-for-architects.html', 'pricing.html',
    'websites.html', 'contact.html', '/guides', 'https://other.example/contact.html']);
 for (let i=0; i<4; i++)
-  assert.equal(new URL(fromServices[i], host).searchParams.get('via'),'guide_article',
+  assert.equal(new URL(fromServices[i], host).searchParams.get('via'),'guide_technical',
     'services hub must forward allowlisted source to commercial/enquiry route '+i);
 assert.equal(fromServices[4], '/guides','unrelated guides path unchanged');
 assert.equal(fromServices[5], 'https://other.example/contact.html','external site untouched');
@@ -87,13 +87,13 @@ assert.equal(fromServices[5], 'https://other.example/contact.html','external sit
 const fromVisualService = simulate(fromServices[0], [site], 'Service',
   ['start.html?lang=en', 'contact.html', 'pricing.html', 'work.html']);
 const visualBrief = new URL(fromVisualService[0], host);
-assert.equal(visualBrief.searchParams.get('via'), 'guide_article',
+assert.equal(visualBrief.searchParams.get('via'), 'guide_technical',
   'guide origin survives article -> hub -> rendering service -> brief');
 assert.equal(visualBrief.searchParams.get('from'), 'viz',
   'rendering service must still preselect visualisations');
 assert.equal(visualBrief.searchParams.get('lang'), 'en','existing locale preserved');
-assert.equal(new URL(fromVisualService[1],host).searchParams.get('via'), 'guide_article');
-assert.equal(new URL(fromVisualService[2],host).searchParams.get('via'), 'guide_article',
+assert.equal(new URL(fromVisualService[1],host).searchParams.get('via'), 'guide_technical');
+assert.equal(new URL(fromVisualService[2],host).searchParams.get('via'), 'guide_technical',
   'service -> pricing intermediate step must keep source');
 assert.equal(fromVisualService[3], 'work.html','unrelated navigation not tagged');
 
@@ -103,18 +103,18 @@ const fromPricing = simulate(fromGuide[1], [bridge], 'WebPage',
    'architectural-visualisation-services-for-architects.html',
    '#price', 'https://other.example/pricing.html']);
 const pricedBrief = new URL(fromPricing[0],host);
-assert.equal(pricedBrief.searchParams.get('via'),'guide_article');
+assert.equal(pricedBrief.searchParams.get('via'),'guide_technical');
 assert.equal(pricedBrief.searchParams.get('from'),'viz','pricing preset not lost');
-assert.equal(new URL(fromPricing[1],host).searchParams.get('via'),'guide_article');
-assert.equal(new URL(fromPricing[3],host).searchParams.get('via'),'guide_article');
+assert.equal(new URL(fromPricing[1],host).searchParams.get('via'),'guide_technical');
+assert.equal(new URL(fromPricing[3],host).searchParams.get('via'),'guide_technical');
 assert.equal(fromPricing[4],'#price');
 assert.equal(fromPricing[5],'https://other.example/pricing.html');
 const fromWebsites = simulate(fromPricing[1], [bridge], 'WebPage',
   ['start.html?from=web', 'contact.html', 'index.html#services']);
-assert.equal(new URL(fromWebsites[0],host).searchParams.get('via'),'guide_article',
+assert.equal(new URL(fromWebsites[0],host).searchParams.get('via'),'guide_technical',
   'source must survive guide -> pricing -> websites -> brief');
 assert.equal(new URL(fromWebsites[0],host).searchParams.get('from'),'web');
-assert.equal(new URL(fromWebsites[1],host).searchParams.get('via'),'guide_article');
+assert.equal(new URL(fromWebsites[1],host).searchParams.get('via'),'guide_technical');
 assert.equal(fromWebsites[2],'index.html#services','unrelated home link untouched');
 
 // Hub category links use the same code. Invalid or PII-like values never propagate.

@@ -1,0 +1,138 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+
+const read=file=>fs.readFileSync(file,'utf8');
+const site=read('assets/site.js');
+const bridge=read('assets/seo-referral-hubs.js');
+const start=read('start.html');
+const archive=read('guides.html');
+const host='https://www.atmosferi.com';
+const categories=['digital','visualisation','development','technical'];
+
+const allowlist='guide_(article|digital|visualisation|development|technical)|guides_(hub|digital|visualisation|development|technical)';
+for(const [file,source] of [
+  ['assets/site.js',site],['assets/seo-referral-hubs.js',bridge],['start.html',start]
+]) assert(source.includes(allowlist),file+': ten coarse old/new values must share one allowlist');
+assert(!/(document\.cookie|sessionStorage|fetch\()/.test(bridge),'hub must not collect browser history');
+assert(!/(document\.cookie|sessionStorage|fetch\()/.test(site),'site attribution must not collect pageviews');
+assert(site.includes("var via = referralCode() || (editorialArticleCache ? articleTopic(currentFile) : '')"),
+  'category source must be added only to actual editorial Articles');
+
+const compiled=new vm.Script(site,{filename:'assets/site.js'});
+function simulate(pathAndQuery,scripts,schemas,hrefs) {
+  const url=new URL(pathAndQuery,host);
+  const links=hrefs.map(current=>({
+    current,
+    getAttribute(name){return name==='href'?this.current:null;},
+    set href(v){this.current=v;}
+  }));
+  const events=[];
+  const document={
+    readyState:'loading',
+    body:{classList:{contains:()=>false,toggle:()=>{}}},
+    addEventListener(name,fn){if(name==='DOMContentLoaded')events.push(fn);},
+    querySelector(){return null;},
+    getElementById(){return null;},
+    querySelectorAll(selector){
+      if(selector==='a[href]')return links;
+      if(selector==='script[type="application/ld+json"]')
+        return schemas.map(textContent=>({textContent}));
+      return [];
+    }
+  };
+  const ctx={document,location:{pathname:url.pathname,search:url.search,
+    href:url.href,origin:url.origin},window:{addEventListener(){}},URL,URLSearchParams};
+  for(const src of scripts) {
+    if(src==='site')compiled.runInNewContext(ctx,{timeout:3000});
+    else vm.runInNewContext(bridge,ctx,{timeout:3000});
+  }
+  for(const handler of events)handler();
+  return links.map(x=>x.current);
+}
+
+// The generated archive is the source of truth for article taxonomy.
+// Compare real client-side routing for EVERY indexed Article against it.
+const all=new Map();
+for(const category of categories){
+  const block=archive.match(new RegExp(
+    '<section class="guidehub-section wrap" id="'+category+'"[\\s\\S]*?<\\/section>'
+  ))?.[0];
+  assert(block,'missing generated archive group '+category);
+  const files=[...block.matchAll(/<article class="guidehub-entry"[\s\S]*?<a href="([^"]+\.html)"/g)]
+    .map(m=>m[1]);
+  assert(files.length>0,category+': no published articles');
+  for(const file of files){
+    assert(!all.has(file),'article should belong to only one archive topic: '+file);
+    all.set(file,category);
+    const html=read(file);
+    const schemas=[...html.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)]
+      .map(m=>m[1]);
+    assert(schemas.some(s=>{
+      try{
+        const data=JSON.parse(s);
+        const nodes=Array.isArray(data['@graph'])?data['@graph']:[data];
+        return nodes.some(n=>[n['@type']].flat().includes('Article'));
+      }catch{return false;}
+    }),file+': expected published Article schema');
+    const links=simulate('/'+file,['site'],schemas,['contact.html','pricing.html']);
+    for(const result of links){
+      assert.equal(new URL(result,host).searchParams.get('via'),'guide_'+category,
+        file+': Article attribution must agree with the generated archive');
+    }
+  }
+}
+assert(all.size>=150,'expected full published editorial archive, not a few manually sampled guides');
+
+// Future Article taxonomy changes must update the client classifier too.
+assert(all.get('interactive-floor-plans-property-development-website.html')==='development');
+assert(all.get('architecture-project-case-study-website-template.html')==='digital');
+assert(all.get('architectural-rendering-feedback-revision-checklist.html')==='visualisation');
+assert(all.get('architectural-rendering-glazing-reflection-transparency-review.html')==='technical');
+
+// Simulate the real multi-hop chain for every article category, including
+// the previously uninstrumented generic hubs.
+for(const category of categories){
+  const sample=[...all].find(([,topic])=>topic===category)?.[0];
+  const html=read(sample);
+  const schemas=[...html.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)]
+    .map(m=>m[1]);
+  const guide=simulate('/'+sample,['site'],schemas,['services.html'])[0];
+  const via='guide_'+category;
+  assert.equal(new URL(guide,host).searchParams.get('via'),via);
+  const hub=simulate(guide,['site','bridge'],[JSON.stringify({'@type':'Service'})],
+    ['architectural-visualisation-services-for-architects.html','pricing.html']);
+  const visual=simulate(hub[0],['site'],[JSON.stringify({'@type':'Service'})],
+    ['start.html?lang=en']);
+  const brief=new URL(visual[0],host);
+  assert.equal(brief.searchParams.get('via'),via,category+': category must survive all hops');
+  assert.equal(brief.searchParams.get('from'),'viz',category+': visualisation preset stays');
+  assert.equal(brief.searchParams.get('lang'),'en',category+': locale stays');
+  assert.equal(new URL(hub[1],host).searchParams.get('via'),via,
+    category+': pricing branch retains category too');
+}
+
+// A legacy source and a hub-origin source remain valid without relabelling.
+for(const existing of ['guide_article','guides_hub','guides_digital',
+  'guides_visualisation','guides_development','guides_technical']){
+  const links=simulate('/pricing.html?via='+existing,['bridge'],[],
+    ['start.html?from=web&lang=cs']);
+  const out=new URL(links[0],host);
+  assert.equal(out.searchParams.get('via'),existing,'backwards-compatible origin '+existing);
+  assert.equal(out.searchParams.get('from'),'web');
+  assert.equal(out.searchParams.get('lang'),'cs');
+}
+// No referrer tracking, arbitrary query code, external link mutation or invented source.
+const invalid=simulate('/services.html?via=user%40example.com',['site','bridge'],[],
+  ['start.html','https://outside.example/contact.html','mailto:info@atmosferi.com','#service']);
+assert.equal(invalid[0],'/start.html');
+assert(!invalid[0].includes('via='), 'invalid source must never be attached');
+assert.equal(invalid[1],'https://outside.example/contact.html');
+assert.equal(invalid[2],'mailto:info@atmosferi.com');
+assert.equal(invalid[3],'#service');
+const ordinary=simulate('/services.html',['site','bridge'],[],['start.html']);
+assert.equal(ordinary[0],'/start.html','non-editorial link may be normalized but must remain untagged');
+assert(!ordinary[0].includes('via='), 'non-editorial lead must not acquire an origin');
+
+console.log('Article-topic enquiry attribution OK: '+all.size+
+  ' real published Articles classified identically to the four guide archive categories; multi-hop forms, old codes, locale and privacy validated.');
