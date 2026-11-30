@@ -17,6 +17,15 @@ for(const [lang,file] of pages){
   if(/^(?:https?:|mailto:)/.test(href))continue;
   assert(fs.existsSync(href.replace(/^\//,'')),`${file}: broken local asset/link ${href}`);
  }
+ const enquiryHref=['cs','de'].includes(lang)?`start.html?lang=${lang}&amp;from=web`:'start.html?from=web';
+ assert.equal(h.split('href="'+enquiryHref+'"').length-1,2,
+   file+': header and hero should open the website enquiry with the correct language and category');
+ const starterPrices={en:'€2,400',cs:'2 400 €',de:'2.400 €',nb:'2 400 €'};
+ assert(h.includes(starterPrices[lang]),file+': low-price compact portfolio needs visibility in FAQ');
+ assert(!/€8,900|€4,900|8 900 €|4 900 €|8.900 €|4.900 €/.test(h),
+   file+': stale high website package prices should not appear');
+ if(lang==='de')assert(h.includes('href="architekturvisualisierung-fuer-architekten.html"'),
+   'German visualisation link must be preserved by the generator');
  assert(h.includes('<details>')&&h.includes('mailto:info@atmosferi.com'));
 }
 const sitemap=fs.readFileSync('sitemap.xml','utf8');
