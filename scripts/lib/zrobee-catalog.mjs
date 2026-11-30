@@ -5,6 +5,7 @@ import { markets } from './business-lead-markets.mjs';
 import { csvCell } from '../find-business-leads.mjs';
 import { workDir } from './de-agency-plan.mjs';
 import { adminCoverage, initAdminMirror } from './zrobee-admin.mjs';
+import { initImport } from './zrobee-import.mjs';
 
 // Zrobee business catalogue (Overture Places) kept in its own SQLite file, so long loads and
 // website checks never hold the collector's plan database.
@@ -25,6 +26,7 @@ export function openZrobeeCatalog(file = catalogFile) {
     create table if not exists loads(country text primary key, release text, rows integer, loaded_at integer);
     update places set web_status=null where web_status='running';`);
   initAdminMirror(db);
+  initImport(db);
   return db;
 }
 

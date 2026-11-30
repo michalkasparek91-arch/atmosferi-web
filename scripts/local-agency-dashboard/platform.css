@@ -194,3 +194,7 @@ main{padding-top:22px;max-width:1480px}.bar{max-width:1480px}
 .country-toolbar .add{width:32px;height:32px;padding:0;border:1px solid #b8d2c6;border-radius:8px;background:#e7f3ec;color:#07513f;font-size:20px;line-height:1}
 .kpis{background:#fff;border:1px solid #dce5df;border-radius:12px;padding:14px 18px}.countries{background:#fff;border:1px solid #dce5df;border-radius:12px;padding:16px}.section-head{flex-wrap:wrap;gap:8px}.country-toolbar .add:hover,.projects button:hover{background:#d3e9df}
 @media(max-width:720px){.head{gap:8px}.head h1{width:100%}.head .power-wrap{width:100%}.countries{padding:10px}.kpis{padding:10px}}
+
+.import-bar{align-items:center;gap:16px}.import-bar>div:first-child{display:grid;gap:3px;line-height:1.45}
+.import-actions{display:flex;align-items:center;gap:14px;flex-shrink:0;margin-left:auto}
+.warn-text{color:var(--warn)}

@@ -14,6 +14,7 @@ import {atmosferiCountryCsv,zrobeeSearchCsvRows} from './lib/country-export.mjs'
 import {openZrobeeCatalog,enrichCatalogBatch,catalogCoverage,catalogPlaces,catalogCsv,gapServices,catalogCountries} from './lib/zrobee-catalog.mjs';
 import {createGapProfiles,zrobeeRepo} from './lib/zrobee-scrapers.mjs';
 import {adminConnection,syncAdmin,markPlacesInAdmin,adminCoverage} from './lib/zrobee-admin.mjs';
+import {importCountries,importDue,runImport,importState,setImportSettings} from './lib/zrobee-import.mjs';
 import {readProjectSetting} from './lib/de-agency-plan.mjs';
 import {feedBingMaps} from './lib/catalog-sources.mjs';
 import {initMaps,collectMapPage} from './bing-map-collector.mjs';
@@ -73,6 +74,7 @@ function zrobeeCoverage(country,catalog){
   if(cached && cached.until>Date.now()) return cached.data;
   const data=catalogCoverage(zrobeeDb,country,catalog.categories,zrobeeSearchCounts(country),adminCoverage(zrobeeDb,country,catalog.categories));
   data.admin.connected=Boolean(adminConnection(zrobeeRepo));
+  if(importCountries.includes(country)){data.import=importState(zrobeeDb,country,data.admin.connected);data.import.busy=importBusy===country;}
   coverageCache.set(country,{data,until:Date.now()+60000});
   return data;
 }
@@ -323,6 +325,17 @@ const server = createServer(async (req, res) => {
       void libraryTick();
       return json({...result,services:services.length});
     }
+    if(req.method==='POST' && url.pathname==='/api/zrobee/import') {
+      const {country,action}=await input(req);
+      if(!importCountries.includes(country))return json({error:'Import do adminu je zatím jen pro Rakousko.'},400);
+      coverageCache.delete(country);
+      if(action==='on'||action==='off')return json(setImportSettings(zrobeeDb,{on:action==='on'}));
+      if(action!=='run')return json({error:'Neznámá akce.'},400);
+      const blocked=importBlocked(country);
+      if(blocked)return json({error:blocked},409);
+      void importTick(country,'manual');
+      return json({started:true});
+    }
     if(req.method==='PATCH' && url.pathname==='/api/profiles') {
       const body=await input(req);
       if(body.action==='save') return json({id:saveProfile(db,body,loadLibrary())});
@@ -480,6 +493,32 @@ async function adminTick(){
   finally{adminBusy=false;}
 }
 server.once('listening',()=>setTimeout(()=>void adminTick(),20000));
+
+// Nightly import into the Zrobee admin: only after the admin mirror is current, so nothing it has is sent again.
+let importBusy=null;
+function importBlocked(country){
+  if(importBusy||adminBusy)return 'Import nebo synchronizace s adminem právě běží, zkus to za chvíli.';
+  if(!adminConnection(zrobeeRepo))return 'Chybí připojení k adminu Zrobee.';
+  const sync=zrobeeDb.prepare('select status from admin_sync where country=?').get(country);
+  if(sync?.status!=='ready')return 'Čeká se, až panel načte, co admin už má.';
+  return null;
+}
+async function importTick(country,trigger='night'){
+  const blocked=importBlocked(country);
+  if(blocked)return {error:blocked};
+  const connection=adminConnection(zrobeeRepo);
+  importBusy=country;
+  try{
+    const result=await runImport(zrobeeDb,country,connection,{trigger});
+    console.log(JSON.stringify({source:'Import do adminu Zrobee',country,trigger,...result}));
+    return result;
+  }finally{importBusy=null;coverageCache.delete(country);setTimeout(()=>void adminTick(),5000);}
+}
+setInterval(()=>{
+  const {zrobee}=projectSettings(db,zrobeeCountries());
+  if(!zrobee.on)return;
+  for(const country of importCountries)if(zrobee.countries.includes(country)&&importDue(zrobeeDb,country)){void importTick(country);break;}
+},5*60000).unref();
 setInterval(()=>void adminTick(),10*60000).unref();
 setInterval(()=>void catalogTick(),3*60000).unref();
 setInterval(()=>void recheckTick(),5*60000).unref();

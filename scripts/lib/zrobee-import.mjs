@@ -1,0 +1,126 @@
+// Nightly import of catalogue businesses with an e-mail into the Zrobee admin (Austria).
+// Server side: public.commit_katalog_firem_at (zrobee migration 20261130190000). Acquisition is
+// switched on there by the admin's own trigger for public sources.
+
+export const importCountries = ['AT'];
+const batchSize = 25;
+const defaults = { on: true, cap: 300, hour: 2 };
+
+export function initImport(db) {
+  db.exec(`create table if not exists imports(place_id text primary key, country text not null, at integer not null, status text not null,
+      lead_id text, email text, detail text);
+    create table if not exists import_runs(id integer primary key, country text not null, started integer not null, finished integer,
+      trigger text, sent integer default 0, inserted integer default 0, merged integer default 0, skipped integer default 0, failed integer default 0,
+      error text, reasons text);
+    create table if not exists import_settings(key text primary key, value text not null);`);
+}
+
+export function importSettings(db) {
+  const row = db.prepare("select value from import_settings where key='settings'").get();
+  try { return { ...defaults, ...(row ? JSON.parse(row.value) : {}) }; } catch { return { ...defaults }; }
+}
+export function setImportSettings(db, patch) {
+  const next = { ...importSettings(db) };
+  if (typeof patch.on === 'boolean') next.on = patch.on;
+  if (Number.isInteger(patch.cap) && patch.cap >= 25 && patch.cap <= 2000) next.cap = patch.cap;
+  if (Number.isInteger(patch.hour) && patch.hour >= 0 && patch.hour <= 23) next.hour = patch.hour;
+  db.prepare("insert into import_settings values('settings',?) on conflict(key) do update set value=excluded.value").run(JSON.stringify(next));
+  return next;
+}
+
+const candidateSql = `from places p left join admin_leads a on a.lead_id=p.admin_lead left join imports i on i.place_id=p.place_id
+  where p.country=? and coalesce(p.email, p.web_email) is not null and (p.admin_lead is null or a.email is null)
+    and (i.place_id is null or (i.status='failed' and i.at<?) or (i.status='skipped' and i.email is not coalesce(p.email, p.web_email)))`;
+
+// Businesses the admin does not have yet, then admin contacts that only lack the e-mail we found.
+export function importCandidates(db, country, limit, now = Date.now()) {
+  return db.prepare(`select p.* ${candidateSql} order by p.admin_lead is not null, p.email is null, p.confidence desc, p.place_id limit ?`)
+    .all(country, now - 20 * 3600000, limit);
+}
+export function pendingCount(db, country, now = Date.now()) {
+  return db.prepare(`select count(*) n ${candidateSql}`).get(country, now - 20 * 3600000).n;
+}
+
+export function importRow(p) {
+  let web = [];
+  try { web = JSON.parse(p.web_services || '[]').filter(id => id !== p.service); } catch { /* none */ }
+  return {
+    place_id: p.place_id, name: p.name, email: p.email || p.web_email,
+    email_source: p.email ? 'katalog' : /^https?:\/\/\S+$/.test(p.web_source || '') ? p.web_source : null,
+    phone: p.phone || p.web_phone || null, website: p.website || null, city: p.city || null, postcode: p.postcode || null, street: p.street || null,
+    category: p.category || null, anchor_ids: [p.service], web_ids: web.length <= 3 ? web : [], lead_id: p.admin_lead || null,
+  };
+}
+
+async function callRpc({ url, key }, rows, fetcher) {
+  const response = await fetcher(`${url}/rest/v1/rpc/commit_katalog_firem_at`, {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(90000),
+    headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ p_rows: rows }) });
+  const text = await response.text();
+  if (!response.ok) {
+    let body = {};
+    try { body = JSON.parse(text); } catch { /* plain text */ }
+    if (response.status === 404 || body.code === 'PGRST202') throw Object.assign(new Error('V adminu ještě není nasazená migrace pro import (commit_katalog_firem_at).'), { missing: true });
+    throw new Error(`Import do adminu HTTP ${response.status}${body.message ? ': ' + String(body.message).slice(0, 160) : ''}`);
+  }
+  return JSON.parse(text);
+}
+
+export function lastRun(db, country) {
+  return db.prepare('select * from import_runs where country=? order by id desc limit 1').get(country) || null;
+}
+
+const localDay = t => new Date(t).toLocaleDateString('sv');
+// Due once a day after the configured hour. A failed night run is retried after an hour
+// (after six hours while the admin migration is still missing).
+export function importDue(db, country, now = Date.now()) {
+  const settings = importSettings(db);
+  if (!settings.on) return false;
+  const last = db.prepare("select * from import_runs where country=? and trigger='night' order by id desc limit 1").get(country);
+  if (last?.error) return now - last.started > (/migrace/.test(last.error) ? 6 : 1) * 3600000;
+  if (new Date(now).getHours() < settings.hour) return false;
+  return !last || localDay(last.started) !== localDay(now);
+}
+
+export async function runImport(db, country, connection, { trigger = 'night', cap = importSettings(db).cap, fetcher = fetch, now = () => Date.now() } = {}) {
+  const run = Number(db.prepare('insert into import_runs(country,started,trigger) values(?,?,?)').run(country, now(), trigger).lastInsertRowid);
+  const totals = { sent: 0, inserted: 0, merged: 0, skipped: 0, failed: 0 }, reasons = {};
+  let error = null;
+  const record = db.prepare(`insert into imports(place_id,country,at,status,lead_id,email,detail) values(?,?,?,?,?,?,?)
+    on conflict(place_id) do update set at=excluded.at,status=excluded.status,lead_id=coalesce(excluded.lead_id,imports.lead_id),email=excluded.email,detail=excluded.detail`);
+  try {
+    while (totals.sent < cap) {
+      const places = importCandidates(db, country, Math.min(batchSize, cap - totals.sent), now());
+      if (!places.length) break;
+      const rows = places.map(importRow);
+      const results = await callRpc(connection, rows, fetcher);
+      db.exec('begin');
+      try {
+        places.forEach((p, i) => {
+          const r = results.find(x => x.lead_index === i + 1) || { status: 'failed', error_message: 'Bez odpovědi' };
+          const status = ['inserted', 'merged', 'skipped'].includes(r.status) ? r.status : 'failed';
+          totals[status]++;
+          if (r.error_message) reasons[r.error_message] = (reasons[r.error_message] || 0) + 1;
+          record.run(p.place_id, country, now(), status, r.lead_id || null, rows[i].email, r.error_message || null);
+          // Linked right away so the coverage turns green before the next admin sync.
+          if (r.lead_id && status !== 'skipped' && status !== 'failed') db.prepare('update places set admin_lead=? where place_id=?').run(r.lead_id, p.place_id);
+        });
+        db.exec('commit');
+      } catch (e) { db.exec('rollback'); throw e; }
+      totals.sent += places.length;
+    }
+  } catch (e) { error = e.message; }
+  db.prepare(`update import_runs set finished=?,sent=?,inserted=?,merged=?,skipped=?,failed=?,error=?,reasons=? where id=?`)
+    .run(now(), totals.sent, totals.inserted, totals.merged, totals.skipped, totals.failed, error, JSON.stringify(reasons), run);
+  return { ...totals, error, reasons };
+}
+
+export function importState(db, country, connected) {
+  const settings = importSettings(db), run = lastRun(db, country);
+  const done = db.prepare(`select sum(status='inserted') inserted, sum(status='merged') merged from imports where country=?`).get(country);
+  let reasons = {};
+  try { reasons = JSON.parse(run?.reasons || '{}'); } catch { /* none */ }
+  return { settings, connected, pending: pendingCount(db, country), inserted: done.inserted || 0, merged: done.merged || 0,
+    last: run && { ...run, reasons } };
+}

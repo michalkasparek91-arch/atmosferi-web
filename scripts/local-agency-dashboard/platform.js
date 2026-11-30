@@ -217,6 +217,43 @@ function searchPanel(c){
   if(!c.profiles.length)wrap.append(node('p','Zatím žádné hledání. Katalog pokrývá většinu oborů, hledání doplní jen mezery.','muted empty'));
   return wrap;
 }
+// Nightly import into the Zrobee admin: what it does, what waits, how the last run went, and a manual run.
+function importBar(c){
+  const im=c.coverage?.import;if(!im)return null;
+  const bar=node('div',null,'gap-bar import-bar'),text=node('div',null,'small'),s=im.settings,last=im.last;
+  text.append(node('b','Import do adminu Zrobee'));
+  const parts=[];
+  if(!im.connected)parts.push('chybí připojení k adminu');
+  else if(im.busy)parts.push('právě nahrává…');
+  else parts.push(s.on?'každou noc po '+s.hour+':00, nejvýš '+fmt(s.cap)+' firem':'vypnuto');
+  parts.push(fmt(im.pending)+' firem s e-mailem čeká');
+  if(im.inserted||im.merged)parts.push('celkem '+fmt(im.inserted)+' nových, '+fmt(im.merged)+' doplněných');
+  text.append(node('span',parts.join(' · '),'muted'));
+  if(last){
+    const r=node('div',null,'muted');
+    if(last.error)r.append(node('span','Poslední běh '+ago(last.started)+' skončil chybou: '+last.error,'warn-text'));
+    else{
+      r.textContent='Poslední běh '+ago(last.finished||last.started)+(last.trigger==='manual'?' (ručně)':'')+': '+fmt(last.inserted)+' nových, '+fmt(last.merged)+' doplněno, '+fmt(last.skipped)+' přeskočeno'+(last.failed?', '+fmt(last.failed)+' chyb':'');
+      const why=Object.entries(last.reasons||{}).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,v])=>reasonLabel(k)+' '+fmt(v));
+      if(why.length)r.title='Důvody: '+why.join(', ');
+    }
+    text.append(r);
+  }
+  const actions=node('div',null,'import-actions');
+  const run=node('button',im.busy?'Nahrává se…':'Nahrát teď','primary small-btn');run.type='button';run.disabled=im.busy||!im.connected||!im.pending;
+  run.onclick=()=>importAction(c,'run',run);
+  const toggle=node('button',s.on?'Vypnout noční import':'Zapnout noční import','text-btn');toggle.type='button';toggle.onclick=()=>importAction(c,s.on?'off':'on',toggle);
+  actions.append(toggle,run);bar.append(text,actions);
+  return bar;
+}
+const reasonLabel=k=>({'Invalid email':'neplatný e-mail','No assignable profession':'bez oboru','Email belongs to a contact in another market':'e-mail patří kontaktu v jiné zemi','Existing contact in another market':'kontakt v jiné zemi'})[k]||k;
+async function importAction(c,action,btn){
+  btn.disabled=true;
+  try{const res=await fetch('/api/zrobee/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({country:c.code,action})});
+    const r=await res.json();if(!res.ok)throw Error(r.error);
+    if(action==='run')btn.textContent='Nahrává se…';await refresh(true);
+  }catch(e){showError(e);btn.disabled=false;}
+}
 function zrobeeSources(c){
   const table=tableShell([['Zdroj'],['Stav'],['Firmy / weby','num'],['Kontakty','num']]);
   const row=(name,state,count,contacts)=>{const tr=node('tr');tr.append(node('td',name,'term'),node('td',state,'muted small'),node('td',count,'num'),node('td',contacts,'num'));table.tBodies[0].append(tr);};
@@ -233,7 +270,8 @@ function zrobeeSources(c){
   }
   const terms=c.profiles.flatMap(p=>p.terms);
   row('Vyhledávání',fmt(c.profiles.length)+' profilů · '+fmt(terms.filter(t=>t.done).length)+' / '+fmt(terms.length)+' termínů',fmt(terms.reduce((n,t)=>n+t.pages,0))+' stránek',fmt(c.leads)+' kontaktů');
-  return table;
+  const bar=importBar(c);if(!bar)return table;
+  const wrap=node('div');wrap.append(bar,table);return wrap;
 }
 function renderZrobee(view){
   const blocks=view.countries.map(c=>{

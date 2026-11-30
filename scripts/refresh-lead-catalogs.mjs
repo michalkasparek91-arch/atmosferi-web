@@ -64,7 +64,9 @@ export async function refreshZrobeeCatalog(db) {
   const countries = (Array.isArray(stored) ? stored : []).filter(c => catalogCountries.includes(c));
   if (!countries.length) return;
   const status = read(db,'zrobee_overture_status');
-  if (status?.retryAt > Date.now() || read(db,'zrobee_overture_lease')?.until > Date.now()) return;
+  const lease = read(db,'zrobee_overture_lease');
+  // A lease only holds while the worker that took it is alive (a dashboard restart kills it mid-load).
+  if (status?.retryAt > Date.now() || (lease?.until > Date.now() && alive(lease.pid))) return;
   const release = await latestRelease(db);
   const catalog = openZrobeeCatalog();
   let due;
@@ -73,17 +75,28 @@ export async function refreshZrobeeCatalog(db) {
     due = countries.filter(c => loaded.get(c) !== release);
   } finally { catalog.close(); }
   if (!due.length) return;
-  save(db,'zrobee_overture_lease',{until:Date.now()+4*3600000,countries:due});
-  save(db,'zrobee_overture_status',{status:'loading',countries:due,release,at:Date.now()});
+  // One country at a time, Austria first: a small market is usable within minutes, not after Germany.
+  due.sort((a, b) => (a === 'AT' ? -1 : b === 'AT' ? 1 : 0));
   try {
-    const {stdout} = await run(pythonCommand(),[zrobeeExporter,release,catalogFile,'--countries',due.join(',')],{windowsHide:true,timeout:4*3600000,env:pythonEnv(),maxBuffer:1<<20});
-    save(db,'zrobee_overture_status',{status:'ready',countries:due,release,at:Date.now(),result:stdout.trim().split('\n').at(-1)});
-    console.log('Zrobee katalog:',stdout.trim());
-  } catch (error) {
-    save(db,'zrobee_overture_status',{status:'error',countries:due,release,at:Date.now(),retryAt:Date.now()+6*3600000,
-      detail:String(error.stderr || error.message).trim().split('\n').at(-1).slice(0,240)});
-    throw error;
+    for (const country of due) {
+      save(db,'zrobee_overture_lease',{until:Date.now()+2*3600000,countries:[country],pid:process.pid});
+      save(db,'zrobee_overture_status',{status:'loading',countries:[country],release,at:Date.now()});
+      try {
+        const {stdout} = await run(pythonCommand(),[zrobeeExporter,release,catalogFile,'--countries',country],{windowsHide:true,timeout:2*3600000,env:pythonEnv(),maxBuffer:1<<20});
+        save(db,'zrobee_overture_status',{status:'ready',countries:[country],release,at:Date.now(),result:stdout.trim().split('\n').at(-1)});
+        console.log('Zrobee katalog:',stdout.trim());
+      } catch (error) {
+        save(db,'zrobee_overture_status',{status:'error',countries:[country],release,at:Date.now(),retryAt:Date.now()+2*3600000,
+          detail:String(error.stderr || error.message).trim().split('\n').at(-1).slice(0,240)});
+        throw error;
+      }
+    }
   } finally { db.prepare('delete from settings where key=?').run('zrobee_overture_lease'); }
+}
+
+function alive(pid) {
+  if (!Number.isInteger(pid)) return false;
+  try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; }
 }
 
 async function cachedSnapshot(country,release) {
