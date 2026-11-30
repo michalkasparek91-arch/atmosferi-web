@@ -24,7 +24,7 @@ assert(read('architectural-visualisation-services-for-architects.html').includes
 // The script cache version changes whenever forms are updated. The contract is
 // the real attribution transport, not an obsolete query-string revision.
 const contactHtml = read('contact.html');
-assert(/<script\\b[^>]*\\bsrc="assets\\/site\\.js(?:\\?v=[^"]+)?"[^>]*><\\/script>/.test(contactHtml),
+assert(/<script\b[^>]*\bsrc="assets\/site\.js(?:\?v=[^"]+)?"[^>]*><\/script>/.test(contactHtml),
   'contact form must load the first-party site attribution script');
 assert(site.includes('via: referralCode() || undefined'),
   'contact form must retain its allowlisted guide origin on submission');
