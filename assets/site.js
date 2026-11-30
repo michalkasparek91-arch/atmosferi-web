@@ -95,7 +95,7 @@
    * category code is carried via same-origin links and included when a
    * person actually submits a form.
    * ------------------------------------------------------------------- */
-  var GUIDE_VIA = /^(guide_article|guides_(hub|digital|visualisation|development|technical))$/;
+  var GUIDE_VIA = /^(guide_(article|digital|visualisation|development|technical)|guides_(hub|digital|visualisation|development|technical))$/;
   function referralCode() {
     var candidate = new URLSearchParams(location.search).get('via') || '';
     return GUIDE_VIA.test(candidate) ? candidate : '';
@@ -112,9 +112,19 @@
       } catch (_) { return false; }
     });
   }
+  // Mirrors the four topic groups in scripts/build-guides.mjs. A regression
+  // test checks every published Article against the generated guide archive.
+  // Only the broad topic is carried; never the full article URL or title.
+  function articleTopic(file) {
+    if (/property-development|residential-development|interactive-floor-plans|apartment-|phased-development|public-consultation/.test(file)) return 'guide_development';
+    if (/website|webdesign|webu|weby-|nettside|portfolio|cms-|studio-contact|studio-careers|architekturbuero|architekturleistungen|website-briefing|prepare-architecture-projects/.test(file)) return 'guide_digital';
+    if (/rendering-review|rendering-accuracy|facade-|interior-|roof-|balcony-|stair-|staircase-|glazing-|lightwell|site-grading|underground-parking|accessible-parking|accessible-restroom|fire-appliance|permeable-paving|tactile-paving|solar-carport|tree-protection|rain-garden|rainwater-downpipes|bicycle-storage|protective-bollards|loading-bay|parcel-locker|construction-hoarding|acoustic-screen|wayfinding-signage|bird-safe|existing-proposed|flood-resilience|ev-charging|bin-store|brick-bond/.test(file)) return 'guide_technical';
+    return 'guide_visualisation';
+  }
   function initInquiryAttribution() {
     editorialArticleCache = editorialArticle();
-    var via = referralCode() || (editorialArticleCache ? 'guide_article' : '');
+    var currentFile = location.pathname.split('/').pop();
+    var via = referralCode() || (editorialArticleCache ? articleTopic(currentFile) : '');
     var commercial = new Set([
       'websites-for-architects.html', 'weby-pro-architekty.html', 'webdesign-fuer-architekten.html',
       'architectural-visualisation-services-for-architects.html',
@@ -132,7 +142,6 @@
     // Editorial visitors may choose a general hub before a specific service.
     // Carry only the allowlisted coarse source through these three hubs.
     var hubs = new Set(['services.html', 'pricing.html', 'websites.html']);
-    var currentFile = location.pathname.split('/').pop();
     document.querySelectorAll('a[href]').forEach(function (link) {
       var href = link.getAttribute('href');
       if (!href || href.startsWith('#') || href.startsWith('mailto:') || href.startsWith('tel:')) return;
