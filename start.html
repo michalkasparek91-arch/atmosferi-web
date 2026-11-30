@@ -131,7 +131,7 @@
     // Only coarse, explicitly allowlisted guide categories are sent with the
     // enquiry. No browsing history, cookies or arbitrary query-string values.
     var viaCandidate = query.get("via") || "";
-    var via = /^(guide_article|guides_(hub|digital|visualisation|development|technical))$/.test(viaCandidate) ? viaCandidate : "";
+    var via = /^(guide_(article|digital|visualisation|development|technical)|guides_(hub|digital|visualisation|development|technical))$/.test(viaCandidate) ? viaCandidate : "";
 
     // Close returns to the page the visitor came from when it is on this site.
     var close = document.getElementById("closeLink");
