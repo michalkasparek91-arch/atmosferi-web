@@ -27,7 +27,14 @@ function appendSites(db, byCity) {
   for (const [ags, rows] of byCity) {
     const previous = oldSites.all(ags);
     const hosts = new Set(previous.filter(row => row.eligible).map(row => hostKey(new URL(row.url))));
-    const extra = rows.filter(row => !hosts.has(hostKey(new URL(row[2]))));
+    const extra = [];
+    const newHosts = new Set();
+    for (const row of rows) {
+      const host = hostKey(new URL(row[2]));
+      if (hosts.has(host) || newHosts.has(host)) continue;
+      newHosts.add(host);
+      extra.push(row);
+    }
     if (!extra.length) continue;
     // A completed job has a null cursor. Take its old end before appending;
     // partial and retrying jobs already have the cursor they need.

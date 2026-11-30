@@ -15,6 +15,7 @@ import {openZrobeeCatalog,enrichCatalogBatch,catalogCoverage,catalogPlaces,catal
 import {createGapProfiles,zrobeeRepo} from './lib/zrobee-scrapers.mjs';
 import {adminConnection,syncAdmin,markPlacesInAdmin,adminCoverage} from './lib/zrobee-admin.mjs';
 import {readProjectSetting} from './lib/de-agency-plan.mjs';
+import {feedBingMaps} from './lib/catalog-sources.mjs';
 import {initMaps,collectMapPage} from './bing-map-collector.mjs';
 import {repeatCheck} from './lib/scraper-checks.mjs';
 import {adminRow} from './find-business-leads.mjs';
@@ -390,7 +391,7 @@ let mapBusy=false;
 async function mapTick(){
   if(mapBusy)return;
   mapBusy=true;
-  try{await collectMapPage(db);}catch(e){console.error('Bing Maps:',e.message);}finally{mapBusy=false;}
+  try{const scan=await collectMapPage(db);if(scan?.count)feedBingMaps(db);}catch(e){console.error('Bing Maps:',e.message);}finally{mapBusy=false;}
 }
 server.once('listening',mapTick);
 setInterval(mapTick,30000).unref();

@@ -106,9 +106,29 @@ function sourcesTable(c){
       if(group==='search'&&x.queries24>=10&&!x.leads)name.append(node('span','zatím bez kontaktů','pill warn'));
       const use=node('td',null,'muted small');
       use.textContent=group==='search'?(x.queries24?fmt(x.queries24)+' dotazů za 24 h':'24 h bez dotazů')+' · celkem '+fmt(x.queries):
-        group==='catalog'?fmt(x.sites)+' uložených webů':'';
+        group==='catalog'?(x.cards!=null?fmt(x.cards)+' mapových karet · ':'')+fmt(x.sites)+' uložených webů':'';
+      if (x.scans) {
+        const s=x.scans;
+        use.append(node('div',fmt(s.stable)+' dočtených seznamů · PSČ '+fmt(s.stableAreas)+' / '+fmt(s.areas)+
+          ' · '+fmt(s.retry)+' k opakování'));
+        use.append(node('div',fmt(s.beyondFirst||0)+' nálezů po prvním pohledu napříč dotazy'));
+      }
+      const audit=node('td',null,'num');
+      audit.append(node('span',x.checked!=null?fmt(x.checked):x.quality?fmt(x.quality.checks)+' / 24 h':'—'));
+      if (x.quality) {
+        const q=x.quality,detail=node('details'),summary=node('summary','Výsledky za 24 h');
+        detail.onclick=e=>e.stopPropagation();detail.onkeydown=e=>e.stopPropagation();detail.append(summary);
+        for(const [label,count] of [['Prověřeno',q.checks],['E-mail na webu',q.raw],['E-mail splnil podmínky',q.qualified],
+          ['E-mail mimo obor',q.category],['E-mail mimo lokalitu',q.location],['Pouze telefon',q.phone],
+          ['Bez kontaktu',q.empty],['Nepřečteno',q.inaccessible]]) detail.append(node('div',label+' · '+fmt(count)));
+        audit.append(detail);
+      }
       const leads=node('td',null,'num');leads.append(leadsButton(x.leads,go));
-      tr.append(name,use,node('td',x.checked!=null?fmt(x.checked):'—','num'),leads);table.tBodies[0].append(tr);
+      const confirmed=node('small',fmt(x.added24||0)+' připsáno zdroji / 24 h','muted');
+      confirmed.title='Nové kontakty potvrzené adminem v dávkách s jediným zdrojem a zemí. Průměr za hodinu: '+((x.added24||0)/24).toLocaleString('cs-CZ',{maximumFractionDigits:1});
+      leads.append(confirmed);
+      if(x.added)leads.append(node('small',fmt(x.added)+' potvrzených','muted'));
+      tr.append(name,use,audit,leads);table.tBodies[0].append(tr);
     }
   }
   return table;
@@ -250,7 +270,13 @@ function renderZrobee(view){
 function render(){
   if(!data||data.project!==project)return;
   renderHead();
-  $('countryList').replaceChildren(...(project==='Atmosferi'?renderAtmosferi(data.view):renderZrobee(data.view)));
+  $('newRun').href=project==='Atmosferi'?'/atmosferi#plan':'/zrobee#new-profile';
+  const picker=$('filterCountry'),previous=store.get('countryFilter'+project);
+  picker.replaceChildren(new Option('Všechny země',''),...data.view.countries.map(c=>new Option(countryLabel(c.code),c.code)));
+  picker.value=data.view.countries.some(c=>c.code===previous)?previous:'';
+  const view={...data.view,countries:data.view.countries.filter(c=>!picker.value||c.code===picker.value)};
+  const blocks=project==='Atmosferi'?renderAtmosferi(view):renderZrobee(view);
+  $('countryList').replaceChildren(...(picker.value?blocks.slice(0,view.countries.length):blocks));
   if(!data.view.countries.length)$('countryList').append(node('p','Projekt zatím nesbírá v žádné zemi. Přidej první zemi tlačítkem vpravo nahoře.','muted empty'));
   // Search engines and catalogues live in each country's "Zdroje dat" tab, not in the footer.
   const foot=node('span');const links=node('span',null,'foot-links');
@@ -258,6 +284,7 @@ function render(){
   if(project==='Atmosferi'){add('Historie a metriky','/atmosferi#prehled');add('Plán sběru','/atmosferi#plan');}else{add('Profily a exporty','/zrobee#profily');}
   $('foot').replaceChildren(foot,links);
 }
+$('filterCountry').onchange=()=>{store.set('countryFilter'+project,$('filterCountry').value);render();};
 
 /* ---------- data ---------- */
 function showError(e){$('error').textContent=e.message;$('error').hidden=false;}
@@ -272,6 +299,7 @@ async function refresh(force){
 }
 function selectProject(next){
   if(next===project)return;project=next;store.set('project',project);
+  $('newRun').href=project==='Atmosferi'?'/atmosferi#plan':'/zrobee#new-profile';
   const url=new URL(location.href);url.searchParams.set('project',project);history.replaceState(null,'',url);
   document.body.classList.add('switching');void refresh().then(()=>document.body.classList.remove('switching'));
   for(const b of $('projects').querySelectorAll('button'))b.setAttribute('aria-selected',String(b.dataset.project===project));

@@ -3,6 +3,9 @@ $ErrorActionPreference = 'Stop'
 $taskName = 'Atmosferi - DE Marketing Agencies'
 $dashboardName = 'Atmosferi - Lead Dashboard'
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).ProviderPath
+$mapBrowser = Join-Path $PSScriptRoot 'map-browser'
+& npm.cmd ci --prefix $mapBrowser --no-audit --no-fund --ignore-scripts
+if ($LASTEXITCODE -ne 0) { throw 'Instalace ovládání Bing Maps selhala.' }
 $node = (Get-Command node.exe -ErrorAction Stop).Source
 $powershell = (Get-Command powershell.exe -ErrorAction Stop).Source
 $entry = Join-Path $PSScriptRoot 'find-business-leads.mjs'

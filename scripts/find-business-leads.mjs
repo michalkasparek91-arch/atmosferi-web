@@ -113,15 +113,23 @@ export function crawlCapacity(cores = availableParallelism(), freeBytes = freeme
 }
 
 let bingRetryAt = 0;
+const emptyBingPages=new Map();
 async function searchForCollector(query, position, auto, options) {
   const firstBing = auto && query.engine === 'bing' && !position.cursor;
   const request = () => search(query.query, query.country, query.language, query.engine, position.cursor, options);
   if (!firstBing) return request();
   let fallbackReason='Bing · čekání po předchozí chybě';
-  if (Date.now() >= bingRetryAt) {
+  const market=emptyBingPages.get(query.country);
+  if(market?.until>Date.now())fallbackReason='Bing · pauza po třech prázdných dotazech v zemi';
+  else if (Date.now() >= bingRetryAt) {
     try {
       const page = await request();
-      if (page.results.some(result => candidateWebsite(result.url))) return page;
+      if (page.results.some(result => candidateWebsite(result.url))){
+        emptyBingPages.delete(query.country);
+        return page;
+      }
+      const count=(market?.count||0)+1;
+      emptyBingPages.set(query.country,count>=3?{count:0,until:Date.now()+5*60000}:{count,until:0});
       fallbackReason=page.results.length?'Bing · výsledky bez použitelného webu':'Bing · prázdná stránka výsledků';
       console.log('Bing · bez použitelných webů pro ' + query.query);
     } catch (error) {
@@ -234,6 +242,16 @@ async function backgroundBatch(values) {
   let claimed = false;
   const catalogDeadline = Date.now() + 7 * 60_000;
   try { await importAfterCollection(); } catch (error) { console.warn('Import před sběrem:', error.message); }
+  const runCatalog = async () => {
+    const limit = 40;
+    const background = await openBackgroundRun(limit, { catalogOnly: true, catalogSiteLimit: limit });
+    if (background.waiting) return false;
+    claimed = true;
+    const batch = await collect({ ...values, countries: background.jobs[0].country, cities: undefined, limit: String(limit) }, background);
+    return !batch.unresolvedError && batch.requests > 0;
+  };
+  // Reserve a catalogue batch before searches consume the shared time budget.
+  const catalogReady = await runCatalog();
   let remainingSearches = backgroundSearchBudget;
   let remainingSites = 120;
   while (remainingSearches > 0 && remainingSites >= 20) {
@@ -248,13 +266,8 @@ async function backgroundBatch(values) {
   }
   // Use spare time only for indexed places in enabled municipalities. Claim again
   // between chunks so pause, country changes and saved cursors take effect.
-  while (Date.now() < catalogDeadline) {
-    const siteLimit = 40;
-    const background = await openBackgroundRun(siteLimit, { catalogOnly: true, catalogSiteLimit: siteLimit });
-    if (background.waiting) break;
-    claimed = true;
-    const batch = await collect({ ...values, countries: background.jobs[0].country, cities: undefined, limit: String(siteLimit) }, background);
-    if (batch.unresolvedError || !batch.requests) break;
+  while (catalogReady && Date.now() < catalogDeadline && await runCatalog()) {
+    // Reclaim between chunks so country changes and pause take effect.
   }
   await importAfterCollection();
   return claimed;

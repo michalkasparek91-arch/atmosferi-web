@@ -18,14 +18,16 @@ export function feedBingMaps(db) {
   initCatalogSources(db);
   const rows = db.prepare(`select m.ags, m.term, p.id, p.card from bing_map_matches m join bing_map_places p on p.id=m.id
       join municipalities c on c.ags=m.ags join plan_terms t on t.country=c.country and t.kind='marketing' and t.term='Overture Places'
-      where m.kind='marketing' and c.active=1 and not exists (select 1 from catalog_fed f where f.source='bing' and f.id=m.ags||'|'||p.id)`).all();
+      join plan_countries active on active.country=c.country
+      where m.kind='marketing' and c.active=1 and c.enabled=1 and not exists (select 1 from catalog_fed f where f.source='bing' and f.id=m.ags||'|'||p.id)
+      group by m.ags,p.id`).all();
   const byCity = new Map(), fed = [];
   for (const row of rows) {
-    fed.push(row.ags + '|' + row.id);
     let card;
     try { card = JSON.parse(row.card); } catch { continue; }
     const url = card.website && websiteUrl(/^https?:\/\//i.test(card.website) ? card.website : 'https://' + card.website);
     if (!url) continue;
+    fed.push(row.ags + '|' + row.id);
     if (!byCity.has(row.ags)) byCity.set(row.ags, []);
     byCity.get(row.ags).push([row.ags, row.term, url.href, card.name || '', 'bing:' + row.id, 'Bing Maps', null]);
   }
@@ -106,7 +108,8 @@ export async function refreshOsm(db, { countries, boundariesFor, fetcher = fetch
         body: new URLSearchParams({ data: osmQuery(country) }),
       });
       if (!response.ok) throw new Error('Overpass HTTP ' + response.status);
-      const { elements } = await response.json();
+      const { elements,remark } = await response.json();
+      if(remark)throw Error('Neúplná odpověď Overpass: '+remark);
       if (!Array.isArray(elements)) throw new Error('Overpass nevrátil seznam míst.');
       const { byCity, stats } = osmSites(db, country, elements, await boundariesFor(country));
       db.exec('begin immediate');

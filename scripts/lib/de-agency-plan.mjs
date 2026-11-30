@@ -334,6 +334,8 @@ function catalogJobs(db, current, timestamp, jobLimit, siteLimit) {
     p.cursor as previous_cursor, p.pages as previous_pages, p.seen as previous_hosts
     from scoped_jobs j join municipalities m using (ags) left join search_progress p using (ags,kind,term)
     where j.kind='marketing' and j.term=? and m.active=1 and m.enabled=1 and j.due<=?
+      and exists(select 1 from overture_sites s where s.ags=j.ags and s.eligible=1
+        and s.id>case when p.engine='overture' then cast(coalesce(p.cursor,0) as integer) else 0 end)
     order by (j.ags=?) desc,m.priority desc,j.force desc,(j.status='done'),m.population desc,j.ags limit ?`)
     .all(overtureJob, timestamp, current?.ags || '', jobLimit);
   if (!ranked.length) return [];

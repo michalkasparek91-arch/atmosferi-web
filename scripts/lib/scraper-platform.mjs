@@ -27,6 +27,28 @@ export function projectSettings(db,zrobeeAvailable=zrobeeFallbackCountries){
   };
 }
 
+const qualityCache=new WeakMap();
+function sourceQuality(db,since) {
+  const cached=qualityCache.get(db);
+  if (cached && Math.abs(cached.since-since)<60000) return cached;
+  const checks=db.prepare(`with audits as (select json_extract(r.input,'$.country') country,
+      case when json_extract(r.input,'$.datasets') in ('OpenStreetMap','Bing Maps') then json_extract(r.input,'$.datasets')
+        else json_extract(r.input,'$.engine') end source,w.outcome,w.email_found
+      from web_checks w join web_check_replays r on r.check_id=w.rowid where w.project='atmosferi' and w.at>=?)
+    select country,source,count(*) checks,sum(email_found) raw,sum(outcome='email') qualified,
+      sum(email_found and outcome='category') category,sum(email_found and outcome in ('city','country')) location,
+      sum(outcome='phoneOnly') phone,sum(outcome='noContact') empty,
+      sum(outcome in ('unreadable','timeout','access','robots','rateLimited','parseError')) inaccessible
+    from audits group by country,source`).all(since).map(r=>({...r,source:engineName(r.source)}));
+  const imports=db.prepare(`with batches as (select l.batch,min(l.country) country,min(l.source) source,r.inserted
+    from import_receipts r join lead_index l using(batch) where r.confirmed>=? group by l.batch
+    having count(distinct l.country)=1 and count(distinct l.source)=1)
+    select country,source,sum(inserted) added from batches group by country,source`).all(since);
+  const result={since,checks,imports};
+  qualityCache.set(db,result);
+  return result;
+}
+
 function atmosferiView(db,settings,now,since){
   const {kinds,paused}=control(db);
   const collector=collectorStatus(db,now);
@@ -48,6 +70,16 @@ function atmosferiView(db,settings,now,since){
     from run_history h join municipalities m using(ags) where h.term<>'Overture Places' group by m.country,h.engine`).all(since,since);
   const stored=db.prepare(`select m.country,case when o.datasets in ('OpenStreetMap','Bing Maps') then o.datasets else 'Overture Places' end source,count(*) sites
     from overture_sites o join municipalities m using(ags) where o.eligible=1 group by 1,2`).all();
+  const cardCounts=db.prepare(`select m.country,count(distinct b.id) cards from bing_map_matches b
+    join municipalities m using(ags) group by m.country`).all();
+  const scans=db.prepare(`select m.country,count(case when s.area<>'' then 1 end) areas,
+    count(case when s.area<>'' and s.status='stable' then 1 end) stableAreas,
+    count(case when s.status='stable' then 1 end) stable,
+    count(case when s.status in ('error','limited') then 1 end) retry,
+    sum(max(0,s.found-s.first_page)) beyondFirst
+    from bing_map_scans s join municipalities m using(ags) join scoped_jobs j using(ags,kind,term)
+    where m.enabled=1 and m.active=1 and j.kind in (${slots}) group by m.country`).all(...kinds);
+  const quality=sourceQuality(db,since);
   let leads=[];
   try{leads=leadCounts(db);}catch{/* index not built yet */}
   const working=!paused && ['working','finishing'].includes(collector.phase);
@@ -71,10 +103,15 @@ function atmosferiView(db,settings,now,since){
     const catalogJob=terms.find(t=>t.country===code && t.term==='Overture Places');
     for(const name of catalogSources){
       const s=stored.find(x=>x.country===code && x.source===name);
-      if(s||byLeads(name).leads)sources.push({group:'catalog',name,sites:s?.sites||0,...byLeads(name)});
+      const cards=name==='Bing Maps'?cardCounts.find(r=>r.country===code)?.cards:undefined;
+      if(s||cards||byLeads(name).leads)sources.push({group:'catalog',name,cards,scans:name==='Bing Maps'?scans.find(x=>x.country===code):undefined,sites:s?.sites||0,...byLeads(name)});
     }
     for(const name of [...new Set(leads.filter(x=>x.country===code).map(x=>x.source))])
       if(!sources.some(s=>s.name===name))sources.push({group:'other',name,...byLeads(name)});
+    for (const source of sources) {
+      source.quality=quality.checks.find(r=>r.country===code && r.source===source.name);
+      source.added24=quality.imports.find(r=>r.country===code && r.source===source.name)?.added || 0;
+    }
     const catalog=catalogJob?{done:catalogJob.done,total:catalogJob.total,checked:catalogJob.checked}:null;
     const r=recent.filter(x=>x.country===code);
     let state=paused?'off':!c.total?'empty':c.done===c.total?'done':collector.phase==='offline'||collector.phase==='error'?'warn':

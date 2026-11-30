@@ -7,10 +7,12 @@
 
 <main>
   <section class="head">
+    <h1>Provozní přehled</h1>
     <nav class="projects" id="projects" role="tablist" aria-label="Projekt">
       <button role="tab" data-project="Atmosferi" aria-selected="true">Atmosferi<i class="dot"></i></button>
       <button role="tab" data-project="Zrobee" aria-selected="false">Zrobee<i class="dot"></i></button>
     </nav>
+    <a class="primary run-link" id="newRun" href="/atmosferi#plan">+ Nastavit běh</a>
     <div class="power-wrap">
       <p class="status" id="status" aria-live="polite"></p>
       <label class="switch" title="Zapnout nebo vypnout sběr projektu"><input type="checkbox" id="power" role="switch" aria-label="Sběr projektu"><span class="track"><span class="knob"></span></span></label>
@@ -30,7 +32,7 @@
   <section class="countries">
     <div class="section-head">
       <h2>Země a vyhledávací termíny</h2>
-      <button class="add" id="editCountries" type="button"><span aria-hidden="true">+</span> Přidat zemi</button>
+      <div class="country-toolbar"><label for="filterCountry">Zobrazit</label><select id="filterCountry"><option value="">Všechny země</option></select><button class="add" id="editCountries" type="button" aria-label="Nastavit země projektu" title="Nastavit země projektu">+</button></div>
     </div>
     <div id="countryList"></div>
   </section>

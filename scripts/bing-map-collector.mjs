@@ -1,68 +1,120 @@
-import {execFile} from 'node:child_process';
-import {promisify} from 'node:util';
-import {existsSync} from 'node:fs';
-import {join} from 'node:path';
-import {control,openPlan,workDir} from './lib/de-agency-plan.mjs';
-import {markets} from './lib/business-lead-markets.mjs';
+import {control,openPlan} from './lib/de-agency-plan.mjs';
+import {markets,cityAliasesByCountry} from './lib/business-lead-markets.mjs';
+import {scanMap,closeMapBrowser} from './map-browser/scan.mjs';
+import {setTimeout as delay} from 'node:timers/promises';
 
-const run=promisify(execFile);
-export function mapCards(html){
-  const cards=new Map();
-  for(const match of html.matchAll(/<[^>]+\bdata-entity="([^"]+)"[^>]*>/gi)){
-    try{
-      const raw=match[1].replaceAll('&quot;','"').replaceAll('&#39;',"'").replaceAll('&amp;','&');
-      const {entity:e}=JSON.parse(raw);
-      if(!e?.title || !e.id?.startsWith('ypid:'))continue;
-      cards.set(e.id,{id:e.id,name:e.title,address:e.address??null,phone:e.phone??null,website:e.website??e.websiteUrl??null});
-    }catch{continue;}
+const day=86400000;
+
+async function writeMapState(write) {
+  for (let attempt=0;;attempt++) {
+    try { return write(); }
+    catch (error) {
+      if (![5,6].includes(error.errcode) || attempt>=5) throw error;
+      await delay(250*(attempt+1));
+    }
   }
-  return [...cards.values()];
 }
 
-export function initMaps(db){
+export function initMaps(db) {
   db.exec(`create table if not exists bing_map_queries(ags text,kind text,term text,due integer,checked integer,found integer,error text,primary key(ags,kind,term));
     create table if not exists bing_map_places(id text primary key,card text);
-    create table if not exists bing_map_matches(ags text,kind text,term text,id text,primary key(ags,kind,term,id));`);
+    create table if not exists bing_map_matches(ags text,kind text,term text,id text,primary key(ags,kind,term,id));
+    create table if not exists bing_map_scans(ags text,kind text,term text,area text,status text not null default 'pending',
+      due integer not null default 0, checked integer,first_page integer,found integer,passes integer,error text,
+      primary key(ags,kind,term,area));
+    create index if not exists bing_map_scans_due on bing_map_scans(due,area);`);
 }
 
-export async function collectMapPage(db){
+export function postalArea(address, country, name) {
+  if (typeof address!=='string') return '';
+  const cityNames=[name,...(cityAliasesByCountry[country]?.[name] || [])];
+  const escape=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const city='(?:'+cityNames.map(escape).join('|')+')';
+  const code={DE:'\\d{5}',FR:'\\d{5}',CZ:'\\d{3}\\s?\\d{2}',SK:'\\d{3}\\s?\\d{2}',PL:'\\d{2}-\\d{3}',AT:'\\d{4}',CH:'\\d{4}',HU:'\\d{4}'}[country];
+  const pattern=code?'(?:^|[\\s·,])('+code+')\\s+'+city+'(?![\\p{L}])':
+    country==='US'?city+'[,\\s]+[A-Z]{2}\\s+(\\d{5})(?:-\\d{4})?\\b':
+    country==='GB'?city+'[,\\s]+([A-Z]{1,2}\\d[A-Z\\d]?)\\s+\\d[A-Z]{2}\\b':null;
+  return pattern ? address.match(new RegExp(pattern,'iu'))?.[1].toUpperCase() || '' : '';
+}
+
+function nextJob(db,kinds) {
+  const slots=kinds.map(()=>'?').join(',');
+  const now=Date.now();
+  const source=`from scoped_jobs j join municipalities m using(ags)`;
+  const scope=`m.active=1 and m.enabled=1 and j.kind in (${slots}) and j.term<>'Overture Places'`;
+  const columns='j.ags,j.kind,j.term,m.name,m.country,m.district';
+  // Finish already discovered postal areas before starting another city.
+  return db.prepare(`select ${columns},s.area,s.passes,s.status ${source}
+    join bing_map_scans s using(ags,kind,term) where ${scope} and s.area<>'' and s.due<=?
+    order by s.due,m.priority desc,m.population desc,s.area limit 1`).get(...kinds,now) ||
+    db.prepare(`select ${columns},'' area,s.passes,s.status ${source}
+      left join bing_map_scans s on s.ags=j.ags and s.kind=j.kind and s.term=j.term and s.area=''
+      where ${scope} and coalesce(s.due,0)<=?
+      order by m.priority desc,m.population desc,j.sequence,j.ags limit 1`).get(...kinds,now);
+}
+
+export async function collectMapPage(db,scan=scanMap) {
   const state=control(db);
-  if(state.paused || !state.kinds.length)return;
-  const slots=state.kinds.map(()=>'?').join(',');
-  const job=db.prepare(`select m.name,m.country,j.ags,j.kind,j.term from scoped_jobs j join municipalities m using(ags)
-    left join bing_map_queries b on b.ags=j.ags and b.kind=j.kind and b.term=j.term
-    where m.active=1 and m.enabled=1 and j.kind in (${slots}) and j.term<>'Overture Places' and coalesce(b.due,0)<=?
-    order by (b.checked is null) desc,m.priority desc,m.population desc,j.sequence,j.ags limit 1`).get(...state.kinds,Date.now());
-  if(!job)return;
+  if (state.paused || !state.kinds.length) {await closeMapBrowser();return;}
+  const job=nextJob(db,state.kinds);
+  if (!job) {await closeMapBrowser();return;}
   const key=[job.ags,job.kind,job.term];
-  const set=db.prepare('insert into bing_map_queries values(?,?,?,?,?,?,?) on conflict(ags,kind,term) do update set due=excluded.due,checked=excluded.checked,found=excluded.found,error=excluded.error');
   const url=new URL('https://www.bing.com/maps');
   const language=markets[job.country]?.[0] || 'en';
   const countryName=new Intl.DisplayNames([language],{type:'region'}).of(job.country);
-  url.search=new URLSearchParams({q:[job.term,job.name,countryName].join(' '),setlang:language,cc:job.country});
-  try{
-    const chrome=[process.env.ProgramFiles,process.env['ProgramFiles(x86)']].filter(Boolean).map(p=>join(p,'Google/Chrome/Application/chrome.exe')).find(existsSync);
-    if(!chrome)throw Error('Chrome nebyl nalezen.');
-    const {stdout}=await run(chrome,['--headless=new','--disable-extensions','--disable-gpu','--no-first-run',
-      '--user-data-dir='+join(workDir,'map-browser'),'--virtual-time-budget=10000','--dump-dom',url.href],
-      {windowsHide:true,timeout:150000,maxBuffer:16*1024*1024});
-    const cards=mapCards(stdout);
-    if(!cards.length)throw Error('Mapa nevrátila rozpoznatelné firemní karty.');
-    db.exec('begin immediate');
-    try{
-      const put=db.prepare('insert or replace into bing_map_places values(?,?)');
-      const link=db.prepare('insert or ignore into bing_map_matches values(?,?,?,?)');
-      for(const c of cards){put.run(c.id,JSON.stringify(c));link.run(...key,c.id);}
-      set.run(...key,Date.now()+30*86400000,Date.now(),cards.length,null);
-      db.exec('commit');
-    }catch(e){db.exec('rollback');throw e;}
-  }catch(e){
-    const message=e.killed?'Chrome nedokončil načtení mapy v časovém limitu.':e.code?'Chrome: '+e.code:e.message.split('\n')[0];
-    set.run(...key,Date.now()+3600000,Date.now(),0,message.slice(0,180));
+  const ambiguous=db.prepare('select 1 from municipalities where country=? and name=? and ags<>? and active=1 limit 1').get(job.country,job.name,job.ags);
+  url.search=new URLSearchParams({q:[job.term,job.area,job.name,ambiguous&&job.district,countryName].filter(Boolean).join(' '),setlang:language,cc:job.country});
+  const schedule=db.prepare(`insert into bing_map_scans(ags,kind,term,area,status,due,checked,first_page,found,passes,error)
+    values(?,?,?,?,?,?,?,?,?,?,?) on conflict(ags,kind,term,area) do update set status=excluded.status,due=excluded.due,
+    checked=excluded.checked,first_page=excluded.first_page,found=excluded.found,passes=excluded.passes,error=excluded.error`);
+  const put=db.prepare(`insert into bing_map_places values(?,?) on conflict(id) do update set card=json_patch(card,excluded.card)`);
+  const link=db.prepare('insert or ignore into bing_map_matches values(?,?,?,?)');
+  const areas=new Set();
+  const addArea=db.prepare("insert or ignore into bing_map_scans(ags,kind,term,area) values(?,?,?,?)");
+  let saved=0;
+  const save=async cards=>{
+    await writeMapState(()=>{
+      db.exec('begin immediate');
+      try {
+        for (const card of cards) {
+          put.run(card.id,JSON.stringify(Object.fromEntries(Object.entries(card).filter(([,v])=>v!=null && v!==''))));
+          link.run(...key,card.id);
+          const area=postalArea(card.address,job.country,job.name);
+          if (area) areas.add(area);
+        }
+        db.exec('commit');
+      } catch(error) {db.exec('rollback');throw error;}
+    });
+    saved+=cards.length;
+  };
+  const allowed=db.prepare('select 1 from scoped_jobs j join municipalities m using(ags) where j.ags=? and j.kind=? and j.term=? and m.active=1 and m.enabled=1');
+  const enabled=()=>{const s=control(db);return !s.paused && s.kinds.includes(job.kind) && Boolean(allowed.get(...key));};
+  let result,reason=null;
+  try {
+    result=await scan(url,{save,enabled,limit:job.status==='limited'?Math.min(1200,Math.max(100,job.passes*2)):100});
+  } catch(error) {
+    reason=error.message.split('\n')[0].slice(0,180);
+    result={status:'error',count:saved,first:null,passes:0};
   }
+  const now=Date.now();
+  const due=now+({stable:30*day,paused:0,limited:60000,error:3600000}[result.status]);
+  await writeMapState(()=>{
+    db.exec('begin immediate');
+    try {
+      schedule.run(...key,job.area,result.status,due,now,result.first,result.count,result.passes,reason);
+      if (!job.area) db.prepare(`insert or replace into bing_map_queries(ags,kind,term,due,checked,found,error) values(?,?,?,?,?,?,?)`)
+        .run(...key,due,now,result.count,reason);
+      if (job.area || result.count>=18 || result.status==='limited')
+        for (const area of areas) addArea.run(...key,area);
+      db.exec('commit');
+    } catch(error) {db.exec('rollback');throw error;}
+  });
+  return {...result,area:job.area,city:job.name};
 }
 
-if(import.meta.main){
+if (import.meta.main) {
   const db=openPlan();
-  try{initMaps(db);await collectMapPage(db);}finally{db.close();}
+  try {initMaps(db);console.log(await collectMapPage(db));}
+  finally {await closeMapBrowser();db.close();}
 }
+

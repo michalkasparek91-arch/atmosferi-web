@@ -485,6 +485,7 @@ export function readContact(html, url) {
           if (typeof item?.email === 'string') collectEmails(item.email.replace(/^mailto:/i,''),true,true);
           if (typeof item?.telephone === 'string') phones.push(item.telephone);
         }
+        if ([org['@type']].flat().some(type => /^AdvertisingAgency$/i.test(type))) structured.push('advertising agency');
         for (const v of [org.name,org.description,org.address?.addressLocality]) if (typeof v==='string') structured.push(v);
       }
     } catch { /* Other JSON-LD blocks can still be used. */ }
