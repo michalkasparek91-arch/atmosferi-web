@@ -77,6 +77,10 @@ assert(czech.includes('od 3 000 €')&&czech.includes('od 400 €'), 'Czech page
 assert(czech.includes('nikoli cena kompletního developerského webu'), 'Czech page: no misleading full-package promise');
 assert(czech.includes('href="architektonicke-vizualizace-pro-architekty.html"'), 'Czech visualisation path');
 assert(czech.includes('href="weby-pro-architekty.html"'), 'Czech websites path');
+assert(czech.includes('href="zadani-webu-pro-developersky-projekt.html"'), 'Czech service must link to the briefing guide');
+assert(read('weby-pro-architekty.html').includes('href="web-pro-developersky-projekt.html"'), 'Czech architecture website page links developer service');
+assert(read('scripts/build-international-seo.mjs').includes('href="web-pro-developersky-projekt.html"'), 'generator preserves Czech developer service path');
+assert(read('services.html').includes('href="web-pro-developersky-projekt.html" lang="cs"'), 'service hub links Czech developer landing');
 assert(read('assets/guides-index.js').includes("development: ['web-pro-developersky-projekt.html'"), 'Czech guide hub must link to the Czech service');
 assert(read('architektonicke-vizualizace-pro-architekty.html').includes('href="web-pro-developersky-projekt.html"'), 'incoming internal link from the Czech visualisation service');
 assert(read('scripts/build-international-seo.mjs').includes('href="'+pages.get('de')+'"'),'German link must be preserved by build generator');
