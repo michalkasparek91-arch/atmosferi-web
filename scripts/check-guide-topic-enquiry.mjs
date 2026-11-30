@@ -89,7 +89,12 @@ assert(all.get('interactive-floor-plans-property-development-website.html')==='d
 assert.equal(all.get('zadani-webu-pro-developersky-projekt.html'),'development',
   'Czech developer briefing must be classified as development, not as generic website design');
 const czechBrief='zadani-webu-pro-developersky-projekt.html';
-const briefSchemas=[...read(czechBrief).matchAll(/<script\\b[^>]*type="application\\/ld\\+json"[^>]*>([\\s\\S]*?)<\\/script>/gi)].map(m=>m[1]);
+const briefHtml=read(czechBrief);
+const ldStartTag='<script type="application/ld+json">';
+const ldStart=briefHtml.indexOf(ldStartTag);
+const ldEnd=briefHtml.indexOf('</script>',ldStart);
+assert(ldStart>=0 && ldEnd>ldStart,'Czech guide needs Article JSON-LD');
+const briefSchemas=[briefHtml.slice(ldStart+ldStartTag.length,ldEnd)];
 const czechDestination=simulate('/'+czechBrief,['site'],briefSchemas,['web-pro-developersky-projekt.html'])[0];
 assert.equal(new URL(czechDestination,host).searchParams.get('via'),'guide_development',
   'Czech developer brief must preserve its development origin on the commercial page');
