@@ -5,9 +5,14 @@ import vm from "node:vm";
 const start=fs.readFileSync("start.html","utf8");
 const contact=fs.readFileSync("contact.html","utf8");
 const site=fs.readFileSync("assets/site.js","utf8");
-assert(start.includes('src="assets/inquiry.js?v=20261130-idempotent"'));
-assert(contact.includes('src="assets/inquiry.js?v=20261130-idempotent"'));
-assert(contact.includes('src="assets/site.js?v=20261130-idempotent"'));
+// Check the loaded, cache-versioned scripts rather than freezing their v= tag.
+// The actual retry behavior is exercised below with the real contact handler.
+const hasScript = (html, name) =>
+  new RegExp('<script\\b[^>]*\\bsrc="assets/' + name.replace('.', '\\.') +
+    '\\?v=[^"]+"[^>]*><\\/script>').test(html);
+assert(hasScript(start,'inquiry.js'),'Start form must load the versioned transport');
+assert(hasScript(contact,'inquiry.js'),'Contact form must load the versioned transport');
+assert(hasScript(contact,'site.js'),'Contact form must load the versioned site logic');
 const begin=site.indexOf("function initForm() {");
 const end=site.indexOf("  /* ---- Site switcher",begin);
 assert(begin>=0&&end>begin);
