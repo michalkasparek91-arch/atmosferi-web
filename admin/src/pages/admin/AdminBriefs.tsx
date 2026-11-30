@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { Inbox, RefreshCw, Mail } from "lucide-react";
+import { BriefFinancialSummary, BriefFinancialEditor } from "@/components/admin/BriefFinancials";
 
 type Stage = "new" | "contacted" | "proposal" | "won" | "lost" | "test";
 type Brief = {
@@ -16,6 +17,8 @@ type Brief = {
   sales_stage: Stage; sales_notes: string | null; sales_updated_at: string | null;
   pricing_package: string | null; guide_origin: string | null; language: string | null;
   next_action_on: string | null;
+  quoted_amount_eur: number | null;
+  won_amount_eur: number | null;
 };
 const labels: Record<Stage, string> = {
   new: "Nová", contacted: "Kontaktováno", proposal: "Nabídka odeslána",
@@ -48,14 +51,14 @@ export default function AdminBriefs() {
     queryFn: async (): Promise<Brief[]> => {
       // security_invoker view respects owner-only RLS and excludes IP hashes.
       const { data, error } = await client.from("atmosferi_brief_pipeline")
-        .select("id,created_at,name,email,mode,summary,source,status,sales_stage,sales_notes,sales_updated_at,pricing_package,guide_origin,language,next_action_on")
+        .select("id,created_at,name,email,mode,summary,source,status,sales_stage,sales_notes,sales_updated_at,pricing_package,guide_origin,language,next_action_on,quoted_amount_eur,won_amount_eur")
         .order("created_at", { ascending: false }).limit(300);
       if (error) throw error;
       return (data || []) as Brief[];
     }
   });
   const mutation = useMutation({
-    mutationFn: async ({ id, changes }: { id: string; changes: Partial<Pick<Brief, "sales_stage" | "sales_notes" | "next_action_on">> }) => {
+    mutationFn: async ({ id, changes }: { id: string; changes: Partial<Pick<Brief, "sales_stage" | "sales_notes" | "next_action_on" | "quoted_amount_eur" | "won_amount_eur">> }) => {
       const { error } = await client.from("project_briefs")
         .update({ ...changes, sales_updated_at: new Date().toISOString() })
         .eq("id", id).select("id").single();
@@ -112,6 +115,7 @@ export default function AdminBriefs() {
           </Card>
         ))}
       </div>
+      <BriefFinancialSummary briefs={briefs} />
       <p className="text-xs text-muted-foreground">Přehled vychází z nejnovějších až 300 poptávek. Zakázku označte jako získanou teprve po potvrzení. Míru konverze návštěvnosti bez spolehlivého měření neodhaduji.</p>
       <div className="flex flex-col sm:flex-row gap-3">
         <Input aria-label="Hledat poptávku" className="sm:max-w-sm" placeholder="Hledat klienta, zakázku nebo zdroj..." value={search} onChange={e => setSearch(e.target.value)} />
@@ -150,6 +154,8 @@ export default function AdminBriefs() {
                 {brief.guide_origin && <span>SEO zdroj: {brief.guide_origin}</span>}
                 {brief.language && <span>Jazyk: {brief.language}</span>}
                 {brief.next_action_on && <span>Další kontakt: {brief.next_action_on}</span>}
+                {brief.quoted_amount_eur !== null && <span>Nabídka: {new Intl.NumberFormat("cs-CZ", { style: "currency", currency: "EUR" }).format(Number(brief.quoted_amount_eur))}</span>}
+                {brief.won_amount_eur !== null && <span>Zakázka: {new Intl.NumberFormat("cs-CZ", { style: "currency", currency: "EUR" }).format(Number(brief.won_amount_eur))}</span>}
               </div>
               {isDue(brief, today) && <p className="text-sm font-semibold text-amber-700">Kontaktování je naplánované na dnes nebo už po termínu.</p>}
               {isUnreviewed(brief) && <p className="text-sm font-medium text-amber-700">Tato nová poptávka zatím nemá zaznamenané zpracování více než 48 hodin.</p>}
@@ -174,6 +180,11 @@ export default function AdminBriefs() {
                     onChange={e => mutation.mutate({ id: brief.id, changes: { next_action_on: e.target.value || null } })} />
                   <p className="text-xs text-muted-foreground mt-1">Datum slouží jen pro přehled v administraci. Automatický e-mail klientovi se neposílá.</p>
                 </div>
+                <BriefFinancialEditor
+                  brief={brief}
+                  disabled={mutation.isPending}
+                  onSave={values => mutation.mutate({ id: brief.id, changes: values })}
+                />
                 <label className="block text-sm font-medium" htmlFor={"notes-" + brief.id}>Interní poznámka</label>
                 <Textarea id={"notes-" + brief.id} rows={3} maxLength={4000} value={drafts[brief.id] ?? (brief.sales_notes || "")}
                   onChange={e => setDrafts(v => ({ ...v, [brief.id]: e.target.value }))} placeholder="Další krok, domluvená cena, termín odpovědi..." />
