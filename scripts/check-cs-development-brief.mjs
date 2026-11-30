@@ -55,10 +55,10 @@ const developerSection=devStart>=0?hub.slice(devStart,devEnd>devStart?devEnd:und
 assert(developerSection&&developerSection.includes('href="'+articleFile+'"'),'Czech developer article must be in development section');
 assert(generator.includes('public-consultation|developersk/'),'guide generator must keep Czech developer posts in development category');
 const archiveCount=(hub.match(/<article class="guidehub-entry" data-guide-row/g)||[]).length;
-const headerCount=hub.match(/(\\d+) articles across four disciplines\\./)?.[1];
+const headerCount=hub.match(/([0-9]+) articles across four disciplines[.]/)?.[1];
 assert.equal(Number(headerCount),archiveCount,'guide heading count must match generated archive');
 const developmentCount=(developerSection.match(/<article class="guidehub-entry" data-guide-row/g)||[]).length;
-const categoryCount=developerSection.match(/guidehub-section__count">(\\d+) articles<\\/span>/)?.[1];
+const categoryCount=developerSection.match(/guidehub-section__count">([0-9]+) articles<[/]span>/)?.[1];
 assert.equal(Number(categoryCount),developmentCount,'development category count must match its actual entries');
 assert(developmentCount>=1,'development category should not be empty');
 assert(service.includes('href="'+articleFile+'"'),'Czech commercial service links to guide');
