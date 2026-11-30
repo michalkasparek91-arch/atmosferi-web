@@ -11,6 +11,15 @@ assert(dash.includes("navigate('/poptavky')"));
 assert(page.includes('.from("atmosferi_brief_pipeline")'));
 assert(page.includes('.from("project_briefs")'));
 assert(page.includes('sales_notes')&&page.includes('sales_stage'));
+assert(page.includes('isDue = (brief: Brief, today: string)') && page.includes('isUnreviewed = (brief: Brief)'));
+assert(page.includes('next_action_on: e.target.value || null'));
+assert(page.includes('.select("id").single()'), 'Update needs read-back confirmation');
+assert(page.includes('filter === "due"') && page.includes('filter === "unreviewed"'));
+const followup=fs.readFileSync('supabase/migrations/20261130133000_atmosferi_brief_next_action.sql','utf8');
+assert(followup.includes('ADD COLUMN IF NOT EXISTS next_action_on date'));
+assert(followup.includes('security_invoker = true'));
+assert(followup.includes('GRANT UPDATE (next_action_on)'));
+
 assert(!page.includes('ip_hash') || page.includes('excludes IP hashes'));
 assert(page.includes('limit(300)'));
 assert(sql.includes('security_invoker = true'));
