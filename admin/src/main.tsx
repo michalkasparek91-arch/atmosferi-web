@@ -63,38 +63,7 @@ if (typeof window !== 'undefined') {
 }
 
 
-// 3. Fast-path redirect for returning users: skip landing page entirely
-try {
-  if (window.location.pathname === '/' && !window.location.hash.includes('access_token')) {
-    const sessionData = localStorage.getItem('sb-uminqrrkflgldlfeaypn-auth-token');
-    if (sessionData) {
-      const hasPendingJob = sessionStorage.getItem('pendingJobSubmit') || sessionStorage.getItem('pendingJobData');
-      if (!hasPendingJob) {
-        const searchParams = new URLSearchParams(window.location.search);
-        const urlRedirect = searchParams.get("redirect");
-        const postAuthRedirect = urlRedirect || localStorage.getItem('postAuthRedirect') || sessionStorage.getItem('postAuthRedirect');
-        
-        if (postAuthRedirect) {
-          localStorage.removeItem('postAuthRedirect');
-          sessionStorage.removeItem('postAuthRedirect');
-          
-          if (urlRedirect) {
-            searchParams.delete("redirect");
-            const newUrl = window.location.pathname + (searchParams.toString() ? `?${searchParams.toString()}` : "") + window.location.hash;
-            window.history.replaceState({}, '', newUrl);
-          } else {
-            window.history.replaceState({}, '', postAuthRedirect);
-          }
-        } else {
-          const lastRole = localStorage.getItem('last_role');
-          const targetPath = lastRole === 'worker' ? '/remeslnik/hledej' : '/zakaznik/nova-zakazka';
-          window.history.replaceState({}, '', targetPath);
-        }
-      }
-    }
-  }
-} catch (e) {}
-
-
+// Authentication and post-login routing belong to the /admin/ React app.
+// Do not use any legacy client session or redirect data from unrelated sites.
 
 createRoot(document.getElementById("root")!).render(<App />);

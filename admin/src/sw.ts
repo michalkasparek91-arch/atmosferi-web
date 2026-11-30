@@ -8,7 +8,7 @@ declare const self: ServiceWorkerGlobalScope & {
 // Workbox manifest injection mark
 precacheAndRoute(self.__WB_MANIFEST);
 
-const VERSION = '1.4.4';
+const VERSION = '2.5.5';
 
 self.addEventListener('push', (event) => {
   console.log('[SW] Native push received');
@@ -19,15 +19,15 @@ self.addEventListener('push', (event) => {
       console.log('[SW] Push payload parsed:', payload);
     } catch (e) {
       console.warn('[SW] Push payload is not JSON');
-      payload = { notification: { title: 'Zrobee', body: event.data.text() } };
+      payload = { notification: { title: 'Atmosferi°', body: event.data.text() } };
     }
   }
 
   const title = payload?.notification?.title || payload?.data?.title || payload?.title || 'Nové upozornění';
   const options = {
     body: payload?.notification?.body || payload?.data?.body || payload?.body || '',
-    icon: payload?.notification?.image || payload?.data?.imageUrl || payload?.notification?.icon || '/icons/icon-192x192.png',
-    badge: '/icons/badge-monochrome.svg',
+    icon: payload?.notification?.image || payload?.data?.imageUrl || payload?.notification?.icon || '/icon-192.png',
+    badge: '/favicon-32.png',
     data: payload?.data || {}
   };
 
@@ -47,12 +47,22 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const urlToOpen = event.notification.data?.url || '/remeslnik/hledej';
+  // Never redirect an admin notification to external origins or the public site.
+  const requested = event.notification.data?.url;
+  const urlToOpen = (() => {
+    try {
+      const url = new URL(typeof requested === 'string' ? requested : '/admin/', self.location.origin);
+      if (url.origin === self.location.origin && (url.pathname === '/admin' || url.pathname.startsWith('/admin/'))) {
+        return url.pathname + url.search + url.hash;
+      }
+    } catch { /* Invalid push payload: show the admin dashboard. */ }
+    return '/admin/';
+  })();
   
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
       for (const client of windowClients) {
-        if ('focus' in client && client.url.includes(self.location.origin)) {
+        if ('focus' in client && client.url.startsWith(self.location.origin + '/admin/')) {
           return (client as WindowClient).focus().then(c => {
              if (c && 'navigate' in c) {
                c.navigate(urlToOpen);
