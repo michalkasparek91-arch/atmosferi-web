@@ -178,6 +178,8 @@
     var startedAt = Date.now();
     var busy = false;
     var alreadySaved = false;
+    var submissionId = typeof AtmosferiInquiry.requestId === 'function'
+      ? AtmosferiInquiry.requestId() : null;
 
     form.addEventListener('submit', async function (e) {
       e.preventDefault();
@@ -197,7 +199,7 @@
       var visualSelected = !!form.querySelector('[data-choice-group="project-type"] .choice[data-service="viz"][aria-pressed="true"]');
       var from = new URLSearchParams(location.search).get('from') || '';
       var payload = {
-        source: contactEnquirySource(visualSelected, !!projectType, from), name: form.querySelector('#c-name').value.trim(),
+        source: contactEnquirySource(visualSelected, !!projectType, from), submission_id: submissionId || undefined, name: form.querySelector('#c-name').value.trim(),
         email: address, message: msg, project_type: projectType,
         budget: '', website: form.querySelector('[name="website"]').value,
         started_at: startedAt,
