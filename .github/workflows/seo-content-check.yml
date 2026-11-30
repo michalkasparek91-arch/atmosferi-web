@@ -10,7 +10,9 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  # Internal PRs sync generated public SEO artifacts back to their own branch.
+  # Fork PR tokens remain read-only under GitHub's pull_request permission model.
+  contents: write
 
 concurrency:
   group: seo-content-${{ github.event.pull_request.number || github.ref }}
@@ -22,6 +24,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Only own-repository PRs can write generated index files.
+          # Fork PRs and workflow_dispatch continue validating the requested SHA.
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref || github.sha }}
       - name: Keep dependencies and local environment files out of Git
         run: |
           if git ls-files --error-unmatch admin/.env.local >/dev/null 2>&1; then
@@ -37,6 +43,21 @@ jobs:
           node-version: '22'
       - name: Generate SEO pages and sitemap
         run: npm run prebuild
+      - name: Synchronize generated public SEO index artifacts
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          PR_BRANCH: ${{ github.head_ref }}
+        run: |
+          if ! git diff --quiet -- guides.html sitemap.xml robots.txt; then
+            echo "Generated SEO outputs changed: keeping the published guide archive and sitemap in sync."
+            git add -- guides.html sitemap.xml robots.txt
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "build(seo): sync generated guides, sitemap and robots"
+            # A concurrent push is rejected rather than overwritten.
+            git push origin "HEAD:refs/heads/${PR_BRANCH}"
+          fi
+      - name: Assert committed SEO artifacts match the generator
+        run: |
+          git diff --exit-code -- guides.html sitemap.xml robots.txt
       - name: Verify Vercel build skipping never hides unpublished SEO pages
         run: node --test scripts/vercel-ignore-build.test.mjs
       - name: Validate editorial article
