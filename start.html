@@ -45,6 +45,7 @@
     .s-send:disabled { opacity: .6; cursor: progress; }
     .s-status { min-height: 1.4em; font-size: 15px; color: var(--mute); }
     .s-status.is-error { color: #b42318; }
+    .s-status.is-saved { color: #956011; }
     .s-done { display: none; flex-direction: column; align-items: flex-start; gap: 18px; }
     .s-form.is-done > :not(.s-done) { display: none; }
     .s-form.is-done .s-done { display: flex; }
@@ -126,7 +127,7 @@
     "use strict";
     var form = document.getElementById("brief");
     var status = document.getElementById("briefStatus");
-    var startedAt = Date.now(), busy = false;
+    var startedAt = Date.now(), busy = false, alreadySaved = false;
     var query = new URLSearchParams(location.search);
     var from = ["viz", "web", "film", "guides"].includes(query.get("from")) ? query.get("from") : "";
     // Only three pricing cards can supply this coarse offer context. Never accept arbitrary query text.
@@ -183,7 +184,7 @@
 
     form.addEventListener("submit", async function (e) {
       e.preventDefault();
-      if (busy) return;
+      if (busy || alreadySaved) return;
       var data = new FormData(form);
       var email = String(data.get("email") || "").trim();
       var message = String(data.get("message") || "").trim();
@@ -209,10 +210,14 @@
         form.classList.add("is-done");
         form.querySelector(".s-done").focus();
       } catch (err) {
-        say(AtmosferiInquiry.t(err.kind || "error"), "error");
+        // The server explicitly confirmed storage. Don't turn a failed email
+        // notification into another client submission or a second saved lead.
+        alreadySaved = !!err && err.kind === "saved";
+        say(AtmosferiInquiry.t(alreadySaved ? "saved" : (err.kind || "error")),
+          alreadySaved ? "saved" : "error");
       } finally {
-        busy = false; btn.disabled = false;
-        if (!form.classList.contains("is-done")) status.className = status.className;
+        busy = false;
+        btn.disabled = alreadySaved;
       }
     });
   })();

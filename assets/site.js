@@ -177,10 +177,11 @@
     var originalLabel = submit ? submit.innerHTML : '';
     var startedAt = Date.now();
     var busy = false;
+    var alreadySaved = false;
 
     form.addEventListener('submit', async function (e) {
       e.preventDefault();
-      if (busy) return;
+      if (busy || alreadySaved) return;
       var address = (email && email.value || '').trim();
       var msg = (form.querySelector('#c-message').value || '').trim();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) || msg.length < 10) {
@@ -211,11 +212,13 @@
         form.querySelectorAll('input[type="hidden"]').forEach(function (input) { input.value = ''; });
         startedAt = Date.now();
       } catch (err) {
-        status.textContent = AtmosferiInquiry.t(err.kind || 'error');
-        status.className = 'form-status is-error';
+        // A saved enquiry with a failed email notification must not be sent twice.
+        alreadySaved = !!err && err.kind === 'saved';
+        status.textContent = AtmosferiInquiry.t(alreadySaved ? 'saved' : (err.kind || 'error'));
+        status.className = alreadySaved ? 'form-status is-saved' : 'form-status is-error';
       } finally {
         busy = false;
-        if (submit) { submit.disabled = false; submit.innerHTML = originalLabel; }
+        if (submit) { submit.disabled = alreadySaved; submit.innerHTML = originalLabel; }
       }
     });
   }

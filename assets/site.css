@@ -787,6 +787,7 @@ button { font-family: inherit; }
 }
 .form-status.is-error { color: var(--ink); }
 .form-status.is-ok { color: var(--ink); }
+.form-status.is-saved { color: #956011; }
 
 .contact-aside { display: flex; flex-direction: column; gap: var(--space-5); }
 .contact-aside .block { border-top: 1px solid var(--line); padding-top: var(--space-3); }
