@@ -28,6 +28,7 @@
 .pricing-page .p-card__price { display:flex; gap:13px; align-items:baseline; margin:34px 0 30px; }
 .p-card__price span { font-size:14px; color:var(--mute); }
 .p-card__price strong { font-size:clamp(38px,3.3vw,60px); letter-spacing:-.06em; font-weight:650; line-height:1; }
+.p-card__price strong.p-card__quote { font-size:clamp(22px,2vw,30px); letter-spacing:-.025em; line-height:1.15; }
 .p-card ul { list-style:none; margin:0 0 36px; padding:24px 0 0; border-top:1px solid #ddd; flex:1; }
 .p-card li { position:relative; color:#595959; font-size:15px; line-height:1.5; padding-left:22px; margin-bottom:12px; }
 .p-card li::before { content:'↗'; position:absolute; left:0; color:#111; }
