@@ -50,7 +50,7 @@ for(const [lang,file] of pages){
 
 const german=read(pages.get('de'));
 const english=read(pages.get('en'));
-assert(german.includes('3.000 €')&&german.includes('400 €'),'German service prices');
+assert(german.includes('8.900 €')&&german.includes('3.000 €')&&german.includes('400 €'),'German service prices');
 assert(prices.includes('€3,000')&&prices.includes('€400'),'public starting-price parity');
 assert(german.includes('fiktives Website-Konzept'),'fictional demo attribution');
 assert(german.includes('start.html?lang=de'),'German-language contact flow');
@@ -73,7 +73,7 @@ assert(german.includes('href="'+pages.get('cs')+'"'),'German link to Czech devel
 const czech=read(pages.get('cs'));
 assert(czech.includes('start.html?lang=cs'), 'Czech-language enquiry path');
 assert(czech.includes('Meridian je fiktivní designový koncept'), 'Czech page: demo is fictional');
-assert(czech.includes('od 3 000 €')&&czech.includes('od 400 €'), 'Czech page: factual public starting prices');
+assert(czech.includes('8 900 €')&&czech.includes('od 3 000 €')&&czech.includes('od 400 €'), 'Czech page: factual public starting prices');
 assert(czech.includes('nikoli cena kompletního developerského webu'), 'Czech page: no misleading full-package promise');
 assert(czech.includes('href="architektonicke-vizualizace-pro-architekty.html"'), 'Czech visualisation path');
 assert(czech.includes('href="weby-pro-architekty.html"'), 'Czech websites path');
