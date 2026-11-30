@@ -21,8 +21,13 @@ assert(read('architectural-rendering-glazing-reflection-transparency-review.html
   'specialist article must load existing referral code');
 assert(read('architectural-visualisation-services-for-architects.html').includes('src="assets/site.js"'),
   'rendering landing must load existing referral code');
-assert(read('contact.html').includes('src="assets/site.js?v=20261101-forms"'),
-  'contact form must retain the origin code');
+// The script cache version changes whenever forms are updated. The contract is
+// the real attribution transport, not an obsolete query-string revision.
+const contactHtml = read('contact.html');
+assert(/<script\\b[^>]*\\bsrc="assets\\/site\\.js(?:\\?v=[^"]+)?"[^>]*><\\/script>/.test(contactHtml),
+  'contact form must load the first-party site attribution script');
+assert(site.includes('via: referralCode() || undefined'),
+  'contact form must retain its allowlisted guide origin on submission');
 assert(read('start.html').includes('via: via || undefined'),
   'brief form must retain only the coarse source on submission');
 assert(site.includes('via: referralCode() || undefined'), 'contact form attaches coarse source only on submission');
