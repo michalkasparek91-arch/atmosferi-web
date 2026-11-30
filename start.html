@@ -148,7 +148,18 @@
         var chip = e.target.closest(".s-chip");
         if (!chip) return;
         var on = chip.getAttribute("aria-pressed") !== "true";
-        if (!multi) group.querySelectorAll(".s-chip").forEach(function (c) { c.setAttribute("aria-pressed", "false"); });
+        if (!multi) {
+          group.querySelectorAll(".s-chip").forEach(function (c) { c.setAttribute("aria-pressed", "false"); });
+        } else if (on && chip.getAttribute("data-value") === "Not sure yet") {
+          // Uncertainty is a real choice, not an additional service.
+          group.querySelectorAll(".s-chip").forEach(function (c) {
+            if (c !== chip) c.setAttribute("aria-pressed", "false");
+          });
+        } else if (on && chip.getAttribute("data-value") !== "Not sure yet") {
+          // Preserve valid mixed-service briefs, but never mix them with "Not sure yet".
+          var unsure = group.querySelector('[data-value="Not sure yet"]');
+          if (unsure) unsure.setAttribute("aria-pressed", "false");
+        }
         chip.setAttribute("aria-pressed", String(on));
       });
     });
