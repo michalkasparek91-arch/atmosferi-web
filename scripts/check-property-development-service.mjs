@@ -34,8 +34,15 @@ for (const [, ref] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
   const local = ref.replace(/^\//, '').split(/[?#]/)[0];
   assert(fs.existsSync(local), 'broken local link or asset ' + local);
 }
-assert(prices.includes('€3,000') && prices.includes('€400'), 'published prices have changed: review landing page');
-assert(html.includes('from <strong>€3,000</strong>') && html.includes('from <strong>€400</strong>'), 'starting prices');
+assert(prices.includes('<strong>€3,000</strong>') &&
+  prices.includes('<strong>€8,900</strong>') &&
+  prices.includes('<strong>€400</strong>'), 'public Portfolio, Launch and CGI prices');
+assert(html.includes('Launch package from €8,900'), 'developer service must show the published Launch price');
+assert(html.includes('portfolio websites start from <strong>€3,000</strong>'),
+  'portfolio price must not be presented as a complete developer website');
+assert(html.includes('visualisations start from <strong>€400</strong>'), 'separately priced still CGI');
+assert(html.includes('complex CRM integrations are quoted separately'),
+  'complex integrations are never assumed in the Launch starting price');
 assert(html.includes('fictional residential website concept'), 'demo clearly identified as a concept');
 for (const referring of [
   'websites.html',
