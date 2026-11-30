@@ -128,7 +128,7 @@
     var status = document.getElementById("briefStatus");
     var startedAt = Date.now(), busy = false;
     var query = new URLSearchParams(location.search);
-    var from = ["viz", "web", "guides"].includes(query.get("from")) ? query.get("from") : "";
+    var from = ["viz", "web", "film", "guides"].includes(query.get("from")) ? query.get("from") : "";
     // Only three pricing cards can supply this coarse offer context. Never accept arbitrary query text.
     var offerCandidate = query.get("offer") || "";
     var pricingPackage = from === "web" && /^(portfolio|practice|launch)$/.test(offerCandidate) ? offerCandidate : "";
@@ -152,7 +152,7 @@
         chip.setAttribute("aria-pressed", String(on));
       });
     });
-    var preset = from === "viz" ? "Visualisation" : from === "web" ? "Website" : "";
+    var preset = from === "viz" ? "Visualisation" : from === "film" ? "Film or 360° tour" : from === "web" ? "Website" : "";
     if (preset) {
       var c = form.querySelector('[data-group="need"] [data-value="' + preset + '"]');
       if (c) c.setAttribute("aria-pressed", "true");
