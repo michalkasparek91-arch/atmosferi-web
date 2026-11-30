@@ -16,7 +16,7 @@ const host=url=>{try{return new URL(url).hostname.replace(/^www\./,'');}catch{re
 const store={get(k){try{return localStorage.getItem(k);}catch{return null;}},set(k,v){try{localStorage.setItem(k,v);}catch{}}};
 
 const params=new URLSearchParams(location.search);
-let project=['Atmosferi','Zrobee'].includes(params.get('project'))?params.get('project'):store.get('project')==='Zrobee'?'Zrobee':'Atmosferi';
+let project=/^[A-Za-z0-9-]{2,40}$/.test(params.get('project')||'')?params.get('project'):store.get('project')||'Atmosferi';
 let data,busy=false,saving=false,pendingRefresh=false;
 const opened=new Set(JSON.parse(store.get('openedCountries')||'null')||[]);
 const tabs=new Map();
@@ -26,11 +26,14 @@ const termLabel=t=>t==='Overture Places'?'Firemní katalogy':t;
 /* ---------- header ---------- */
 function renderHead(){
   const info=data.projects[project],view=data.view;
-  for(const b of $('projects').querySelectorAll('button')){
-    const p=data.projects[b.dataset.project],sel=b.dataset.project===project;
-    b.setAttribute('aria-selected',String(sel));b.tabIndex=sel?0:-1;
-    b.querySelector('.dot').className='dot '+(!p.on?'off':['working','finishing'].includes(p.phase)?'on':['offline','error'].includes(p.phase)?'warn':'idle');
-  }
+  // Tabs: Atmosferi, Zrobee and the projects from the wizard, then "+" for a new one.
+  const nav=$('projects'),focused=nav.contains(document.activeElement);
+  nav.replaceChildren(...Object.entries(data.projects).map(([key,p])=>{
+    const b=node('button',p.name||key);b.type='button';b.dataset.project=key;b.setAttribute('role','tab');
+    const sel=key===project;b.setAttribute('aria-selected',String(sel));b.tabIndex=sel?0:-1;
+    b.append(node('i',null,'dot '+(!p.on?'off':['working','finishing'].includes(p.phase)?'on':['offline','error'].includes(p.phase)?'warn':'idle')));return b;}));
+  const plus=node('button','+','add-project');plus.type='button';plus.title='Nový projekt';plus.setAttribute('aria-label','Nový projekt');plus.onclick=()=>openWizard();
+  nav.append(plus);if(focused)nav.querySelector('[aria-selected="true"]')?.focus();
   $('power').checked=info.on;
   let text;
   if(!info.on)text='Vypnuto';
@@ -40,10 +43,11 @@ function renderHead(){
     text=['working','finishing'].includes(view.phase)?(c?'Sbírá · '+c.name+', '+countryLabel(c.country):'Sbírá'):
       view.phase==='offline'?'Sběrač neodpovídá · panel ho spustí znovu':view.phase==='error'?'Poslední dávka selhala · opakuje se':'Zapnuto · čeká na další dávku';
     text+=view.heartbeat?' · signál '+ago(view.heartbeat):'';
-  } else text=view.active?'Sbírá · '+view.active+' '+(view.active===1?'profil':view.active<5?'profily':'profilů'):'Zapnuto · žádný aktivní profil';
+  } else if(view.custom) text=view.phase==='working'?'Sbírá':'Zapnuto · hotovo, hlídá nové';
+  else text=view.active?'Sbírá · '+view.active+' '+(view.active===1?'profil':view.active<5?'profily':'profilů'):'Zapnuto · žádný aktivní profil';
   const status=$('status');status.replaceChildren(node('i',null,'dot '+(!info.on?'off':/^Sbírá/.test(text)?'on':/neodpovídá|selhala/.test(text)?'warn':'idle')),node('span',text));
   $('kpis').replaceChildren(...view.kpis.map(([label,value,type])=>{
-    const e=node('div',null,'kpi');e.append(node('b',type==='pct'?(value==null?'—':pct(value)):fmt(value)),node('span',label));return e;}),node('span','24 h','kpi-note'));
+    const e=node('div',null,'kpi');e.append(node('b',type==='pct'?(value==null?'—':pct(value)):fmt(value)),node('span',label));return e;}),node('span',view.kpiNote||'24 h','kpi-note'));
   const rc=info.recheck;
   $('recheck').hidden=!rc?.total;
   if(rc?.total){
@@ -218,31 +222,37 @@ function searchPanel(c){
   if(!c.profiles.length)wrap.append(node('p','Zatím žádné hledání. Katalog pokrývá většinu oborů, hledání doplní jen mezery.','muted empty'));
   return wrap;
 }
-// One-time connection to the Zrobee admin: the Supabase CLI key if it has one, otherwise a pasted key.
+// One-time connection to the Zrobee admin: paste the secret key, or let the panel try the Supabase CLI.
+// The bar is kept between refreshes so a half-typed key is not wiped.
+const connectBars=new Map();
 function connectBar(c){
-  if(!c.coverage||c.coverage.admin?.connected)return null;
+  if(!c.coverage||c.coverage.admin?.connected){connectBars.delete(c.code);return null;}
+  if(connectBars.has(c.code))return connectBars.get(c.code);
   const bar=node('div',null,'gap-bar connect-bar'),text=node('div',null,'small');
-  text.append(node('b','Připojit admin Zrobee'),node('span','Panel pak ukáže, které firmy už v adminu jsou (zeleně), a bude do něj každou noc nahrávat nové.','muted'));
-  const actions=node('div',null,'import-actions'),go=node('button','Připojit','primary small-btn');go.type='button';
-  const form=node('form',null,'key-form');form.hidden=true;
-  const field=node('input');field.type='password';field.placeholder='service_role (secret) klíč ze Supabase';field.autocomplete='off';field.setAttribute('aria-label','Klíč adminu Zrobee');
-  const save=node('button','Uložit','primary small-btn');form.append(field,save);
+  const where=node('a','Supabase → Project Settings → API Keys');where.href='https://supabase.com/dashboard/project/uminqrrkflgldlfeaypn/settings/api-keys';where.target='_blank';where.rel='noopener';
+  const hint=node('span','Vlož secret / service_role klíč z ','muted');hint.append(where,document.createTextNode('. Panel pak ukáže, co už v adminu je, a bude do něj v noci nahrávat.'));
+  text.append(node('b','Připojit admin Zrobee'),hint);
+  const form=node('form',null,'key-form');
+  const field=node('input');field.type='password';field.placeholder='sb_secret_… nebo eyJ…';field.autocomplete='off';field.setAttribute('aria-label','Klíč adminu Zrobee');
+  const save=node('button','Uložit','primary small-btn');save.type='submit';
+  const auto=node('button','Zkusit automaticky','text-btn');auto.type='button';
+  form.append(auto,field,save);
   const send=async key=>{
     const res=await fetch('/api/zrobee/admin-connect',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(key?{key}:{})});
-    const r=await res.json();if(res.ok){await refresh(true);return;}
-    if(r.needKey){go.hidden=true;form.hidden=false;field.focus();}
-    throw Error(r.error);
+    const r=await res.json();if(!res.ok)throw Error(r.error);
+    connectBars.delete(c.code);await refresh(true);
   };
-  go.onclick=async()=>{go.disabled=true;go.textContent='Připojuji…';try{await send();}catch(e){showError(e);}finally{go.disabled=false;go.textContent='Připojit';}};
-  form.onsubmit=async e=>{e.preventDefault();save.disabled=true;try{await send(field.value);field.value='';}catch(err){showError(err);}finally{save.disabled=false;}};
-  actions.append(go,form);bar.append(text,actions);
+  auto.onclick=async()=>{auto.disabled=true;auto.textContent='Zkouším Supabase CLI…';try{await send();}catch(e){showError(e);field.focus();}finally{auto.disabled=false;auto.textContent='Zkusit automaticky';}};
+  form.onsubmit=async e=>{e.preventDefault();if(!field.value.trim()){field.focus();return;}save.disabled=true;save.textContent='Ověřuji…';
+    try{await send(field.value);field.value='';}catch(err){showError(err);}finally{save.disabled=false;save.textContent='Uložit';}};
+  bar.append(text,form);connectBars.set(c.code,bar);
   return bar;
 }
 // Nightly import into the Zrobee admin: what it does, what waits, how the last run went, and a manual run.
-function importBar(c){
-  const im=c.coverage?.import;if(!im)return null;
+function importBar(c,im=c.coverage?.import,endpoint='/api/zrobee/import',title='Import do adminu Zrobee'){
+  if(!im)return null;
   const bar=node('div',null,'gap-bar import-bar'),text=node('div',null,'small'),s=im.settings,last=im.last;
-  text.append(node('b','Import do adminu Zrobee'));
+  text.append(node('b',title));
   const parts=[];
   if(!im.connected)parts.push('chybí připojení k adminu');
   else if(im.busy)parts.push('právě nahrává…');
@@ -262,15 +272,15 @@ function importBar(c){
   }
   const actions=node('div',null,'import-actions');
   const run=node('button',im.busy?'Nahrává se…':'Nahrát teď','primary small-btn');run.type='button';run.disabled=im.busy||!im.connected||!im.pending;
-  run.onclick=()=>importAction(c,'run',run);
-  const toggle=node('button',s.on?'Vypnout noční import':'Zapnout noční import','text-btn');toggle.type='button';toggle.onclick=()=>importAction(c,s.on?'off':'on',toggle);
+  run.onclick=()=>importAction(c,'run',run,endpoint);
+  const toggle=node('button',s.on?'Vypnout noční import':'Zapnout noční import','text-btn');toggle.type='button';toggle.onclick=()=>importAction(c,s.on?'off':'on',toggle,endpoint);
   actions.append(toggle,run);bar.append(text,actions);
   return bar;
 }
 const reasonLabel=k=>({'Invalid email':'neplatný e-mail','No assignable profession':'bez oboru','Email belongs to a contact in another market':'e-mail patří kontaktu v jiné zemi','Existing contact in another market':'kontakt v jiné zemi'})[k]||k;
-async function importAction(c,action,btn){
+async function importAction(c,action,btn,endpoint='/api/zrobee/import'){
   btn.disabled=true;
-  try{const res=await fetch('/api/zrobee/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({country:c.code,action})});
+  try{const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({country:c.code,action})});
     const r=await res.json();if(!res.ok)throw Error(r.error);
     if(action==='run')btn.textContent='Nahrává se…';await refresh(true);
   }catch(e){showError(e);btn.disabled=false;}
@@ -329,18 +339,20 @@ function renderZrobee(view){
 function render(){
   if(!data||data.project!==project)return;
   renderHead();
-  $('newRun').href=project==='Atmosferi'?'/atmosferi#plan':'/zrobee#new-profile';
+  $('newRun').href=project==='Atmosferi'?'/atmosferi#plan':'/zrobee#new-profile';$('newRun').hidden=Boolean(data.view.custom);
   const picker=$('filterCountry'),previous=store.get('countryFilter'+project);
   picker.replaceChildren(new Option('Všechny země',''),...data.view.countries.map(c=>new Option(countryLabel(c.code),c.code)));
   picker.value=data.view.countries.some(c=>c.code===previous)?previous:'';
   const view={...data.view,countries:data.view.countries.filter(c=>!picker.value||c.code===picker.value)};
-  const blocks=project==='Atmosferi'?renderAtmosferi(view):renderZrobee(view);
+  const blocks=project==='Atmosferi'?renderAtmosferi(view):data.view.custom?renderCustom(view):renderZrobee(view);
   $('countryList').replaceChildren(...(picker.value?blocks.slice(0,view.countries.length):blocks));
   if(!data.view.countries.length)$('countryList').append(node('p','Projekt zatím nesbírá v žádné zemi. Přidej první zemi tlačítkem vpravo nahoře.','muted empty'));
   // Search engines and catalogues live in each country's "Zdroje dat" tab, not in the footer.
   const foot=node('span');const links=node('span',null,'foot-links');
   const add=(label,href)=>{const a=node('a',label);a.href=href;links.append(a);};
-  if(project==='Atmosferi'){add('Historie a metriky','/atmosferi#prehled');add('Plán sběru','/atmosferi#plan');}else{add('Profily a exporty','/zrobee#profily');}
+  if(project==='Atmosferi'){add('Historie a metriky','/atmosferi#prehled');add('Plán sběru','/atmosferi#plan');}
+  else if(data.view.custom){const del=node('button','Smazat projekt','text-btn danger');del.type='button';del.onclick=()=>removeProject(del);links.append(del);}
+  else{add('Profily a exporty','/zrobee#profily');}
   $('foot').replaceChildren(foot,links);
 }
 $('filterCountry').onchange=()=>{store.set('countryFilter'+project,$('filterCountry').value);render();};
@@ -351,20 +363,24 @@ async function refresh(force){
   if(busy){pendingRefresh=true;return;}busy=true;
   try{
     const res=await fetch('/api/platform?project='+project);if(!res.ok)throw Error('Přehled se nepodařilo načíst.');
-    data=await res.json();$('updated').textContent=new Date(data.at).toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'});
+    data=await res.json();
+    if(data.project!==project){project=data.project;store.set('project',project);}
+    $('updated').textContent=new Date(data.at).toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'});
     $('pulse').className='pulse ok';$('error').hidden=true;render();
   }catch(e){$('pulse').className='pulse bad';showError(e);}
   finally{busy=false;if(pendingRefresh){pendingRefresh=false;void refresh(force);}}
 }
 function selectProject(next){
   if(next===project)return;project=next;store.set('project',project);
-  $('newRun').href=project==='Atmosferi'?'/atmosferi#plan':'/zrobee#new-profile';
   const url=new URL(location.href);url.searchParams.set('project',project);history.replaceState(null,'',url);
   document.body.classList.add('switching');void refresh().then(()=>document.body.classList.remove('switching'));
   for(const b of $('projects').querySelectorAll('button'))b.setAttribute('aria-selected',String(b.dataset.project===project));
 }
 $('projects').addEventListener('click',e=>{const b=e.target.closest('button[data-project]');if(b)selectProject(b.dataset.project);});
-$('projects').addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){selectProject(project==='Atmosferi'?'Zrobee':'Atmosferi');$('projects').querySelector('[aria-selected="true"]').focus();}});
+$('projects').addEventListener('keydown',e=>{
+  if(!['ArrowLeft','ArrowRight'].includes(e.key)||!data)return;
+  const keys=Object.keys(data.projects),i=keys.indexOf(project),next=keys[(i+(e.key==='ArrowRight'?1:-1)+keys.length)%keys.length];
+  selectProject(next);});
 $('power').onchange=async()=>{
   if(saving)return;saving=true;$('power').disabled=true;
   try{await patchProject({on:$('power').checked});}catch(e){showError(e);}finally{saving=false;$('power').disabled=false;}
@@ -451,7 +467,8 @@ function openPlaces(c,group){
 async function loadLeads(){
   const id=++leadRequest,q=$('leadSearch').value.trim();
   const url=new URL('/api/leads',location.href);
-  if(scope.places){url.pathname='/api/zrobee/places';url.searchParams.set('country',scope.country);if(scope.value)url.searchParams.set('service',scope.value);else if(scope.group)url.searchParams.set('group',scope.group);}
+  if(scope.projectPlaces){url.pathname='/api/projects/'+scope.slug+'/places';url.searchParams.set('country',scope.country);if(scope.value)url.searchParams.set('service',scope.value);}
+  else if(scope.places){url.pathname='/api/zrobee/places';url.searchParams.set('country',scope.country);if(scope.value)url.searchParams.set('service',scope.value);else if(scope.group)url.searchParams.set('group',scope.group);}
   else if(scope.profile){url.searchParams.set('project','zrobee');url.searchParams.set('profile',scope.profile.id);if(scope.value)url.searchParams.set('service',scope.value);}
   else{url.searchParams.set('project','atmosferi');url.searchParams.set('country',scope.country);if(scope.value)url.searchParams.set(scope.mode==='source'?'source':'term',scope.value);}
   if(q)url.searchParams.set('q',q);
@@ -495,6 +512,233 @@ $('leadsDialog').addEventListener('click',e=>{if(e.target===$('leadsDialog'))$('
 if(['#plan','#historie','#prehled'].includes(location.hash))location.replace('/atmosferi'+location.search+location.hash);
 else{
   for(const b of $('projects').querySelectorAll('button'))b.setAttribute('aria-selected',String(b.dataset.project===project));
-  void refresh();setInterval(()=>{if(!document.hidden&&!$('leadsDialog').open)void refresh();},20000);
+  void refresh();setInterval(()=>{const a=document.activeElement;if(!document.hidden&&!$('leadsDialog').open&&!(a?.matches?.('#countryList input')))void refresh();},20000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
+}
+
+/* ---------- projects from the wizard ---------- */
+function renderCustom(view){
+  const admin=view.destination?.kind==='admin';
+  return view.countries.map(c=>{
+    const cov=c.coverage,t=cov.totals,progress=node('span',null,'progress');
+    if(c.catalogStatus?.status==='loading'&&!t.places)progress.append(node('span','Načítá se katalog firem…','muted'));
+    else if(c.catalogStatus?.status==='error'&&!t.places)progress.append(node('span','Katalog se nepodařilo načíst, zkusí se znovu','muted warn-text'));
+    else if(t.places){const label=node('span',null,'muted');
+      label.append(node('b',fmt(t.emails+t.searchEmails)+' s e-mailem','in-admin'),document.createTextNode(' · '+fmt(t.places)+' firem · weby '+(t.websites?Math.round(t.checked/t.websites*100):0)+' % prověřeno'));
+      progress.append(label,admin?dual(t.inAdmin,t.emails,t.places):line(t.checked,t.websites));}
+    else progress.append(node('span',c.profiles.length?'Hledá se ve vyhledávačích':'Katalog se načte do pár minut','muted'));
+    const all=leadsButton(c.leads,()=>openProjectPlaces(view,c,null),'Kontakty země','kontaktů');all.classList.add('summary-link');
+    const body=node('div',null,'country-body'),bar=node('div',null,'country-tools'),seg=node('div',null,'segmented'),panel=node('div');
+    const tabsFor=[['obory','Obory'],...(view.search?.on?[['search','Hledání']]:[]),['sources','Zdroje dat']];
+    const show=tab=>{tabs.set(view.slug+c.code,tab);for(const b of seg.children)b.setAttribute('aria-selected',String(b.dataset.tab===tab));
+      panel.replaceChildren(tab==='obory'?oboryTable(view,c):tab==='search'?projectSearch(c):projectSources(view,c));};
+    for(const [tab,label] of tabsFor){const b=node('button',label);b.type='button';b.dataset.tab=tab;b.setAttribute('role','tab');b.onclick=()=>show(tab);seg.append(b);}
+    bar.append(seg);body.append(bar,panel);show(tabsFor.some(x=>x[0]===tabs.get(view.slug+c.code))?tabs.get(view.slug+c.code):'obory');
+    return countryShell(c,[stateTag(c.state),progress,all],body);
+  });
+}
+function oboryTable(view,c){
+  const admin=view.destination?.kind==='admin';
+  const table=tableShell([['Obor'],['Prověřené weby'],['Firmy','num'],...(admin?[['V adminu','num']]:[]),['S e-mailem','num']]);
+  for(const o of c.coverage.obory){
+    const tr=node('tr'),go=()=>openProjectPlaces(view,c,o);clickable(tr,go,'Firmy v oboru '+o.name);
+    const name=node('td');name.append(node('span',o.name,'term'));if(o.search)name.append(node('span','+ '+fmt(o.search)+' z hledání','pill'));
+    const web=node('td');web.append(node('span',fmt(o.checked)+' / '+fmt(o.websites),'muted small'),line(o.checked,o.websites));
+    const leads=node('td',null,'num');leads.append(leadsButton(o.emails+o.searchEmails,go));
+    tr.append(name,web,node('td',fmt(o.places),'num'),...(admin?[node('td',fmt(o.inAdmin),'num')]:[]),leads);table.tBodies[0].append(tr);
+  }
+  return table;
+}
+function projectSearch(c){
+  if(!c.profiles.length)return node('p','Hledání začne, jakmile se načte katalog: vezme města, kde je nejvíc firem z tvých oborů.','muted empty');
+  const table=tableShell([['Město'],['Hledaný výraz'],['Obor'],['Stránky','num'],['Kontakty','num']]);
+  for(const p of c.profiles)for(const t of p.terms){
+    const tr=node('tr'),go=()=>openLeads({profile:p,name:c.name,value:t.service});clickable(tr,go,'Kontakty pro „'+t.term+'“ · '+p.city);
+    const city=node('td');city.append(node('span',p.city,'term'));if(p.state==='run'&&!t.done)city.append(node('span','právě běží','pill run'));
+    const term=node('td');term.append(node('span',t.term));if(t.done)term.append(node('span','prohledáno','pill'));
+    const leads=node('td',null,'num');leads.append(leadsButton(t.leads,go));
+    tr.append(city,term,node('td',t.category,'muted'),node('td',fmt(t.pages),'num'),leads);table.tBodies[0].append(tr);
+  }
+  return table;
+}
+function projectSources(view,c){
+  const table=tableShell([['Zdroj'],['Stav'],['Firmy / weby','num'],['Kontakty','num']]);
+  const row=(name,state,count,contacts)=>{const tr=node('tr');tr.append(node('td',name,'term'),node('td',state,'muted small'),node('td',count,'num'),node('td',contacts,'num'));table.tBodies[0].append(tr);};
+  const t=c.coverage.totals,st=c.catalogStatus,load=c.coverage.load;
+  row('Overture Places',st?.status==='loading'?'Načítá se…':st?.status==='error'?'Chyba: '+(st.detail||''):load?'Vydání '+load.release+' · načteno '+ago(load.loaded_at):'Čeká na první načtení',fmt(t.places)+' firem','');
+  row('Weby firem',fmt(t.checked)+' z '+fmt(t.websites)+' prověřeno',fmt(t.websites)+' webů',fmt(t.emails)+' e-mailů');
+  if(view.search?.on)row('Vyhledávání',fmt(c.profiles.length)+' měst',fmt(t.search)+' firem',fmt(t.searchEmails)+' e-mailů');
+  const wrap=node('div'),bar=importBar(c,view.import,'/api/projects/'+view.slug+'/import','Import do adminu · '+(view.import?.table||''));
+  if(bar)wrap.append(bar);
+  const what=node('p',null,'muted small project-def');
+  what.textContent='Obory: '+view.obory.map(o=>o.name+(o.categories.length?' ('+o.categories.length+' kategorií)':'')).join(', ')+(view.search?.on?' · vyhledávače: '+view.obory.flatMap(o=>o.terms).join(', '):'');
+  wrap.append(table,what);return wrap;
+}
+function openProjectPlaces(view,c,obor){
+  scope={projectPlaces:true,slug:view.slug,country:c.code,value:obor?.id||''};
+  const nav=$('termNav');nav.replaceChildren();
+  $('leadsTitle').textContent=obor?obor.name:'Firmy podle oborů';$('leadsSub').textContent=view.name+' · '+c.name;
+  const item=(label,count,value)=>{const b=node('button',null,'term-item');b.type='button';b.append(node('span',label),node('small',fmt(count)));
+    b.setAttribute('aria-pressed',String(scope.value===value));
+    b.onclick=()=>{scope.value=value;for(const x of nav.querySelectorAll('.term-item'))x.setAttribute('aria-pressed',String(x===b));loadLeads();};nav.append(b);};
+  item('Všechny obory',c.coverage.totals.places,'');nav.append(node('span','Obory','nav-group'));
+  for(const o of c.coverage.obory)item(o.name,o.places,o.id);
+  $('leadSearch').value='';$('leadsDialog').showModal();loadLeads();
+}
+async function removeProject(btn){
+  if(btn.dataset.confirm!=='1'){btn.dataset.confirm='1';btn.textContent='Opravdu smazat? Klikni znovu';setTimeout(()=>{btn.dataset.confirm='';btn.textContent='Smazat projekt';},5000);return;}
+  btn.disabled=true;
+  try{const res=await fetch('/api/projects/'+project,{method:'DELETE',headers:{'Content-Type':'application/json'},body:'{}'});const r=await res.json();if(!res.ok)throw Error(r.error);
+    selectProject('Atmosferi');}catch(e){showError(e);btn.disabled=false;}
+}
+
+/* ---------- wizard: new project ---------- */
+const wizardSteps=['Název','Co hledáme','Země','Vyhledávače','Kam s kontakty','Spustit'];
+let wiz;
+function openWizard(){
+  wiz={step:0,name:'',obory:[{name:'',categories:[],terms:'',words:''}],countries:[],search:{on:false,cities:10},
+    destination:{kind:'csv',url:'',key:'',table:'',columns:{},sourceValue:'sber-kontaktu',cap:300,hour:2},tables:null,labels:{}};
+  drawWizard();$('projectWizard').showModal();
+}
+function drawWizard(){
+  const d=$('projectWizard'),f=node('form');f.method='dialog';f.noValidate=true;
+  const head=node('div',null,'dialog-head'),h=node('div');h.append(node('h2','Nový projekt'),node('p','Krok '+(wiz.step+1)+' z '+wizardSteps.length+' · '+wizardSteps[wiz.step],'muted'));
+  const close=node('button','×','close');close.type='button';close.setAttribute('aria-label','Zavřít');close.onclick=()=>d.close();head.append(h,close);
+  const steps=node('ol',null,'wizard-steps');wizardSteps.forEach((t,i)=>{const li=node('li',t);if(i<wiz.step)li.className='done';if(i===wiz.step)li.className='now';steps.append(li);});
+  const body=node('div',null,'wizard-body'),err=node('p',null,'error');err.hidden=true;
+  [stepName,stepObory,stepCountries,stepSearch,stepDestination,stepSummary][wiz.step](body);
+  const foot=node('div',null,'dialog-foot');
+  const back=node('button','← Zpět','ghost');back.type='button';back.hidden=!wiz.step;back.onclick=()=>{wiz.step--;drawWizard();};
+  const next=node('button',wiz.step===wizardSteps.length-1?'Založit a spustit':'Pokračovat →','primary');next.type='submit';
+  foot.append(back,next);
+  f.onsubmit=async e=>{e.preventDefault();
+    const problem=wizardProblem();if(problem){err.textContent=problem;err.hidden=false;return;}
+    if(wiz.step<wizardSteps.length-1){wiz.step++;drawWizard();return;}
+    next.disabled=true;next.textContent='Zakládám…';
+    try{const res=await fetch('/api/custom-projects',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(wizardPayload())});
+      const r=await res.json();if(!res.ok)throw Error(r.error);d.close();selectProject(r.slug);}
+    catch(x){err.textContent=x.message;err.hidden=false;next.disabled=false;next.textContent='Založit a spustit';}};
+  f.append(head,steps,body,err,foot);d.replaceChildren(f);
+  body.querySelector('input,select')?.focus();
+}
+const field=(label,input,hint)=>{const l=node('label',null,'wfield');l.append(node('span',label));l.append(input);if(hint)l.append(node('small',hint,'muted'));return l;};
+const textInput=(value,onInput,placeholder)=>{const i=node('input');i.value=value;i.placeholder=placeholder||'';i.oninput=()=>onInput(i.value);return i;};
+const splitList=v=>String(v||'').split(/[,;\n]/).map(x=>x.trim()).filter(Boolean);
+function stepName(b){
+  b.append(field('Jak se projekt jmenuje',textInput(wiz.name,v=>wiz.name=v,'např. Svatební fotografové'),'Objeví se jako záložka vedle Atmosferi a Zrobee.'));
+}
+function stepObory(b){
+  b.append(node('p','Obor = skupina firem, které chceš oslovit. Vyber k němu kategorie z katalogu firem (hledej česky i anglicky).','muted small'));
+  wiz.obory.forEach((o,i)=>{
+    const card=node('div',null,'obor-card');
+    const top=node('div',null,'obor-top'),nameInput=textInput(o.name,v=>{o.name=v;},'např. Svatební fotograf');
+    nameInput.addEventListener('change',()=>{if(!query.value.trim())suggest();});
+    top.append(field('Obor '+(i+1),nameInput));
+    if(wiz.obory.length>1){const x=node('button','Odebrat','text-btn');x.type='button';x.onclick=()=>{wiz.obory.splice(i,1);drawWizard();};top.append(x);}
+    const chips=node('div',null,'chips');
+    const drawChips=()=>{chips.replaceChildren(...o.categories.map(id=>{const c=node('button',null,'chip on');c.type='button';c.append(node('span',wiz.labels[id]||id),node('i','×'));
+      c.title='Odebrat';c.onclick=()=>{o.categories=o.categories.filter(x=>x!==id);drawChips();};return c;}));};
+    drawChips();
+    const results=node('div',null,'chips suggest');
+    const query=textInput('',()=>suggest(),'hledej kategorii: fotograf, svatba, photographer…');
+    let timer;const suggest=()=>{clearTimeout(timer);timer=setTimeout(async()=>{
+      const q=query.value.trim()||o.name.trim();if(q.length<2){results.replaceChildren();return;}
+      const res=await fetch('/api/project-categories?q='+encodeURIComponent(q));const list=await res.json();
+      results.replaceChildren(...list.filter(c=>!o.categories.includes(c.id)).slice(0,14).map(c=>{
+        const label=(c.cs?c.cs.split(',')[0]:c.en);wiz.labels[c.id]=label+' · '+c.en;
+        const chip=node('button',null,'chip');chip.type='button';chip.title=(c.cs||c.en)+' · ~'+fmt(c.n)+' firem v katalogu (celý svět)';chip.append(node('span',label),node('small',c.en+' · ~'+fmt(c.n)));
+        chip.onclick=()=>{o.categories.push(c.id);drawChips();suggest();};return chip;}));
+      if(!list.length)results.replaceChildren(node('span','Nic nenalezeno, zkus jiné slovo nebo anglicky.','muted small'));
+    },200);};
+    card.append(top,field('Kategorie z katalogu',query),results,node('small','Vybrané:','muted'),chips,
+      field('Hledané výrazy pro vyhledávače (nepovinné)',textInput(o.terms,v=>o.terms=v,'v jazyce země, oddělené čárkou: Hochzeitsfotograf, Fotostudio')),
+      field('Slova na webu firmy (nepovinné)',textInput(o.words,v=>o.words=v,'pomůžou poznat obor z webu: Hochzeitsfotografie, Brautpaar')));
+    b.append(card);
+    if(o.name&&!o.categories.length)suggest();
+  });
+  const add=node('button','+ Další obor','text-btn');add.type='button';add.onclick=()=>{wiz.obory.push({name:'',categories:[],terms:'',words:''});drawWizard();};
+  b.append(add);
+}
+function stepCountries(b){
+  const grid=node('div',null,'country-grid');
+  for(const c of data.projects.Atmosferi.available){
+    const l=node('label',null,'country-option'),i=node('input');i.type='checkbox';i.value=c.code;i.checked=wiz.countries.includes(c.code);
+    i.onchange=()=>{wiz.countries=i.checked?[...wiz.countries,c.code]:wiz.countries.filter(x=>x!==c.code);};
+    l.append(i,node('span',countryLabel(c.code)),node('small',c.code,'muted'));grid.append(l);
+  }
+  b.append(node('p','Ve kterých zemích sbírat. Katalog i weby se projdou v každé zvlášť.','muted small'),grid);
+}
+function stepSearch(b){
+  const hasTerms=wiz.obory.some(o=>splitList(o.terms).length);
+  const on=node('input');on.type='checkbox';on.checked=wiz.search.on;on.disabled=!hasTerms;on.onchange=()=>{wiz.search.on=on.checked;drawWizard();};
+  const l=node('label',null,'switch-line');l.append(on,node('span','Hledat i ve vyhledávačích'));
+  b.append(l,node('p',hasTerms?'Projde hledané výrazy ve městech, kde je nejvíc firem z katalogu. Pomalejší a s menší výtěžností než katalog, ale najde i firmy, které v katalogu nejsou.':'Pro vyhledávače doplň v kroku „Co hledáme“ hledané výrazy. Bez nich projekt pojede jen z katalogu, což je rychlejší a výtěžnější.','muted small'));
+  if(wiz.search.on){
+    const sel=node('select');for(const n of [5,10,20,30]){const o=new Option(n+' největších měst',n);o.selected=wiz.search.cities===n;sel.append(o);}
+    sel.onchange=()=>wiz.search.cities=Number(sel.value);b.append(field('Kolik měst v každé zemi',sel));
+  }
+}
+function stepDestination(b){
+  const d=wiz.destination;
+  const choice=(kind,title,text)=>{const l=node('label',null,'choice'+(d.kind===kind?' on':''));const r=node('input');r.type='radio';r.name='dest';r.checked=d.kind===kind;
+    r.onchange=()=>{d.kind=kind;drawWizard();};const t=node('div');t.append(node('b',title),node('span',text,'muted small'));l.append(r,t);return l;};
+  b.append(choice('csv','Jen CSV ke stažení','Kontakty uvidíš v panelu a stáhneš po zemích.'),
+    choice('admin','Do vlastního adminu (Supabase)','Každou noc nahraje nové firmy s e-mailem do tvé tabulky. Duplicitní e-maily přeskočí.'));
+  if(d.kind!=='admin')return;
+  const url=textInput(d.url,v=>d.url=v.trim(),'https://xxxx.supabase.co'),key=textInput(d.key,v=>d.key=v.trim(),'sb_secret_… nebo service_role');key.type='password';key.autocomplete='off';
+  const load=node('button','Načíst tabulky','primary small-btn');load.type='button';
+  const box=node('div',null,'admin-box');
+  load.onclick=async()=>{load.disabled=true;load.textContent='Načítám…';
+    try{const res=await fetch('/api/custom-projects/schema',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:d.url,key:d.key})});
+      const r=await res.json();if(!res.ok)throw Error(r.error);wiz.tables=r;if(!r.some(t=>t.name===d.table))d.table='';drawWizard();}
+    catch(e){box.replaceChildren(node('p',e.message,'error'));load.disabled=false;load.textContent='Načíst tabulky';}};
+  b.append(field('Adresa projektu Supabase',url),field('Secret / service_role klíč',key,'Uloží se jen na tomto PC, šifrovaně pro tvůj účet Windows.'),load,box);
+  if(!wiz.tables)return;
+  const table=node('select');table.append(new Option('— vyber tabulku —',''));
+  for(const t of wiz.tables){const o=new Option(t.name,t.name);o.selected=t.name===d.table;table.append(o);}
+  table.onchange=()=>{d.table=table.value;const t=wiz.tables.find(x=>x.name===d.table);d.columns={...(t?.guess||{})};drawWizard();};
+  box.append(field('Tabulka pro kontakty',table));
+  const t=wiz.tables.find(x=>x.name===d.table);if(!t)return;
+  const grid=node('div',null,'map-grid');
+  for(const [fieldName,label] of [['company','Firma *'],['email','E-mail *'],['phone','Telefon'],['website','Web'],['city','Město'],['country','Země'],['category','Obor'],['source','Zdroj']]){
+    const sel=node('select');sel.append(new Option('— nevyplňovat —',''));
+    for(const c of t.columns){const o=new Option(c.name+(c.required?' *':''),c.name);o.selected=d.columns[fieldName]===c.name;sel.append(o);}
+    sel.onchange=()=>{d.columns[fieldName]=sel.value;};grid.append(node('span',label),sel);
+  }
+  box.append(node('b','Co kam zapisovat','small'),grid,field('Hodnota do sloupce Zdroj',textInput(d.sourceValue,v=>d.sourceValue=v)));
+  const cap=node('select');for(const n of [100,300,1000,2000]){const o=new Option('nejvýš '+n+' firem za noc',n);o.selected=d.cap===n;cap.append(o);}cap.onchange=()=>d.cap=Number(cap.value);
+  box.append(field('Noční import (po 2:00)',cap));
+}
+function stepSummary(b){
+  const p=wizardPayload(),list=node('dl',null,'summary-list');
+  const item=(k,v)=>list.append(node('dt',k),node('dd',v));
+  item('Projekt',p.name);
+  item('Obory',p.obory.map(o=>o.name+' · '+o.categories.length+' kategorií'+(o.terms.length?' · '+o.terms.join(', '):'')).join('\n'));
+  item('Země',p.countries.map(countryLabel).join(', '));
+  item('Vyhledávače',p.search.on?'ano, '+p.search.cities+' měst v každé zemi':'ne, jen katalog a weby');
+  item('Kontakty',p.destination.kind==='admin'?'do tabulky '+p.destination.table+' v '+p.destination.url.replace('https://','')+', nejvýš '+p.destination.cap+' za noc':'CSV ke stažení');
+  b.append(list,node('p','Po založení se hned začne stahovat katalog firem (pár minut na zemi) a pak se procházejí jejich weby. Projekt jde kdykoli vypnout přepínačem nahoře.','muted small'));
+}
+function wizardPayload(){
+  const d=wiz.destination;
+  return {name:wiz.name.trim(),countries:wiz.countries,search:wiz.search,
+    obory:wiz.obory.map(o=>({name:o.name.trim(),categories:o.categories,terms:splitList(o.terms),words:splitList(o.words)})),
+    destination:d.kind==='admin'?{kind:'admin',url:d.url,key:d.key,table:d.table,columns:Object.fromEntries(Object.entries(d.columns).filter(([,v])=>v)),sourceValue:d.sourceValue,cap:d.cap,hour:d.hour}:{kind:'csv'}};
+}
+function wizardProblem(){
+  const p=wizardPayload();
+  if(wiz.step===0&&p.name.length<2)return 'Napiš název projektu.';
+  if(wiz.step===1){
+    if(!p.obory.length||p.obory.some(o=>!o.name))return 'Každý obor potřebuje název.';
+    if(p.obory.some(o=>!o.categories.length&&!o.terms.length))return 'U každého oboru vyber aspoň jednu kategorii z katalogu (nebo napiš hledaný výraz).';
+  }
+  if(wiz.step===2&&!p.countries.length)return 'Vyber aspoň jednu zemi.';
+  if(wiz.step===3&&p.search.on&&!p.obory.some(o=>o.terms.length))return 'Pro vyhledávače doplň hledané výrazy.';
+  if(wiz.step===3&&!p.search.on){const blind=p.obory.find(o=>!o.categories.length);if(blind)return 'Obor „'+blind.name+'“ nemá kategorii z katalogu, bez vyhledávačů by nic nenašel. Zapni vyhledávače, nebo mu v kroku 2 přidej kategorii.';}
+  if(wiz.step===4&&p.destination.kind==='admin'){
+    if(!wiz.tables)return 'Načti tabulky adminu.';
+    if(!p.destination.table)return 'Vyber tabulku.';
+    if(!p.destination.columns.company||!p.destination.columns.email)return 'Přiřaď aspoň firmu a e-mail.';
+  }
+  return null;
 }

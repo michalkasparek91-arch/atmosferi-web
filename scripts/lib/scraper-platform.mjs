@@ -135,10 +135,10 @@ function zrobeeView(db,settings,now,since,catalog){
   const names=new Map((catalog?.categories||[]).map(c=>[c.id,{name:c.name,category:c.category}]));
   const rows=db.prepare(`select p.id,p.name,p.config,p.enabled,p.message,t.service,t.term,t.pages,t.done,
       (select count(*) from scraper_results r where r.profile=p.id and r.service=t.service) leads
-    from scraper_profiles p left join scraper_tasks t on t.profile=p.id order by p.id desc`).all();
+    from scraper_profiles p left join scraper_tasks t on t.profile=p.id where json_extract(p.config,'$.project') is null order by p.id desc`).all();
   const traffic=db.prepare(`select r.profile,coalesce(json_extract(p.config,'$.engine'),'Původní zdroj') source,
       sum(case when c.reason!='foundEmail' then c.n else 0 end) checks,sum(case when c.reason in ('email','phoneOnly') then c.n else 0 end) contacts
-    from scraper_runs r join scraper_profiles p on p.id=r.profile join scraper_web_counts c on c.run=r.id where r.at>=? group by r.profile`).all(since);
+    from scraper_runs r join scraper_profiles p on p.id=r.profile join scraper_web_counts c on c.run=r.id where r.at>=? and json_extract(p.config,'$.project') is null group by r.profile`).all(since);
   const lastRun=db.prepare('select max(at) at from scraper_runs where at>=?').get(since)?.at ?? null;
   const profiles=new Map();
   for(const r of rows){
@@ -171,7 +171,7 @@ function zrobeeView(db,settings,now,since,catalog){
   const sources=new Map();
   for(const t of traffic) sources.set(t.source,(sources.get(t.source)||0)+t.checks);
   return {phase:!settings.on?'paused':active?'working':'idle',active,heartbeat:lastRun,countries,natives:list.filter(p=>p.native),
-    kpis:[['Záznamy v exportech',db.prepare('select count(*) n from scraper_results').get().n],['Prověřené weby',checks],['Nalezené kontakty',contacts],['Úspěšnost',checks?contacts/checks:null,'pct']],
+    kpis:[['Záznamy v exportech',db.prepare("select count(*) n from scraper_results r join scraper_profiles p on p.id=r.profile where json_extract(p.config,'$.project') is null").get().n],['Prověřené weby',checks],['Nalezené kontakty',contacts],['Úspěšnost',checks?contacts/checks:null,'pct']],
     sources:[...sources].sort((a,b)=>b[1]-a[1])};
 }
 
@@ -182,13 +182,13 @@ export function platformState(db,zrobeeAvailable=zrobeeFallbackCountries,{projec
   let recheck={};
   try{recheck=recheckStats(db);}catch{/* table appears after the first dashboard start */}
   const option=code=>({code,name:countryName(code)});
-  const zrobeeActive=db.prepare(`select count(*) n from scraper_profiles p where p.enabled=1 and json_extract(p.config,'$.native') is null
+  const zrobeeActive=db.prepare(`select count(*) n from scraper_profiles p where p.enabled=1 and json_extract(p.config,'$.native') is null and json_extract(p.config,'$.project') is null
     and exists(select 1 from scraper_tasks t where t.profile=p.id and t.done=0)`).get().n;
   const projects={
     Atmosferi:{...settings.atmosferi,phase:settings.atmosferi.on?collector.phase:'paused',available:Object.keys(markets).map(option),recheck:recheck.atmosferi||null},
     Zrobee:{...settings.zrobee,phase:!settings.zrobee.on?'paused':zrobeeActive?'working':'idle',available:zrobeeAvailable.map(option),recheck:recheck.zrobee||null},
   };
-  const view=project==='Zrobee'?zrobeeView(db,settings.zrobee,now,since,catalog):atmosferiView(db,settings.atmosferi,now,since);
+  const view=project==='Zrobee'?zrobeeView(db,settings.zrobee,now,since,catalog):project==='Atmosferi'?atmosferiView(db,settings.atmosferi,now,since):null;
   return {at:now,project,projects,view};
 }
 

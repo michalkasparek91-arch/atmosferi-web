@@ -76,7 +76,7 @@ export async function resolveAdminConnection(repo) {
 export async function keyFromCli() {
   try {
     const { stdout } = await exec('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command',
-      `supabase projects api-keys --project-ref ${projectRef} -o json`], { windowsHide: true, timeout: 60000, maxBuffer: 1 << 20 });
+      `supabase projects api-keys --project-ref ${projectRef} -o json`], { windowsHide: true, timeout: 20000, maxBuffer: 1 << 20 });
     const keys = JSON.parse(stdout.slice(stdout.indexOf('[')));
     const pick = keys.find(k => k.name === 'service_role' && validKey(k.api_key)) || keys.find(k => /secret/i.test(k.type || k.name) && validKey(k.api_key));
     return pick?.api_key || null;

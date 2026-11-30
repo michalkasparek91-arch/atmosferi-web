@@ -10,7 +10,9 @@ import {initWebChecks,saveWebChecks,recentWebChecks,replayInput,phraseClassifier
 
 const repo = resolve(process.env.ZROBEE_REPO || fileURLToPath(new URL('../../../zrobee/',import.meta.url)));
 export const zrobeeRepo = repo;
-export const locales = {CZ:'cs-CZ', SK:'sk-SK', AT:'de-AT', DE:'de-DE', HU:'hu-HU', US:'en-US'};
+export const locales = {CZ:'cs-CZ', SK:'sk-SK', AT:'de-AT', DE:'de-DE', HU:'hu-HU', US:'en-US', CH:'de-CH', PL:'pl-PL', GB:'en-GB', FR:'fr-FR',
+  RS:'sr-RS', HR:'hr-HR', SI:'sl-SI', BA:'bs-BA', ME:'sr-ME', MK:'mk-MK', RO:'ro-RO', BG:'bg-BG', GR:'el-GR', SE:'sv-SE', NO:'nb-NO', DK:'da-DK',
+  FI:'fi-FI', NL:'nl-NL', BE:'nl-BE', LU:'fr-LU', IE:'en-IE', IT:'it-IT', ES:'es-ES', PT:'pt-PT', LT:'lt-LT', LV:'lv-LV', EE:'et-EE'};
 // Germany uses the Austrian German labels with the words that differ in Germany replaced.
 const germanWords = [[/Installateur \(Gas, Wasser, Heizung\)/g,'Sanitär- und Heizungsinstallateur'],[/Installateur Notdienst \(Gebrechendienst\)/g,'Sanitär-Notdienst'],
   [/Rauchfangkehrer \(Kehrung & Befund\)/g,'Schornsteinfeger'],[/Rauchfang/g,'Schornstein'],[/Karosseriespengler/g,'Karosseriebauer'],[/Bauspengler/g,'Bauklempner'],
@@ -21,7 +23,9 @@ export function zrobeeLabel(category,country) {
     let label=category.labels?.['de-DE'] || category.labels?.['de-AT'];
     if(label) { for(const [pattern,word] of germanWords) label=label.replace(pattern,word); return label; }
   }
-  return category.labels?.[locales[country]] || category.name;
+  const locale=locales[country];
+  // English markets share the US labels; German-speaking Switzerland the Austrian ones.
+  return category.labels?.[locale] || (locale?.startsWith('en-') && category.labels?.['en-US']) || (country==='CH' && category.labels?.['de-AT']) || category.name;
 }
 const deno = process.env.ZROBEE_DENO || join(repo,'deno.exe');
 const direct = new Set(['worker','sk','hu','mindenuzlet','osm-services']);
@@ -120,7 +124,7 @@ function nativeStats(native) {
 export function libraryState(db) {
   const profiles=db.prepare(`select p.*,(select count(*) from scraper_tasks where profile=p.id) total,
     (select count(*) from scraper_tasks where profile=p.id and done=1) done,
-    (select count(*) from scraper_results where profile=p.id) results from scraper_profiles p order by id desc`).all()
+    (select count(*) from scraper_results where profile=p.id) results from scraper_profiles p where json_extract(p.config,'$.project') is null order by id desc`).all()
     .map(p=>({...p,config:JSON.parse(p.config)}));
   const since=Date.now()-86400000;
   const outcomes=db.prepare('select reason as outcome,sum(n) n from scraper_web_counts c join scraper_runs r on r.id=c.run where r.at>=? group by reason').all(since);
@@ -214,22 +218,22 @@ function startNative(db,profile,config,catalog) {
   });
 }
 
-export async function runLibraryPage(db,catalog,{searchPage=search,crawl=findSiteContact,countries=null}={}) {
-  // countries: project-level allow list (null = every country).
+export async function runLibraryPage(db,catalog,{searchPage=search,crawl=findSiteContact,countries=null,project=''}={}) {
+  // countries: project-level allow list (null = every country). project: '' = Zrobee, else a wizard project's slug.
   const job=db.prepare(`select p.id,p.config,t.service,t.term,t.cursor,t.pages from scraper_profiles p join scraper_tasks t on t.profile=p.id
-    where p.enabled=1 and p.next_at<=? and t.done=0
+    where p.enabled=1 and p.next_at<=? and t.done=0 and coalesce(json_extract(p.config,'$.project'),'')=?
     and (? is null or json_extract(p.config,'$.country') in (select value from json_each(?)))
-    order by p.next_at,p.id,t.pages,t.service limit 1`).get(Date.now(),countries&&JSON.stringify(countries),countries&&JSON.stringify(countries));
+    order by p.next_at,p.id,t.pages,t.service limit 1`).get(Date.now(),project,countries&&JSON.stringify(countries),countries&&JSON.stringify(countries));
   if(!job) return;
   const cfg=JSON.parse(job.config), cat=catalog.categories.find(c=>c.id===job.service);
   try {
-    if (!cat) throw Error('Podkategorie už není v katalogu Zrobee.');
+    if (!cat) throw Error(project?'Obor už v projektu není.':'Podkategorie už není v katalogu Zrobee.');
     const [language,,, ,contactPaths]=markets[cfg.country];
     const page=await searchPage(job.term+' "'+cfg.city+'"',cfg.country,language,cfg.engine,job.cursor,{pageable:true,widen:true});
     const signature=createHash('sha256').update(JSON.stringify(page.results.map(r=>r.url).sort())).digest('hex');
     const repeated=!!db.prepare('select 1 from scraper_pages where profile=? and service=? and signature=?').get(job.id,job.service,signature);
     const seen=new Set(), results=[], counts={}, checks=[];
-    const phrases=[...new Set([cat.name,...cat.phrases,...Object.values(cat.labels),zrobeeLabel(cat,cfg.country)].filter(Boolean).map(fold))];
+    const phrases=[...new Set([cat.name,...(cat.phrases||[]),...Object.values(cat.labels||{}),...(cat.terms||[]),zrobeeLabel(cat,cfg.country)].filter(Boolean).map(fold))];
     const classify=phraseClassifier(phrases);
     const candidates=[];
     for (const result of repeated?[]:page.results){
@@ -282,6 +286,7 @@ export const largestCities = {
 };
 export function createGapProfiles(db,catalog,{country,services,cities=largestCities[country]||[],engine='seznam'}) {
   if(!Object.hasOwn(locales,country)) fail('Pro tuto zemi Zrobee nemá jazyk hledání.');
+  if(!cities.length) fail('Hledání mezer zatím umí jen Rakousko a Německo (jinde Zrobee nemá názvy oborů v jazyce země). Tady stačí katalog a weby.');
   const byId=new Map(catalog.categories.map(c=>[c.id,c]));
   const chosen=services.filter(id=>byId.has(id));
   if(!chosen.length || !cities.length) return {profiles:0,tasks:0};

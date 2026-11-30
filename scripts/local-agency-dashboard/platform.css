@@ -222,4 +222,39 @@ main{padding-top:4px}
 
 .connect-bar>div:first-child{display:grid;gap:2px;line-height:1.45}
 .key-form{display:flex;gap:8px;align-items:center}.key-form[hidden]{display:none}
-.key-form input{font:inherit;font-size:12.5px;width:300px;padding:6px 10px;border:1px solid #ccd9d2;border-radius:8px;background:#fff}
+.key-form{flex-shrink:0}.key-form input{font:inherit;font-size:12.5px;width:260px;padding:6px 10px;border:1px solid #ccd9d2;border-radius:8px;background:#fff}
+
+/* ---------- project tabs: "+" and the new-project wizard ---------- */
+.projects .add-project{width:30px;justify-content:center;padding:6px 0;font-size:17px;line-height:1;color:var(--brand);font-weight:500}
+.projects .add-project:hover{background:#fff}
+.text-btn.danger{color:var(--warn)}
+dialog.wizard{width:min(760px,94vw);max-height:90vh;padding:0;border:0;border-radius:16px;box-shadow:0 30px 80px #0c261d33}
+dialog.wizard form{display:flex;flex-direction:column;max-height:90vh}
+dialog.wizard .dialog-head{padding:20px 24px 4px}
+dialog.wizard .dialog-head h2{font-size:18px;letter-spacing:-.02em}
+.wizard-steps{display:flex;gap:6px;list-style:none;margin:10px 24px 0;padding:0;counter-reset:s}
+.wizard-steps li{flex:1;font-size:11px;color:#9aa6a2;padding-top:7px;border-top:3px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wizard-steps li.done{border-color:var(--on);color:var(--muted)}.wizard-steps li.now{border-color:var(--brand);color:var(--ink);font-weight:600}
+.wizard-body{padding:16px 24px 8px;overflow:auto;display:grid;gap:12px;align-content:start;min-height:220px}
+dialog.wizard .error{margin:0 24px}
+dialog.wizard .dialog-foot{display:flex;justify-content:space-between;padding:14px 24px 20px;border-top:1px solid var(--line)}
+dialog.wizard .dialog-foot .primary{margin-left:auto}
+.wfield{display:grid;gap:5px;font-size:12.5px;color:var(--muted)}
+.wfield>span{font-weight:600;color:var(--ink)}
+.wfield input,.wfield select,.map-grid select{font:inherit;font-size:13.5px;padding:8px 11px;border:1px solid #ccd9d2;border-radius:9px;background:#fff;color:var(--ink)}
+.wfield input:focus,.wfield select:focus{outline:2px solid #1aa57d55;border-color:var(--on)}
+.obor-card{display:grid;gap:9px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#fbfcfb}
+.obor-top{display:flex;gap:10px;align-items:end}.obor-top .wfield{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:6px;min-height:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #d6e2dc;background:#fff;border-radius:999px;padding:4px 10px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--ink)}
+.chip small{color:#9aa6a2;font-size:11px}.chip:hover{border-color:var(--on)}
+.chip.on{background:#e7f3ec;border-color:#b8d2c6;color:#0d503f;font-weight:600}.chip.on i{font-style:normal;color:#6c8f80}
+.suggest{padding:2px 0}
+.switch-line{display:flex;gap:9px;align-items:center;font-weight:600;font-size:13.5px}
+.choice{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:12px;cursor:pointer}
+.choice.on{border-color:var(--on);background:#f2faf6}.choice div{display:grid;gap:2px}
+.admin-box{display:grid;gap:10px}
+.map-grid{display:grid;grid-template-columns:120px 1fr;gap:6px 12px;align-items:center;font-size:12.5px}
+.summary-list{display:grid;grid-template-columns:110px 1fr;gap:8px 14px;margin:0;font-size:13.5px}
+.summary-list dt{color:var(--muted)}.summary-list dd{margin:0;white-space:pre-line}
+.project-def{margin:12px 2px 0}

@@ -15,8 +15,9 @@ from urllib.request import urlopen
 
 import duckdb
 
-BOUNDS = {"AT": (9.4, 46.3, 17.3, 49.1), "DE": (5.7, 47.1, 15.2, 55.2), "CZ": (12, 48.4, 19, 51.2),
-          "SK": (16.7, 47.6, 22.7, 49.7), "HU": (16, 45.7, 23, 48.7), "CH": (5.8, 45.7, 10.6, 47.9)}
+COUNTRIES = json.loads((Path(__file__).with_name("country-bounds.json")).read_text(encoding="utf-8"))
+BOUNDS = {k: tuple(v) for k, v in COUNTRIES["bounds"].items()}
+MIN_CONFIDENCE = COUNTRIES.get("minConfidence", {})
 
 SCHEMA = """
 create table if not exists places(place_id text primary key, country text not null, service text not null, category text,
@@ -62,14 +63,20 @@ def load(release, database, countries, mapping, min_confidence, source=None):
     con.execute("create table m(category varchar, service varchar)")
     con.executemany("insert into m values (?,?)", list(mapping.items()))
     # The primary category decides; a mapped alternate category is used only when the primary is unmapped.
-    result = con.execute(f"""
+    # Countries with few high-confidence places use a lower threshold (country-bounds.json).
+    rules = " ".join("when '%s' then %s" % (c, float(MIN_CONFIDENCE[c])) for c in countries if c in MIN_CONFIDENCE)
+    confidence_rules = "(case upper(addresses[1].country) %s else ? end)" % rules if rules else "?"
+    # The whole download and filter runs in DuckDB first; the SQLite catalogue is locked only for the short write.
+    con.execute(f"""
+        create temp table found as
         with base as (
           select id, names.primary as name, taxonomy.primary as primary_category, coalesce(taxonomy.alternates, []) as alternates,
                  emails, phones, websites, addresses[1] as a, bbox, confidence,
                  list_distinct(list_transform(sources, lambda s: s.dataset)) as datasets
           from read_parquet(?)
           where bbox.xmin between ? and ? and bbox.ymin between ? and ?
-            and operating_status is distinct from 'permanently_closed' and confidence >= ?
+            and operating_status is distinct from 'permanently_closed'
+            and confidence >= {confidence_rules}
             and upper(addresses[1].country) in ({",".join("'" + c + "'" for c in countries)})
             and (len(emails) > 0 or len(phones) > 0 or len(websites) > 0)
         ), picked as (
@@ -81,6 +88,7 @@ def load(release, database, countries, mapping, min_confidence, source=None):
                array_to_string(p.datasets, ', '), p.confidence
         from picked p join m on m.category = p.category
     """, [files, xmin, xmax, ymin, ymax, min_confidence])
+    result = con.execute("select * from found")
     db = sqlite3.connect(database, timeout=60)
     db.executescript("pragma journal_mode=WAL;" + SCHEMA)
     db.execute("update places set seen=0 where country in (%s)" % ",".join("?" * len(countries)), countries)

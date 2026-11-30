@@ -11,6 +11,7 @@ import { germanBoundaries } from './lib/business-lead-boundaries.mjs';
 import { loadOverture } from './lib/overture-agencies.mjs';
 import { feedBingMaps, refreshOsm } from './lib/catalog-sources.mjs';
 import { openZrobeeCatalog, catalogFile, catalogCountries } from './lib/zrobee-catalog.mjs';
+import { initProjects, listProjects, mapFile, projectFile, writeMap } from './lib/custom-projects.mjs';
 
 const run = promisify(execFile);
 const day = 86400000;
@@ -169,7 +170,43 @@ export async function refreshOtherCatalogs(db) {
   for (const result of osm) console.log(JSON.stringify({source:'OpenStreetMap',...result}));
 }
 
-if (import.meta.main) {
+// Projects from the dashboard wizard: their trades' Overture categories, country by country.
+export async function refreshProjectCatalogs(db) {
+  initProjects(db);
+  for (const project of listProjects(db).filter(p => p.on)) {
+    const key = 'project_catalog_'+project.slug;
+    const state = read(db,key) || {};
+    if (state.lease?.until > Date.now() && alive(state.lease.pid)) continue;
+    if (!writeMap(project)) continue;
+    const release = await latestRelease(db);
+    const catalog = openZrobeeCatalog(projectFile(project.slug));
+    let due;
+    try {
+      const loaded = new Map(catalog.prepare('select country,release from loads').all().map(r => [r.country,r.release]));
+      due = project.countries.filter(c => loaded.get(c) !== release && !(state[c]?.retryAt > Date.now()));
+    } finally { catalog.close(); }
+    for (const country of due) {
+      const mark = value => { const next = read(db,key) || {}; next[country] = value; save(db,key,next); };
+      save(db,key,{...(read(db,key) || {}),lease:{until:Date.now()+2*3600000,pid:process.pid}});
+      mark({status:'loading',release,at:Date.now()});
+      try {
+        const {stdout} = await run(pythonCommand(),[zrobeeExporter,release,projectFile(project.slug),'--countries',country,'--map',mapFile(project.slug)],
+          {windowsHide:true,timeout:2*3600000,env:pythonEnv(),maxBuffer:1<<20});
+        mark({status:'ready',release,at:Date.now()});
+        console.log('Projekt '+project.name+' · katalog:',stdout.trim());
+      } catch (error) {
+        mark({status:'error',release,at:Date.now(),retryAt:Date.now()+2*3600000,detail:String(error.stderr || error.message).trim().split('\n').at(-1).slice(0,240)});
+        console.warn('Projekt '+project.name+' · katalog:', error.message);
+      }
+    }
+    const next = read(db,key) || {}; delete next.lease; save(db,key,next);
+  }
+}
+
+if (import.meta.main && process.argv.includes('--projects')) {
+  const db = openPlan();
+  try { await refreshProjectCatalogs(db); } finally { db.close(); }
+} else if (import.meta.main) {
   const db = openPlan();
   try {
     try { await refreshCatalogs(db); } catch (error) { console.warn('Overture:', error.message); }

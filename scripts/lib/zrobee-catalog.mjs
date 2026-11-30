@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { findSiteContact } from './business-lead-web.mjs';
@@ -11,23 +12,34 @@ import { initImport } from './zrobee-import.mjs';
 // website checks never hold the collector's plan database.
 export const catalogFile = join(workDir, 'zrobee-catalog.sqlite');
 // Countries whose business catalogue is loaded for Zrobee (others keep their own Zrobee sources).
-export const catalogCountries = ['AT', 'DE'];
+// Countries the Overture catalogue can be loaded for (country-bounds.json, shared with the Python loader).
+// Zrobee's home markets (CZ, SK, HU, US) come from its own catalogues, so they are not loaded here.
+export const catalogCountries = Object.keys(JSON.parse(readFileSync(new URL('../country-bounds.json', import.meta.url), 'utf8')).bounds)
+  .filter(country => !['CZ', 'SK', 'HU', 'US'].includes(country));
 const fold = s => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 export function openZrobeeCatalog(file = catalogFile) {
   const db = new DatabaseSync(file);
-  db.exec(`pragma busy_timeout=3000; pragma journal_mode=WAL;
+  // The catalogue loader may be writing a large country right now: wait for it rather than fail to start.
+  for (let attempt = 0; ; attempt++) {
+    try { setupCatalog(db); break; }
+    catch (error) { if (!/locked|busy/i.test(error.message) || attempt >= 12) throw error; }
+  }
+  return db;
+}
+function setupCatalog(db) {
+  db.exec(`pragma busy_timeout=5000; pragma journal_mode=WAL;
     create table if not exists places(place_id text primary key, country text not null, service text not null, category text,
       name text, email text, phone text, website text, city text, postcode text, street text, lat real, lon real,
       datasets text, confidence real, release text, seen integer not null default 1,
       web_status text, web_email text, web_phone text, web_services text, web_source text, checked_at integer);
     create index if not exists places_country_service on places(country, service);
     create index if not exists places_queue on places(web_status, country);
+    create index if not exists places_website on places(website);
     create table if not exists loads(country text primary key, release text, rows integer, loaded_at integer);
     update places set web_status=null where web_status='running';`);
   initAdminMirror(db);
   initImport(db);
-  return db;
 }
 
 // Subcategories a business names on its own website, matched by Zrobee's reviewed phrases.
@@ -53,14 +65,19 @@ async function write(db, apply) {
   }
 }
 
+const socialHost = /(?:^|\.)(?:facebook|instagram|youtube|youtu|tiktok|linkedin|twitter|x|pinterest|google|goo|linktr|wa)\.(?:com|be|gl|ee|me)$/i;
 // Visit websites of catalogue businesses: published e-mail/phone and the services they list.
 // Businesses without an e-mail go first; no database access while pages load.
 export async function enrichCatalogBatch(db, { countries, categories, limit = 6, crawl = findSiteContact, timeout = 120000 } = {}) {
   if (!countries.length) return 0;
   const slots = countries.map(() => '?').join(',');
   const rows = await write(db, () => {
-    const picked = db.prepare(`select * from places where web_status is null and website is not null and country in (${slots})
-      order by (email is null) desc, (country='AT') desc, confidence desc limit ?`).all(...countries, limit);
+    // Countries take turns, so a small market is not stuck behind Germany's hundreds of thousands of sites.
+    const next = db.prepare(`select * from places where web_status is null and website is not null and country=?
+      order by (email is null) desc, confidence desc limit ?`);
+    const lists = countries.map(country => next.all(country, limit));
+    const picked = [];
+    for (let i = 0; picked.length < limit && lists.some(list => list[i]); i++) for (const list of lists) if (list[i] && picked.length < limit) picked.push(list[i]);
     const claim = db.prepare("update places set web_status='running' where place_id=?");
     for (const row of picked) claim.run(row.place_id);
     return picked;
@@ -71,6 +88,8 @@ export async function enrichCatalogBatch(db, { countries, categories, limit = 6,
     let url;
     try { url = new URL(/^https?:\/\//i.test(row.website) ? row.website : 'https://' + row.website); }
     catch { return [row, 'invalid', null]; }
+    // A social profile or a marketplace page is not the business's own site.
+    if (socialHost.test(url.hostname)) return [row, 'social', null];
     const site = { url, country: row.country, type: 'zrobee', targetCity: row.city || '', searchTerm: '', title: row.name || '',
       contactPaths: markets[row.country]?.[4] || ['/kontakt', '/impressum'], trustCatalog: true };
     let timer;
@@ -85,9 +104,13 @@ export async function enrichCatalogBatch(db, { countries, categories, limit = 6,
   }));
   await write(db, () => {
     const save = db.prepare(`update places set web_status=?, web_email=?, web_phone=?, web_services=?, web_source=?, checked_at=? where place_id=?`);
-    for (const [row, status, lead, services] of results)
+    // Branches of one chain share a website: one visit answers for all of them.
+    const same = db.prepare(`update places set web_status=?, web_email=?, web_phone=?, web_source=?, checked_at=? where website=? and web_status is null and place_id<>?`);
+    for (const [row, status, lead, services] of results) {
       save.run(status, lead?.email?.value ?? null, lead?.phone?.value ?? null, services?.length ? JSON.stringify(services) : null,
         lead?.email?.source || lead?.phone?.source || null, Date.now(), row.place_id);
+      same.run(status, lead?.email?.value ?? null, lead?.phone?.value ?? null, lead?.email?.source || lead?.phone?.source || null, Date.now(), row.website, row.place_id);
+    }
   });
   return rows.length;
 }

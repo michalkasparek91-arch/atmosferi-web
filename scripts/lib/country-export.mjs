@@ -23,7 +23,7 @@ export function zrobeeCountryCsv(db, country, catalog) {
   const byId = new Map((catalog?.categories || []).map(c => [c.id, c]));
   const rows = db.prepare(`select r.*, t.term, p.name profile_name, json_extract(p.config,'$.engine') engine from scraper_results r
       join scraper_profiles p on p.id=r.profile left join scraper_tasks t on t.profile=r.profile and t.service=r.service
-      where json_extract(p.config,'$.country')=? order by r.service, r.company`).all(country);
+      where json_extract(p.config,'$.country')=? and json_extract(p.config,'$.project') is null order by r.service, r.company`).all(country);
   return csv([
     ['ID podkategorie', 'Kategorie', 'Podkategorie', 'Firma', 'E-mail', 'Telefon', 'Web', 'Město', 'Země', 'Profil', 'Vyhledávač', 'Hledaný výraz', 'Zdroj kontaktu'],
     ...rows.map(r => [r.service, byId.get(r.service)?.category, byId.get(r.service)?.name, r.company, r.email, r.phone, r.website, r.city,
@@ -35,7 +35,7 @@ export function zrobeeCountryCsv(db, country, catalog) {
 export function zrobeeSearchCsvRows(db, country, catalog, { group } = {}) {
   const byId = new Map((catalog?.categories || []).map(c => [c.id, c]));
   const rows = db.prepare(`select r.*, p.name profile_name, json_extract(p.config,'$.engine') engine from scraper_results r
-      join scraper_profiles p on p.id=r.profile where json_extract(p.config,'$.country')=? order by r.service, r.company`).all(country);
+      join scraper_profiles p on p.id=r.profile where json_extract(p.config,'$.country')=? and json_extract(p.config,'$.project') is null order by r.service, r.company`).all(country);
   return rows.filter(r => !group || byId.get(r.service)?.category === group).map(r => [r.service, byId.get(r.service)?.category, byId.get(r.service)?.name, '',
     r.company, r.email, r.phone, r.website, r.city, '', '', country, 'Hledání: ' + (r.engine || '') + ' · ' + r.profile_name, r.evidence, '']
     .map(csvCell).join(';') + '\r\n').join('');
