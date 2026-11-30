@@ -42,6 +42,7 @@ assert(article.includes('není samozřejmou')||article.includes('samostatný po�
 for(const [,ref] of article.matchAll(/(?:href|src)="([^"]+)"/g)){
   if(/^(?:https?:|mailto:|#)/.test(ref)) continue;
   const local=(ref.startsWith('/')?ref.slice(1):ref).split(/[?#]/)[0];
+  if(local==='guides'){assert(fs.existsSync('guides.html'),'canonical /guides rewrite needs guides.html');continue;}
   assert(fs.existsSync(local),articleFile+': broken local link '+local);
 }
 assert(sitemap.includes('<loc>'+url+'</loc>'),'canonical URL must appear in sitemap');
