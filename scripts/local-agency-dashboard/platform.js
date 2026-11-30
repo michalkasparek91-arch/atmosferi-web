@@ -43,13 +43,13 @@ function renderHead(){
   } else text=view.active?'Sbírá · '+view.active+' '+(view.active===1?'profil':view.active<5?'profily':'profilů'):'Zapnuto · žádný aktivní profil';
   const status=$('status');status.replaceChildren(node('i',null,'dot '+(!info.on?'off':/^Sbírá/.test(text)?'on':/neodpovídá|selhala/.test(text)?'warn':'idle')),node('span',text));
   $('kpis').replaceChildren(...view.kpis.map(([label,value,type])=>{
-    const e=node('div',null,'kpi');e.append(node('b',type==='pct'?(value==null?'—':pct(value)):fmt(value)),node('span',label));return e;}),node('span','posledních 24 h','kpi-note'));
+    const e=node('div',null,'kpi');e.append(node('b',type==='pct'?(value==null?'—':pct(value)):fmt(value)),node('span',label));return e;}),node('span','24 h','kpi-note'));
   const rc=info.recheck;
   $('recheck').hidden=!rc?.total;
   if(rc?.total){
     $('recheckBar').style.setProperty('width',(rc.done/rc.total*100).toFixed(1)+'%');
     const left=rc.total-rc.done;
-    $('recheckText').textContent=fmt(rc.done)+' / '+fmt(rc.total)+' · '+fmt(rc.emails)+' nových e-mailů'+(left&&!info.on?' · pozastaveno':left?'':' · hotovo');
+    $('recheckText').textContent=fmt(rc.done)+' / '+fmt(rc.total)+' · '+fmt(rc.emails)+' e-mailů'+(left&&!info.on?' · pozastaveno':left?'':' · hotovo');
   }
 }
 
@@ -330,7 +330,7 @@ async function refresh(force){
   if(busy){pendingRefresh=true;return;}busy=true;
   try{
     const res=await fetch('/api/platform?project='+project);if(!res.ok)throw Error('Přehled se nepodařilo načíst.');
-    data=await res.json();$('updated').textContent='Aktualizováno '+new Date(data.at).toLocaleTimeString('cs-CZ');
+    data=await res.json();$('updated').textContent=new Date(data.at).toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'});
     $('pulse').className='pulse ok';$('error').hidden=true;render();
   }catch(e){$('pulse').className='pulse bad';showError(e);}
   finally{busy=false;if(pendingRefresh){pendingRefresh=false;void refresh(force);}}

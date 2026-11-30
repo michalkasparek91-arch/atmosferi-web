@@ -198,3 +198,24 @@ main{padding-top:22px;max-width:1480px}.bar{max-width:1480px}
 .import-bar{align-items:center;gap:16px}.import-bar>div:first-child{display:grid;gap:3px;line-height:1.45}
 .import-actions{display:flex;align-items:center;gap:14px;flex-shrink:0;margin-left:auto}
 .warn-text{color:var(--warn)}
+
+/* ---------- compact top: one bar with project, switch and status; one strip with the day's numbers ---------- */
+.topbar{display:flex;align-items:center;gap:20px;max-width:1480px;margin:0 auto;padding:14px clamp(18px,4vw,48px);font-size:13px}
+.topbar .brand{font-size:13.5px;margin-right:4px;white-space:nowrap}
+.topbar .projects{margin-right:auto}
+.topbar .power-wrap{gap:12px}.topbar .status{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:44vw}
+.topbar .updated{font-size:12px;color:#a3aeaa;padding-left:14px;border-left:1px solid var(--line)}
+main{padding-top:4px}
+.summary{display:flex;align-items:center;gap:28px;flex-wrap:wrap;padding:10px 0 14px;border-bottom:1px solid var(--line)}
+.summary .kpis{display:flex;align-items:baseline;gap:26px;margin:0;padding:0;border:0;background:none;border-radius:0;flex-wrap:wrap}
+.summary .kpi{display:flex;align-items:baseline;gap:7px}
+.summary .kpi b{display:inline;font-size:20px;font-weight:650;letter-spacing:-.03em}
+.summary .kpi span{font-size:12px}
+.summary .kpi-note{order:-1;margin:0;padding:2px 7px;border-radius:6px;background:var(--soft);color:var(--muted);font-size:11px;font-weight:600;align-self:center}
+.summary .recheck{display:flex;align-items:center;gap:10px;margin-left:auto;padding:0;border:0;font-size:12px;color:var(--muted)}
+.summary .recheck[hidden]{display:none}
+.summary .recheck .line{width:120px;flex:none}
+.countries{margin-top:18px}
+.country-toolbar .ghost-link{font-size:12.5px;margin-right:6px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(max-width:900px){.topbar .updated{display:none}.summary .kpi-note{width:auto}.summary .kpis{gap:8px 20px}.topbar{flex-wrap:wrap;gap:10px 16px}.topbar .projects{margin-right:0}.topbar .power-wrap{margin-left:auto}.topbar .status{max-width:60vw}.summary .recheck{margin-left:0;width:100%}}
