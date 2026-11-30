@@ -104,8 +104,18 @@ export async function collectMapPage(db,scan=scanMap) {
       schedule.run(...key,job.area,result.status,due,now,result.first,result.count,result.passes,reason);
       if (!job.area) db.prepare(`insert or replace into bing_map_queries(ags,kind,term,due,checked,found,error) values(?,?,?,?,?,?,?)`)
         .run(...key,due,now,result.count,reason);
-      if (job.area || result.count>=18 || result.status==='limited')
+      if (job.area || result.count>=18 || result.status==='limited') {
+        if (!job.area) {
+          // Existing catalogues can cover districts absent from the first Bing view.
+          const known=db.prepare(`select distinct json_extract(address,'$.postcode') postcode,
+            json_extract(address,'$.locality') locality from overture_sites where ags=? and eligible=1 and address is not null`).all(job.ags);
+          for (const {postcode,locality} of known) {
+            const area=postalArea(postcode+' '+locality,job.country,job.name);
+            if (area) areas.add(area);
+          }
+        }
         for (const area of areas) addArea.run(...key,area);
+      }
       db.exec('commit');
     } catch(error) {db.exec('rollback');throw error;}
   });

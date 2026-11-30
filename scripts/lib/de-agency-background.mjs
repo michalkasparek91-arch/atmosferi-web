@@ -4,6 +4,7 @@ import { claimJobs, control, currentMunicipality, finishJobs, openPlan, recordIm
 import { openAdminImporter } from './business-lead-admin.mjs';
 import { hasPairedDevice, openDeviceImporter } from './pc-lead-import.mjs';
 import { overturePage } from './overture-agencies.mjs';
+import {leadFromRow} from './lead-index.mjs';
 import { openContactCache } from './contact-page-cache.mjs';
 
 const pending = join(workDir, 'pending');
@@ -85,11 +86,13 @@ export async function openBackgroundRun(searchBudget = backgroundSearchBudget, {
       const groups=new Map();
       for(const [index,row] of rows.entries()){
         const job=origins[index];
-        if(!groups.has(job)) groups.set(job,[]);
-        groups.get(job).push(row);
+        const source=leadFromRow(row,'',job.term).source;
+        const key=JSON.stringify([job.ags,job.kind,job.term,source]);
+        if(!groups.has(key)) groups.set(key,{job,group:[]});
+        groups.get(key).group.push(row);
       }
       const link=db.prepare('insert into import_batch_terms(batch,ags,kind,term,submitted) values(?,?,?,?,?)');
-      for(const [job,group] of groups){
+      for(const {job,group} of groups.values()){
         const batches=await queueBackgroundRows(group);
         batches.forEach((batch,i)=>link.run(batch,job.ags,job.kind,job.term,Math.min(importSize,group.length-i*importSize)));
       }

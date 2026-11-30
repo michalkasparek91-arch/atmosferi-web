@@ -243,7 +243,7 @@ export function robotsAllows(text, path) {
   return matches[0]?.allow ?? true;
 }
 
-async function readPage(url, robots, audit, cache) {
+export async function readPage(url, robots, audit, cache) {
   for (let redirects = 0; url && redirects <= 4; redirects++) {
     try {
       if (robots) {
