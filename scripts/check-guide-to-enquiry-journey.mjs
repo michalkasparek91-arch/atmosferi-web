@@ -126,6 +126,24 @@ assert.equal(new URL(fromWebsites[0],host).searchParams.get('from'),'web');
 assert.equal(new URL(fromWebsites[1],host).searchParams.get('via'),'guide_technical');
 assert.equal(fromWebsites[2],'index.html#services','unrelated home link untouched');
 
+// Localized commercial paths must keep editorial attribution and the correct form preset.
+const localizedTargets = [
+  ['nettsider-for-arkitekter.html', 'nb'],
+  ['web-pro-developersky-projekt.html', 'cs']
+];
+for (const [file, lang] of localizedTargets) {
+  assert(read(file).includes('src="assets/site.js"'), file + ': attribution script loaded');
+  const fromLocalHub = simulate('/services.html?via=guide_digital', [site, bridge], 'Service', [file]);
+  assert.equal(new URL(fromLocalHub[0],host).searchParams.get('via'), 'guide_digital', file + ': hub attribution');
+  const fromArticle = simulate('/prepare-architecture-projects-for-website.html', [site], 'Article', [file]);
+  assert.equal(new URL(fromArticle[0],host).searchParams.get('via'), 'guide_digital', file + ': direct article attribution');
+  const localBrief = simulate(fromLocalHub[0], [site], 'Service', ['start.html?lang='+lang+'&from=web']);
+  assert.equal(new URL(localBrief[0],host).searchParams.get('via'), 'guide_digital');
+  assert.equal(new URL(localBrief[0],host).searchParams.get('lang'), lang);
+  assert.equal(new URL(localBrief[0],host).searchParams.get('from'), 'web');
+}
+assert(read('services.html').includes('href="interactive-floor-plan-design-real-estate.html"'), 'floor plan commercial service discoverable from service hub');
+
 // Hub category links use the same code. Invalid or PII-like values never propagate.
 const fromCategory = simulate('/services.html?via=guides_visualisation',[site,bridge],'Service',
   ['architectural-visualisation-services-for-architects.html', 'start.html?lang=de']);

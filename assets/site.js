@@ -131,7 +131,7 @@
     var currentFile = location.pathname.split('/').pop();
     var via = referralCode() || (editorialArticleCache ? articleTopic(currentFile) : '');
     var commercial = new Set([
-      'websites-for-architects.html', 'weby-pro-architekty.html', 'webdesign-fuer-architekten.html',
+      'websites-for-architects.html', 'weby-pro-architekty.html', 'webdesign-fuer-architekten.html', 'nettsider-for-arkitekter.html',
       'architectural-visualisation-services-for-architects.html',
       'architektonicke-vizualizace-pro-architekty.html',
       'architekturvisualisierung-fuer-architekten.html',

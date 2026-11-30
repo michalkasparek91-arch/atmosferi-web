@@ -9,12 +9,12 @@
     'services.html', 'pricing.html', 'websites.html',
     'start.html', 'contact.html',
     'websites-for-architects.html', 'weby-pro-architekty.html',
-    'webdesign-fuer-architekten.html',
+    'webdesign-fuer-architekten.html', 'nettsider-for-arkitekter.html',
     'architectural-visualisation-services-for-architects.html',
     'architektonicke-vizualizace-pro-architekty.html',
     'architekturvisualisierung-fuer-architekten.html',
     'property-development-websites-and-visualisations.html',
-    'projektwebsite-bautraeger-3d-visualisierung.html',
+    'projektwebsite-bautraeger-3d-visualisierung.html', 'web-pro-developersky-projekt.html',
     'interactive-floor-plan-design-real-estate.html'
   ]);
 
