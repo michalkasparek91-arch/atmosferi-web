@@ -8,21 +8,30 @@ const bridge = read('assets/seo-referral-hubs.js');
 const host = 'https://www.atmosferi.com';
 
 // Test the exact pages that previously dropped the source after leaving a guide.
-for (const page of ['services.html', 'pricing.html', 'websites.html']) {
+const bridgeVersions = [];
+for (const page of ['services.html', 'pricing.html', 'websites.html', 'films.html']) {
   const html = read(page);
-  assert(html.includes('src="assets/seo-referral-hubs.js?v=20261130"'),
-    page + ': hub bridge must load on the real published HTML');
+  const bridgeTags = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"[^>]*>/g)]
+    .map(match => match[1]).filter(href => href.startsWith('assets/seo-referral-hubs.js?v='));
+  assert.equal(bridgeTags.length, 1, page + ': a single versioned referral bridge must load');
+  bridgeVersions.push(bridgeTags[0]);
   assert.equal((html.match(/seo-referral-hubs\.js/g) || []).length, 1,
     page + ': bridge should load only once');
   assert(html.includes('<link rel="canonical" href="' + host + '/' + page + '">'),
     page + ': canonical must stay clean and free of tracking codes');
 }
+assert.equal(new Set(bridgeVersions).size, 1, 'Hubs must load the same referral bridge revision');
 assert(read('architectural-rendering-glazing-reflection-transparency-review.html').includes('src="assets/site.js"'),
   'specialist article must load existing referral code');
 assert(read('architectural-visualisation-services-for-architects.html').includes('src="assets/site.js"'),
   'rendering landing must load existing referral code');
-assert(read('contact.html').includes('src="assets/site.js?v=20261101-forms"'),
-  'contact form must retain the origin code');
+// The script cache version changes whenever forms are updated. The contract is
+// the real attribution transport, not an obsolete query-string revision.
+const contactHtml = read('contact.html');
+assert(/<script\b[^>]*\bsrc="assets\/site\.js(?:\?v=[^"]+)?"[^>]*><\/script>/.test(contactHtml),
+  'contact form must load the first-party site attribution script');
+assert(site.includes('via: referralCode() || undefined'),
+  'contact form must retain its allowlisted guide origin on submission');
 assert(read('start.html').includes('via: via || undefined'),
   'brief form must retain only the coarse source on submission');
 assert(site.includes('via: referralCode() || undefined'), 'contact form attaches coarse source only on submission');
@@ -116,6 +125,49 @@ assert.equal(new URL(fromWebsites[0],host).searchParams.get('via'),'guide_techni
 assert.equal(new URL(fromWebsites[0],host).searchParams.get('from'),'web');
 assert.equal(new URL(fromWebsites[1],host).searchParams.get('via'),'guide_technical');
 assert.equal(fromWebsites[2],'index.html#services','unrelated home link untouched');
+
+// Localized commercial paths must keep editorial attribution and the correct form preset.
+const localizedTargets = [
+  ['nettsider-for-arkitekter.html', 'nb'],
+  ['web-pro-developersky-projekt.html', 'cs']
+];
+for (const [file, lang] of localizedTargets) {
+  assert(read(file).includes('src="assets/site.js"'), file + ': attribution script loaded');
+  const fromLocalHub = simulate('/services.html?via=guide_digital', [site, bridge], 'Service', [file]);
+  assert.equal(new URL(fromLocalHub[0],host).searchParams.get('via'), 'guide_digital', file + ': hub attribution');
+  const fromArticle = simulate('/prepare-architecture-projects-for-website.html', [site], 'Article', [file]);
+  assert.equal(new URL(fromArticle[0],host).searchParams.get('via'), 'guide_digital', file + ': direct article attribution');
+  const localBrief = simulate(fromLocalHub[0], [site], 'Service', ['start.html?lang='+lang+'&from=web']);
+  assert.equal(new URL(localBrief[0],host).searchParams.get('via'), 'guide_digital');
+  assert.equal(new URL(localBrief[0],host).searchParams.get('lang'), lang);
+  assert.equal(new URL(localBrief[0],host).searchParams.get('from'), 'web');
+}
+assert(read('services.html').includes('href="interactive-floor-plan-design-real-estate.html"'), 'floor plan commercial service discoverable from service hub');
+
+// Film / tour guides have a static commercial path and explicit film preset.
+for (const [file, topic] of [
+  ['architectural-animation-brief-shot-list-checklist.html', 'guide_visualisation'],
+  ['architectural-360-virtual-tour-mobile-qa-checklist.html', 'guide_visualisation'],
+  ['architectural-film-website-playback-accessibility-qa.html', 'guide_digital']
+]) {
+  const page = read(file);
+  assert(page.includes('src="assets/site.js"'), file + ': attribution script loaded');
+  assert(/href="films\.html(?:#tour360)?"/.test(page), file + ': direct service link');
+  assert(page.includes('href="start.html?from=film"'), file + ': relevant brief');
+  const links = simulate('/'+file, [site], 'Article', ['films.html#tour360','start.html?from=film']);
+  assert.equal(new URL(links[0],host).searchParams.get('via'),topic);
+  assert.equal(new URL(links[0],host).hash,'#tour360');
+  assert.equal(new URL(links[1],host).searchParams.get('from'),'film');
+  assert.equal(new URL(links[1],host).searchParams.get('via'),topic);
+  const brief = simulate(links[0], [bridge], 'Service', ['start.html?from=film&lang=de']);
+  const url = new URL(brief[0],host);
+  assert.equal(url.searchParams.get('via'),topic);
+  assert.equal(url.searchParams.get('lang'),'de');
+  assert.equal(url.searchParams.get('from'),'film');
+}
+assert(read('services.html').includes('href="films.html"'), 'films accessible from services');
+const filmHub = simulate('/pricing.html?via=guide_visualisation',[bridge],'WebPage',['films.html']);
+assert.equal(new URL(filmHub[0],host).searchParams.get('via'),'guide_visualisation');
 
 // Hub category links use the same code. Invalid or PII-like values never propagate.
 const fromCategory = simulate('/services.html?via=guides_visualisation',[site,bridge],'Service',

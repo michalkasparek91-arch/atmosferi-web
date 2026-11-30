@@ -61,6 +61,13 @@ Deno.serve(async req => {
   const budgetLabel = clean(body.budget, 90);
   const timeline = clean(body.timeline, 110);
   const startedAt = Number(body.started_at || 0);
+  // A random UUID is generated once per enquiry and reused on uncertain retries.
+  const rawId = body.submission_id;
+  const submissionId = rawId === undefined || rawId === null ? null :
+    typeof rawId === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(rawId)
+      ? rawId.toLowerCase() : "invalid";
+  if (submissionId === "invalid") return reply(origin, 400, { error: "invalid_submission_id" });
   if (!emailOk(email)) return reply(origin, 422, { error: "invalid_email" });
   if (message.length < 10) return reply(origin, 422, { error: "message_too_short" });
   if (startedAt && (Date.now() - startedAt < 1600 || startedAt > Date.now() + 30000)) {
@@ -73,6 +80,28 @@ Deno.serve(async req => {
     req.headers.get("x-forwarded-for")?.split(",")[0] || "unknown").trim().slice(0, 90);
   const ipHash = await hashIP(ip);
   try {
+    async function replayResponse() {
+      if (!submissionId) return null;
+      const { data: previous, error: previousError } = await db.from("project_briefs")
+        .select("id,email,name,summary,source,status")
+        .eq("submission_id", submissionId).maybeSingle();
+      if (previousError) throw Error("replay_lookup_failed");
+      if (!previous) return null;
+      // Changing details under the same ID is not a replay of the same enquiry.
+      if (previous.email !== email || previous.name !== (name || null) ||
+          previous.summary !== message || previous.source !== source) {
+        return reply(origin, 409, { error: "request_conflict" });
+      }
+      if (previous.status === "notification_failed") {
+        return reply(origin, 503, {
+          error: "notification_unavailable", saved: true, reference: previous.id
+        });
+      }
+      return reply(origin, 200, { ok: true, reference: previous.id, replayed: true });
+    }
+    // A replay must not consume a new spam quota or send another email.
+    const replay = await replayResponse();
+    if (replay) return replay;
     const hourAgo = new Date(Date.now() - 3600_000).toISOString();
     const dayAgo = new Date(Date.now() - 24 * 3600_000).toISOString();
     const [ipResult, emailResult] = await Promise.all([
@@ -103,8 +132,14 @@ Deno.serve(async req => {
     const record = {
       mode, name: name || null, email, budget, timeline: timeline || null,
       summary: message, details, source, status: "new",
+      ...(submissionId ? { submission_id: submissionId } : {}),
     };
     const { data, error } = await db.from("project_briefs").insert(record).select("id").single();
+    if (error?.code === "23505" && submissionId) {
+      // Concurrent retries can both pass the first lookup. Unique index wins.
+      const concurrent = await replayResponse();
+      if (concurrent) return concurrent;
+    }
     if (error || !data?.id) throw Error("database_insert_failed");
 
     // Store first. Only claim delivery after Brevo has acknowledged the notification.

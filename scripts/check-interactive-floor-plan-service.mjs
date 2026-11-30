@@ -16,7 +16,11 @@ assert(html.includes('href="apartment-floor-plan-publication-qa.html"'), 'plan p
 assert(fs.readFileSync('interactive-floor-plans-property-development-website.html','utf8').includes('Atmosferi interactive floor plan design and development service'), 'accurate commercial incoming anchor');
 
 assert.match(html,/<meta name="description" content="Interactive floor plan design service for real estate developers/);
-assert(html.includes('<link rel="stylesheet" href="assets/seo-services.css?v=20261120-r">'), 'uses shared responsive brand');
+assert([...html.matchAll(/<link\b[^>]*\brel="stylesheet"[^>]*\bhref="([^"]+)"[^>]*>/g)]
+  .some(m=>m[1].startsWith("assets/seo-services.css?v=")),
+  "The service landing must load the shared, versioned responsive CSS");
+assert(fs.readFileSync("assets/seo-services.css","utf8").includes("@media"),
+  "The shared service CSS must keep its responsive breakpoints");
 const ld=html.match(/<script type="application\/ld\+json">([\s\S]+?)<\/script>/);
 assert(ld,'JSON-LD exists');
 const schema=JSON.parse(ld[1]);

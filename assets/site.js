@@ -131,7 +131,7 @@
     var currentFile = location.pathname.split('/').pop();
     var via = referralCode() || (editorialArticleCache ? articleTopic(currentFile) : '');
     var commercial = new Set([
-      'websites-for-architects.html', 'weby-pro-architekty.html', 'webdesign-fuer-architekten.html',
+      'websites-for-architects.html', 'weby-pro-architekty.html', 'webdesign-fuer-architekten.html', 'nettsider-for-arkitekter.html',
       'architectural-visualisation-services-for-architects.html',
       'architektonicke-vizualizace-pro-architekty.html',
       'architekturvisualisierung-fuer-architekten.html',
@@ -146,8 +146,8 @@
       'architekturvisualisierung-fuer-architekten.html'
     ]);
     // Editorial visitors may choose a general hub before a specific service.
-    // Carry only the allowlisted coarse source through these three hubs.
-    var hubs = new Set(['services.html', 'pricing.html', 'websites.html']);
+    // Carry only the allowlisted coarse source through these service hubs.
+    var hubs = new Set(['services.html', 'pricing.html', 'websites.html', 'films.html']);
     document.querySelectorAll('a[href]').forEach(function (link) {
       var href = link.getAttribute('href');
       if (!href || href.startsWith('#') || href.startsWith('mailto:') || href.startsWith('tel:')) return;
@@ -178,6 +178,8 @@
     var startedAt = Date.now();
     var busy = false;
     var alreadySaved = false;
+    var submissionId = typeof AtmosferiInquiry.requestId === 'function'
+      ? AtmosferiInquiry.requestId() : null;
 
     form.addEventListener('submit', async function (e) {
       e.preventDefault();
@@ -197,7 +199,7 @@
       var visualSelected = !!form.querySelector('[data-choice-group="project-type"] .choice[data-service="viz"][aria-pressed="true"]');
       var from = new URLSearchParams(location.search).get('from') || '';
       var payload = {
-        source: contactEnquirySource(visualSelected, !!projectType, from), name: form.querySelector('#c-name').value.trim(),
+        source: contactEnquirySource(visualSelected, !!projectType, from), submission_id: submissionId || undefined, name: form.querySelector('#c-name').value.trim(),
         email: address, message: msg, project_type: projectType,
         budget: '', website: form.querySelector('[name="website"]').value,
         started_at: startedAt,
@@ -210,6 +212,10 @@
         form.reset();
         form.querySelectorAll('.choice[aria-pressed="true"]').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
         form.querySelectorAll('input[type="hidden"]').forEach(function (input) { input.value = ''; });
+        // This form remains usable after success. A new enquiry needs a new
+        // UUID; only retries of the same unfinished submission reuse the old one.
+        submissionId = typeof AtmosferiInquiry.requestId === 'function'
+          ? AtmosferiInquiry.requestId() : null;
         startedAt = Date.now();
       } catch (err) {
         // A saved enquiry with a failed email notification must not be sent twice.

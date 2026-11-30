@@ -6,11 +6,16 @@ const filmPage = fs.readFileSync("films.html","utf8");
 const startPage = fs.readFileSync("start.html","utf8");
 const langScript = fs.readFileSync("assets/i18n.js","utf8");
 const target = 'href="start.html?from=film"';
+const languageScriptVersions = [];
 for (const file of ["index.html","films.html","work.html","pricing.html","websites.html","start.html"]) {
   const page=fs.readFileSync(file,"utf8");
-  assert(page.includes('src="assets/i18n.js?v=20261130-enquiry-lang"'),
-    file+": versioned language script must refresh after the enquiry-link fix");
+  const scripts=[...page.matchAll(/<script\b[^>]*\bsrc="([^"]+)"[^>]*>/g)]
+    .map(match=>match[1]).filter(url=>url.startsWith("assets/i18n.js?v="));
+  assert.equal(scripts.length,1,file+": must load exactly one versioned language script");
+  languageScriptVersions.push(scripts[0]);
 }
+assert.equal(new Set(languageScriptVersions).size,1,
+  "Every primary page must load the same translated enquiry-link version");
 
 assert.equal(filmPage.split(target).length-1,3,"All film-page CTAs must preselect film");
 assert(!filmPage.includes('href="start.html?from=viz"'),"Do not offer the wrong service from the film page");

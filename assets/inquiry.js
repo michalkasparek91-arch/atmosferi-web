@@ -14,6 +14,11 @@
     return strings[lang] ? lang : 'en';
   }
   function t(key) { return strings[language()][key] || strings.en[key]; }
+  function requestId() {
+    // Random, per-form, and never written to browser storage.
+    return window.crypto && typeof window.crypto.randomUUID === 'function'
+      ? window.crypto.randomUUID() : null;
+  }
   async function send(payload) {
     var response, data;
     try {
@@ -38,5 +43,5 @@
     }
     return data;
   }
-  window.AtmosferiInquiry = { send: send, t: t };
+  window.AtmosferiInquiry = { send: send, t: t, requestId: requestId };
 })();

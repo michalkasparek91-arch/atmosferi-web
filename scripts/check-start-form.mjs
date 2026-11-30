@@ -20,7 +20,11 @@ assert(s.includes('Pricing card: " + pricingPackage')&&s.includes('AtmosferiInqu
 const nb=fs.readFileSync('assets/start-i18n-nb.js','utf8');
 const coreI18n=fs.readFileSync('assets/i18n.js','utf8');
 const inquiry=fs.readFileSync('assets/inquiry.js','utf8');
-assert(s.includes('src="assets/start-i18n-nb.js?v=20261130-1"'), 'Norwegian form dictionary must load before main i18n');
+const formScripts=[...s.matchAll(/<script\b[^>]*\bsrc="([^"]+)"[^>]*>/g)].map(m=>m[1]);
+const norwegianIndex=formScripts.findIndex(url=>url.startsWith('assets/start-i18n-nb.js?v='));
+const i18nIndex=formScripts.findIndex(url=>url.startsWith('assets/i18n.js?v='));
+assert(norwegianIndex >= 0 && i18nIndex > norwegianIndex,
+ 'Norwegian form dictionary must load once before the shared language logic');
 assert(coreI18n.includes('nb: "NO"') && coreI18n.includes('nb: "Norsk bokmål"'), 'Norsk switcher must be recognizable');
 const dictWindow={};
 new Function('window',fs.readFileSync('assets/start-i18n.js','utf8'))(dictWindow);

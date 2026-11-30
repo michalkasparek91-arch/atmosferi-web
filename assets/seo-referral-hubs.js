@@ -4,17 +4,17 @@
 (function () {
   'use strict';
   var ALLOWED = /^(guide_(article|digital|visualisation|development|technical)|guides_(hub|digital|visualisation|development|technical))$/;
-  var hubPages = new Set(['services.html', 'pricing.html', 'websites.html']);
+  var hubPages = new Set(['services.html', 'pricing.html', 'websites.html', 'films.html']);
   var destinations = new Set([
-    'services.html', 'pricing.html', 'websites.html',
+    'services.html', 'pricing.html', 'websites.html', 'films.html',
     'start.html', 'contact.html',
     'websites-for-architects.html', 'weby-pro-architekty.html',
-    'webdesign-fuer-architekten.html',
+    'webdesign-fuer-architekten.html', 'nettsider-for-arkitekter.html',
     'architectural-visualisation-services-for-architects.html',
     'architektonicke-vizualizace-pro-architekty.html',
     'architekturvisualisierung-fuer-architekten.html',
     'property-development-websites-and-visualisations.html',
-    'projektwebsite-bautraeger-3d-visualisierung.html',
+    'projektwebsite-bautraeger-3d-visualisierung.html', 'web-pro-developersky-projekt.html',
     'interactive-floor-plan-design-real-estate.html'
   ]);
 
