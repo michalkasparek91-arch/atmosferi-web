@@ -13,16 +13,18 @@ const generator=read('scripts/build-guides.mjs');
 const url=origin+'/'+articleFile;
 
 assert(article.includes('<html lang="cs">'),'article needs Czech language');
-assert.equal((article.match(/<h1(?:\\s|>)/gi)||[]).length,1,'article needs exactly one H1');
+assert.equal(article.split('<h1').length-1,1,'article needs exactly one H1');
 assert(article.includes('<link rel="canonical" href="'+url+'">'),'self canonical URL');
 assert(/<meta name="robots" content="index, follow/.test(article),'indexable Article');
 assert(article.includes('<meta property="og:url" content="'+url+'">'),'matching OG URL');
 assert(article.includes('<meta name="description"'),'description');
 assert(article.includes('name="viewport"'),'mobile viewport');
 
-const match=article.match(/<script type="application\\/ld\\+json">([\\s\\S]*?)<\\/script>/);
-assert(match,'structured data exists');
-const graph=JSON.parse(match[1])['@graph'];
+const jsonStartTag='<script type="application/ld+json">';
+const jsonStart=article.indexOf(jsonStartTag);
+const jsonEnd=article.indexOf('</script>',jsonStart);
+assert(jsonStart>=0 && jsonEnd>jsonStart,'structured data exists');
+const graph=JSON.parse(article.slice(jsonStart+jsonStartTag.length,jsonEnd))['@graph'];
 assert(graph.some(node=>node['@type']==='WebPage'&&node.url===url&&node.inLanguage==='cs'),'WebPage entity');
 assert(graph.some(node=>node['@type']==='Article'&&node.inLanguage==='cs'&&node.datePublished==='2026-11-30'&&node.dateModified==='2026-11-30'&&node.mainEntityOfPage['@id']===url+'#webpage'),'Article entity and verified date');
 
@@ -39,14 +41,16 @@ assert(article.includes('start.html?lang=cs&amp;from=web'),'correct Czech enquir
 assert(article.includes('není samozřejmou')||article.includes('samostatný požadavek'),'do not promise a generic CRM integration');
 for(const [,ref] of article.matchAll(/(?:href|src)="([^"]+)"/g)){
   if(/^(?:https?:|mailto:|#)/.test(ref)) continue;
-  const local=ref.replace(/^\\//,'').split(/[?#]/)[0];
+  const local=(ref.startsWith('/')?ref.slice(1):ref).split(/[?#]/)[0];
   assert(fs.existsSync(local),articleFile+': broken local link '+local);
 }
 assert(sitemap.includes('<loc>'+url+'</loc>'),'canonical URL must appear in sitemap');
-assert.equal((sitemap.match(new RegExp('<loc>'+url.replaceAll('.', '\\\\.')+'<\\/loc>','g'))||[]).length,1,'single sitemap location');
+assert.equal(sitemap.split('<loc>'+url+'</loc>').length-1,1,'single sitemap location');
 assert(hub.includes('href="'+articleFile+'"'),'guide directory must include Czech article');
-assert.equal((hub.match(new RegExp('href="'+articleFile+'"','g'))||[]).length,1,'guide directory must include it exactly once');
-const developerSection=hub.match(/id="development" data-guide-section[\\s\\S]*?(?=<section class="guidehub-section|<div class="guidehub-no-results|<section class="guidehub-cta)/)?.[0];
+assert.equal(hub.split('href="'+articleFile+'"').length-1,1,'guide directory must include it exactly once');
+const devStart=hub.indexOf('id="development" data-guide-section');
+const devEnd=hub.indexOf('<section class="guidehub-section',devStart+1);
+const developerSection=devStart>=0?hub.slice(devStart,devEnd>devStart?devEnd:undefined):'';
 assert(developerSection&&developerSection.includes('href="'+articleFile+'"'),'Czech developer article must be in development section');
 assert(generator.includes('public-consultation|developersk/'),'guide generator must keep Czech developer posts in development category');
 assert(hub.includes('167 articles across four disciplines.'),'archive count updated');
