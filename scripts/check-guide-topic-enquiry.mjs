@@ -125,12 +125,14 @@ for(const existing of ['guide_article','guides_hub','guides_digital',
 // No referrer tracking, arbitrary query code, external link mutation or invented source.
 const invalid=simulate('/services.html?via=user%40example.com',['site','bridge'],[],
   ['start.html','https://outside.example/contact.html','mailto:info@atmosferi.com','#service']);
-assert.equal(invalid[0],'start.html');
+assert.equal(invalid[0],'/start.html');
+assert(!invalid[0].includes('via='), 'invalid source must never be attached');
 assert.equal(invalid[1],'https://outside.example/contact.html');
 assert.equal(invalid[2],'mailto:info@atmosferi.com');
 assert.equal(invalid[3],'#service');
 const ordinary=simulate('/services.html',['site','bridge'],[],['start.html']);
-assert.equal(ordinary[0],'start.html','non-editorial lead must not be tagged');
+assert.equal(ordinary[0],'/start.html','non-editorial link may be normalized but must remain untagged');
+assert(!ordinary[0].includes('via='), 'non-editorial lead must not acquire an origin');
 
 console.log('Article-topic enquiry attribution OK: '+all.size+
   ' real published Articles classified identically to the four guide archive categories; multi-hop forms, old codes, locale and privacy validated.');
