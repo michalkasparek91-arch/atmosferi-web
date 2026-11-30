@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 const origin='https://www.atmosferi.com';
-const pages=new Map([['en','websites-for-architects.html'],['cs','weby-pro-architekty.html'],['de','webdesign-fuer-architekten.html'],['nb','nettsider-for-arkitekter.html']]);
+const pages=new Map([['en','websites-for-architects.html'],['cs','weby-pro-architekty.html'],['de','webdesign-fuer-architekten.html'],['nb','nettsider-for-arkitekter.html'],['fr','creation-site-web-pour-architectes.html']]);
 for(const [lang,file] of pages){
  const h=fs.readFileSync(file,'utf8');
  assert(h.includes(`<html lang="${lang}">`),`${file}: language`);
@@ -17,14 +17,14 @@ for(const [lang,file] of pages){
   if(/^(?:https?:|mailto:)/.test(href))continue;
   assert(fs.existsSync(href.replace(/^\//,'')),`${file}: broken local asset/link ${href}`);
  }
- const enquiryHref=['cs','de','nb'].includes(lang)?`start.html?lang=${lang}&amp;from=web`:'start.html?from=web';
+ const enquiryHref=['cs','de','nb','fr'].includes(lang)?`start.html?lang=${lang}&amp;from=web`:'start.html?from=web';
  assert.equal(h.split('href="'+enquiryHref+'"').length-1,3,
    file+': header, hero and final CTA should open the website enquiry with the correct language and category');
  assert(h.includes('<div class="seo-cta__actions"><a class="arrow-link" href="'+enquiryHref+'"'),
    file+': closing CTA must lead to the brief form');
  assert(h.includes('class="seo-cta__email" href="mailto:info@atmosferi.com"'),
    file+': retain a direct email alternative');
- const starterPrices={en:'€2,400',cs:'2 400 €',de:'2.400 €',nb:'2 400 €'};
+ const starterPrices={en:'€2,400',cs:'2 400 €',de:'2.400 €',nb:'2 400 €',fr:'2 400 €'};
  assert(h.includes(starterPrices[lang]),file+': low-price compact portfolio needs visibility in FAQ');
  assert(!/€8,900|€4,900|8 900 €|4 900 €|8.900 €|4.900 €/.test(h),
    file+': stale high website package prices should not appear');

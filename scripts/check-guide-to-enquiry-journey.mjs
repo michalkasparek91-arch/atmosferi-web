@@ -129,6 +129,7 @@ assert.equal(fromWebsites[2],'index.html#services','unrelated home link untouche
 // Localized commercial paths must keep editorial attribution and the correct form preset.
 const localizedTargets = [
   ['nettsider-for-arkitekter.html', 'nb'],
+  ['creation-site-web-pour-architectes.html', 'fr'],
   ['web-pro-developersky-projekt.html', 'cs']
 ];
 for (const [file, lang] of localizedTargets) {

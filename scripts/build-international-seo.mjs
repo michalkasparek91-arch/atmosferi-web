@@ -9,6 +9,7 @@ const visualisationLinks = {
   cs: 'architektonicke-vizualizace-pro-architekty.html',
   de: 'architekturvisualisierung-fuer-architekten.html',
   nb: 'arkitekturvisualisering-for-arkitekter.html',
+  fr: 'visualisation-architecturale-pour-architectes.html',
 };
 const pages = [
   {
@@ -96,6 +97,87 @@ const pages = [
     questions:[['Kan dere fornye en eksisterende arkitektnettside?','Ja. Vi begynner med prosjektarkivet, sidestrukturen og dagens presentasjon. Egnet materiale kan brukes videre. Omfanget avtales før arbeidet starter.'],['Kan nettsiden ha flere språk?','Ja. Vi kan planlegge egne språkadresser, oversatt innhold og lenker mellom språkene. Oppgaven avklarer hvilke språk som trengs, og hvem som leverer eller kontrollerer oversettelsene.'],['Lager dere også arkitekturvisualiseringer?','Ja. Visualiseringer, arkitekturfilmer og 360°-visninger kan inngå der de forklarer prosjektet. De kan også bestilles som et eget oppdrag. Se <a href="arkitekturvisualisering-for-arkitekter.html">arkitekturvisualisering for arkitekter</a>.'],['Hva koster en nettside for et arkitektkontor?','En kompakt arkitektportefølje starter fra 2 400 € ekskl. mva. Større kontornettsider og eiendomsprosjekter prises individuelt ut fra sidetyper, prosjektinnhold, språk, publiseringsløsning og eventuelle visualiseringer.']],
     cta:'La oss snakke om nettsiden deres.',ctaText:'Send dagens nettside, noen prosjekter og hva dere ønsker å endre.',email:'Diskuter et prosjekt',nav:['Prosjekter','Tjenester','Priser','Studio','Kontakt'],languages:'Les denne siden på',
   },
+  {
+  "lang": "fr",
+  "file": "creation-site-web-pour-architectes.html",
+  "locale": "fr_FR",
+  "label": "Français",
+  "title": "Création de site web pour architectes et agences d’architecture | Atmosferi",
+  "description": "Création de sites internet pour architectes, agences d’architecture et promoteurs en France et en Suisse romande. Design sur mesure, portfolios, SEO et visualisation 3D.",
+  "eyebrow": "Architecture · Webdesign · Visualisation",
+  "heading": "Création de sites web pour architectes.",
+  "intro": "Votre architecture mérite un site qui transmet aussi les idées derrière chaque projet. Je conçois et développe des sites internet pour les architectes indépendants, les agences d’architecture et les promoteurs immobiliers. Une présentation précise, une navigation claire et une place centrale pour les images, les plans et les projets.",
+  "author": "Je suis Michal Kašpárek, architecte et fondateur d’Atmosferi. Plus de dix ans d’expérience en visualisation architecturale nourrissent mon travail de conception et de développement web. Vous échangez directement avec la personne qui réalise votre site.",
+  "audience": "Un portfolio, une agence ou un programme immobilier.",
+  "cards": [
+    [
+      "Portfolio d’architecte",
+      "Une sélection de projets, des pages détaillées et une hiérarchie visuelle qui laisse respirer les photographies. Les plans, le lieu, le programme, l’état du projet et les crédits permettent de comprendre chaque réalisation."
+    ],
+    [
+      "Site internet d’agence d’architecture",
+      "Présentez vos compétences, votre équipe et votre démarche en relation avec vos projets. Les maîtres d’ouvrage doivent pouvoir identifier vos domaines d’intervention et savoir comment vous contacter."
+    ],
+    [
+      "Site web pour promoteur immobilier",
+      "Présentez un programme résidentiel avant sa construction : perspectives, plans, localisation et typologies. La disponibilité des logements, la sélection interactive et les demandes de renseignements peuvent faire partie du périmètre. Chaque fonctionnalité est définie dans le devis."
+    ]
+  ],
+  "deliver": "Design, développement et images architecturales.",
+  "deliverText": "La mission peut inclure l’arborescence, la direction artistique, le développement responsive, la mise en forme des projets et les outils de mise à jour. Je travaille à partir de vos photographies et documents ou réalise de nouvelles perspectives 3D, des films et des visites virtuelles lorsque le projet le justifie. Les prestations sont définies selon vos besoins.",
+  "process": "Comment se déroule le projet.",
+  "steps": [
+    [
+      "01 · Brief et contenus",
+      "Nous examinons le site existant, les projets, les publics et les demandes que vous souhaitez recevoir. Nous définissons les pages nécessaires, les contenus manquants et les priorités."
+    ],
+    [
+      "02 · Conception et développement",
+      "Après validation de la direction visuelle, je développe le site autour de vos projets. L’affichage mobile, la lisibilité des plans, la typographie, les interactions et le chargement des images sont étudiés ensemble."
+    ],
+    [
+      "03 · Mise en ligne et transmission",
+      "Avant publication, nous vérifions les pages, les liens, les formulaires et les principaux parcours mobiles. Le socle SEO inclut les titres, descriptions, pages de projets accessibles aux moteurs et descriptions d’images. La reprise des anciennes adresses est prévue en cas de refonte."
+    ]
+  ],
+  "remote": "Une collaboration à distance, en France et en Suisse romande.",
+  "remoteText": "Atmosferi travaille depuis la Tchéquie avec des agences et des maîtres d’ouvrage à l’international. Nous définissons dès le départ les langues du site et des échanges, les délais de validation ainsi que les contenus et fonctionnalités à livrer.",
+  "proof": "Découvrez la démarche.",
+  "proofText": "Le portfolio comprend des concepts de sites fonctionnels pour des agences fictives. Vous pouvez explorer leur design, leurs pages de projets et leurs interactions avant de définir votre propre brief.",
+  "work": "Explorer les concepts de sites",
+  "pricing": "Voir les tarifs et prestations",
+  "visuals": "Visualisation architecturale et rendu 3D",
+  "faq": "Questions avant de commencer.",
+  "questions": [
+    [
+      "Pouvez-vous refondre un site d’architecte existant ?",
+      "Oui. Nous examinons les contenus et la structure, puis définissons les éléments à conserver, les pages à réorganiser et les redirections nécessaires. Le périmètre est validé avant le développement."
+    ],
+    [
+      "Le site peut-il être multilingue ?",
+      "Oui. Nous pouvons prévoir des adresses distinctes, des contenus traduits et des liens entre les versions linguistiques. La fourniture et la validation des traductions sont convenues dans le brief."
+    ],
+    [
+      "Réalisez-vous également les perspectives 3D ?",
+      "Oui. Les <a href=\"visualisation-architecturale-pour-architectes.html\">visualisations architecturales</a>, les films et les visites virtuelles peuvent compléter le site ou faire l’objet d’une commande séparée."
+    ],
+    [
+      "Quel est le prix d’un site internet pour architecte ?",
+      "Un portfolio architectural compact commence à partir de 2 400 € hors taxes. Les sites d’agence plus complets et les programmes immobiliers font l’objet d’un devis selon les pages, les projets, les langues, la gestion des contenus et les éventuelles visualisations."
+    ]
+  ],
+  "cta": "Parlons de votre site web.",
+  "ctaText": "Envoyez-moi votre site actuel, quelques projets et les objectifs de votre nouvelle présentation.",
+  "email": "Discuter d’un projet",
+  "nav": [
+    "Projets",
+    "Services",
+    "Tarifs",
+    "Studio",
+    "Contact"
+  ],
+  "languages": "Lire cette page en"
+},
 ];
 // Service-page guidance belongs to this generator, not just its generated HTML.
 const serviceGuideSections = {
@@ -109,12 +191,12 @@ const languageLinks=p=>`<nav class="seo-languages" aria-label="${esc(p.languages
 const destinations=['work.html','services.html','pricing.html','studio.html','contact.html'];
 for(const p of pages){
  const url=`${origin}/${p.file}`;
- const langSuffix=['cs','de'].includes(p.lang)?`?lang=${p.lang}`:'';
- const enquiryHref=['cs','de','nb'].includes(p.lang)?`start.html?lang=${p.lang}&amp;from=web`:'start.html?from=web';
+ const langSuffix=['cs','de','fr'].includes(p.lang)?`?lang=${p.lang}`:'';
+ const enquiryHref=['cs','de','nb','fr'].includes(p.lang)?`start.html?lang=${p.lang}&amp;from=web`:'start.html?from=web';
  const links=p.nav.map((n,i)=>`<a class="navlink" href="${destinations[i]}${langSuffix}">${n}</a>`).join('');
  const schema={'@context':'https://schema.org','@graph':[
   {'@type':'WebPage','@id':`${url}#page`,url,name:p.title,description:p.description,inLanguage:p.lang,isPartOf:{'@id':`${origin}/#website`},about:{'@id':`${url}#service`}},
-  {'@type':'Service','@id':`${url}#service`,name:p.heading,serviceType:'Website design and development for architecture practices',url,provider:{'@type':'Organization','@id':`${origin}/#org`,name:'Atmosferi°',url:`${origin}/`,email:'info@atmosferi.com',address:{'@type':'PostalAddress',addressLocality:'Prague',addressCountry:'CZ'}},areaServed:'Worldwide'},
+  {'@type':'Service','@id':`${url}#service`,name:p.heading,serviceType:p.lang==='fr'?'Création de sites internet pour agences d’architecture':'Website design and development for architecture practices',url,provider:{'@type':'Organization','@id':`${origin}/#org`,name:'Atmosferi°',url:`${origin}/`,email:'info@atmosferi.com',address:{'@type':'PostalAddress',addressLocality:'Prague',addressCountry:'CZ'}},areaServed:'Worldwide'},
  ]};
  const html=`<!DOCTYPE html>
 <html lang="${p.lang}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">

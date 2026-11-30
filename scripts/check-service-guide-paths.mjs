@@ -120,7 +120,8 @@ const visualisationCluster = [
   ['websites-for-architects.html', 'architectural-visualisation-services-for-architects.html'],
   ['weby-pro-architekty.html', 'architektonicke-vizualizace-pro-architekty.html'],
   ['webdesign-fuer-architekten.html', 'architekturvisualisierung-fuer-architekten.html'],
-  ['nettsider-for-arkitekter.html', 'arkitekturvisualisering-for-arkitekter.html']
+  ['nettsider-for-arkitekter.html', 'arkitekturvisualisering-for-arkitekter.html'],
+  ['creation-site-web-pour-architectes.html', 'visualisation-architecturale-pour-architectes.html']
 ];
 for (const [source, target] of visualisationCluster) {
   const page = fs.readFileSync(source, 'utf8');

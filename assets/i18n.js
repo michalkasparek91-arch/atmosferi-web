@@ -151,7 +151,9 @@
       studio: {
         en: "websites-for-architects.html",
         cs: "weby-pro-architekty.html",
-        de: "webdesign-fuer-architekten.html"
+        de: "webdesign-fuer-architekten.html",
+        nb: "nettsider-for-arkitekter.html",
+        fr: "creation-site-web-pour-architectes.html"
       },
       development: {
         en: "property-development-websites-and-visualisations.html",
@@ -197,11 +199,12 @@
     });
     var guides = document.querySelector("[data-footer-guides]");
     if (guides) {
+      guides.hidden = lang === "fr";
+      guides.style.display = lang === "fr" ? "none" : "";
       guides.textContent = copy.guides;
       guides.setAttribute("href", "/guides?lang=" + lang);
     }
-    // French has no published French-language SEO cluster yet. Do not
-    // silently send a French visitor to English/Czech/German articles.
+    // French has service pages, but not a localized editorial directory yet.
     var nav = document.querySelector("[data-footer-guides-nav]");
     if (nav) {
       nav.hidden = !hasGuides;
