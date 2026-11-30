@@ -75,25 +75,19 @@ export default defineConfig(({ mode }) => {
       manifestFilename: "manifest.webmanifest",
 
       includeAssets: ["favicon.svg", "apple-touch-icon.png", "offline.html"],
+      // Admin is an isolated app. Never claim the public Atmosferi homepage.
       manifest: ({
-        gcm_sender_id: "103953800507",
-        name: "Zrobee - Kvalitní řemeslníci",
-        short_name: "Zrobee",
-        description: "Najděte kvalitní řemeslníky a profesionály pro všechny vaše potřeby.",
-        theme_color: "#a6d16f",
-        background_color: "#a6d16f",
+        name: "Atmosferi° Admin",
+        short_name: "Atmosferi°",
+        description: "Private administration for Atmosferi° projects and enquiries.",
+        theme_color: "#141414",
+        background_color: "#FAFAFA",
         display: "standalone",
-        orientation: "portrait",
-        scope: "/",
-        start_url: "/",
+        scope: "/admin/",
+        start_url: "/admin/",
         icons: [
-          { src: "/icons/icon-512x512.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
-          { src: "/icons/icon-desktop.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
-          { src: "/icons/badge-monochrome.svg", sizes: "any", type: "image/svg+xml", purpose: "monochrome" },
-          { src: "/icons/icon-maskable.svg", sizes: "any", type: "image/svg+xml", purpose: "maskable" },
-          { src: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-          { src: "/icons/icon-512x512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-          { src: "/icons/icon-1024x1024.png", sizes: "1024x1024", type: "image/png", purpose: "any" }
+          { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+          { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" }
         ]
       }) as any,
 

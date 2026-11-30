@@ -6,7 +6,7 @@ export const routeLabels = {
   unassigned: "Bez přiřazené cesty"
 };
 export const serviceLabels = {
-  web: "Webové projekty", viz: "Vizualizace", other: "Nezařazeno"
+  web: "Webové projekty", viz: "Vizualizace", mixed: "Web + vizualizace", other: "Neurčeno"
 };
 export const languageLabels = {
   cs: "Čeština", en: "Angličtina", de: "Němčina",
@@ -21,7 +21,20 @@ const allowedPackages = new Set(["portfolio","practice","launch"]);
 export const briefRoute = b =>
   allowedGuides.has(b.guide_origin || "") ? "guide" :
     allowedPackages.has(b.pricing_package || "") ? "pricing" : "unassigned";
-export const briefService = b => b.mode === "web" || b.mode === "viz" ? b.mode : "other";
+export const briefService = b => {
+  // The backend normalizes the transport mode to web/viz. For new form-builder
+  // enquiries, actual selections are stronger evidence than this fallback.
+  if (b.source === "brief-builder" && Array.isArray(b.selected_needs)) {
+    const web = b.selected_needs.includes("Website");
+    const viz = b.selected_needs.includes("Visualisation") ||
+      b.selected_needs.includes("Film or 360° tour");
+    if (web && viz) return "mixed";
+    if (web) return "web";
+    if (viz) return "viz";
+    return "other"; // Empty or 'Not sure yet' never masquerades as website.
+  }
+  return b.mode === "web" || b.mode === "viz" ? b.mode : "other";
+};
 export const briefLanguage = b =>
   Object.hasOwn(languageLabels, b.language || "") ? b.language : "other";
 export function briefOverview(briefs, period = "30", now = Date.now()) {

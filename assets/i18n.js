@@ -207,6 +207,23 @@
     }
   }
 
+  // Keep the selected UI language when a visitor enters either enquiry form.
+  // Change only same-origin links; preserve service, offer and referral parameters.
+  // This is local link rewriting, not pageview tracking.
+  function syncInquiryLinks(lang) {
+    document.querySelectorAll('a[href]').forEach(function (link) {
+      var href = link.getAttribute('href');
+      if (!href || href.startsWith('#') || href.startsWith('mailto:') || href.startsWith('tel:')) return;
+      var url;
+      try { url = new URL(href, window.location.href); } catch (_) { return; }
+      if (url.origin !== window.location.origin) return;
+      var file = url.pathname.split('/').pop();
+      if (file !== 'start.html' && file !== 'contact.html') return;
+      url.searchParams.set('lang', lang);
+      link.setAttribute('href', url.pathname + url.search + url.hash);
+    });
+  }
+
   // Only an explicit choice is remembered; opening a page never overwrites it,
   // so each page falls back to its own language until the visitor picks one.
   function setLang(lang, remember) {
@@ -215,6 +232,7 @@
     if (remember) { try { localStorage.setItem(KEY, lang); } catch (e) {} }
     applyAll(lang);
     syncHomepageFooter(lang);
+    syncInquiryLinks(lang);
     updateSwitchers();
   }
   window.atmosferiSetLang = function (lang) { setLang(lang, true); };
