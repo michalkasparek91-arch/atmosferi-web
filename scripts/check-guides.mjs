@@ -85,7 +85,7 @@ const indexJs=fs.readFileSync('assets/guides-index.js','utf8');
 for (const [source, expected] of Object.entries({
   'cs: digital':'weby-pro-architekty.html',
   'cs: visualisation':'architektonicke-vizualizace-pro-architekty.html',
-  'cs: development':'property-development-websites-and-visualisations.html',
+  'cs: development':'web-pro-developersky-projekt.html',
   'de: digital':'webdesign-fuer-architekten.html',
   'de: visualisation':'architekturvisualisierung-fuer-architekten.html',
   'de: development':'projektwebsite-bautraeger-3d-visualisierung.html'
@@ -96,8 +96,8 @@ for (const [source, expected] of Object.entries({
     'guides: localized '+source+' service destination missing');
   assert(fs.existsSync(expected),'guides: missing '+source+' destination file '+expected);
 }
-assert(indexJs.includes("development: ['property-development-websites-and-visualisations.html','Developerské weby a CGI (anglicky)','en']"),
-  'guides: label EN-only developer offer accurately for Czech users');
+assert(indexJs.includes("development: ['web-pro-developersky-projekt.html','Weby a 3D vizualizace pro developerské projekty','cs']"),
+  'guides: link Czech readers to a genuine Czech developer service');
 assert(indexJs.includes("service.setAttribute('hreflang', choice[2])"),
   'guides: preserve real service destination language');
 assert(fs.readFileSync('assets/guides-index.css','utf8').includes('.guidehub-section__service:focus-visible'),
