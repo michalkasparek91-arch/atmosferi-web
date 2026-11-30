@@ -116,7 +116,7 @@
   // test checks every published Article against the generated guide archive.
   // Only the broad topic is carried; never the full article URL or title.
   function articleTopic(file) {
-    if (/property-development|residential-development|interactive-floor-plans|apartment-|phased-development|public-consultation/.test(file)) return 'guide_development';
+    if (/property-development|residential-development|interactive-floor-plans|apartment-|phased-development|public-consultation|developersk/.test(file)) return 'guide_development';
     if (/website|webdesign|webu|weby-|nettside|portfolio|cms-|studio-contact|studio-careers|architekturbuero|architekturleistungen|website-briefing|prepare-architecture-projects/.test(file)) return 'guide_digital';
     if (/rendering-review|rendering-accuracy|facade-|interior-|roof-|balcony-|stair-|staircase-|glazing-|lightwell|site-grading|underground-parking|accessible-parking|accessible-restroom|fire-appliance|permeable-paving|tactile-paving|solar-carport|tree-protection|rain-garden|rainwater-downpipes|bicycle-storage|protective-bollards|loading-bay|parcel-locker|construction-hoarding|acoustic-screen|wayfinding-signage|bird-safe|existing-proposed|flood-resilience|ev-charging|bin-store|brick-bond/.test(file)) return 'guide_technical';
     return 'guide_visualisation';
@@ -132,6 +132,7 @@
       'architekturvisualisierung-fuer-architekten.html',
       'property-development-websites-and-visualisations.html',
       'projektwebsite-bautraeger-3d-visualisierung.html',
+      'web-pro-developersky-projekt.html',
       'interactive-floor-plan-design-real-estate.html'
     ]);
     var visualPages = new Set([
