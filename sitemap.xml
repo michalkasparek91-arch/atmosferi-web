@@ -89,6 +89,8 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://www.atmosferi.com/architectural-visualisation-services-for-architects.html"/>
     <xhtml:link rel="alternate" hreflang="cs" href="https://www.atmosferi.com/architektonicke-vizualizace-pro-architekty.html"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://www.atmosferi.com/architekturvisualisierung-fuer-architekten.html"/>
+    <xhtml:link rel="alternate" hreflang="nb" href="https://www.atmosferi.com/arkitekturvisualisering-for-arkitekter.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://www.atmosferi.com/visualisation-architecturale-pour-architectes.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.atmosferi.com/architectural-visualisation-services-for-architects.html"/>
   </url>
   <url>
@@ -162,6 +164,8 @@
     <xhtml:link rel="alternate" hreflang="cs" href="https://www.atmosferi.com/architektonicke-vizualizace-pro-architekty.html"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://www.atmosferi.com/architectural-visualisation-services-for-architects.html"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://www.atmosferi.com/architekturvisualisierung-fuer-architekten.html"/>
+    <xhtml:link rel="alternate" hreflang="nb" href="https://www.atmosferi.com/arkitekturvisualisering-for-arkitekter.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://www.atmosferi.com/visualisation-architecturale-pour-architectes.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.atmosferi.com/architectural-visualisation-services-for-architects.html"/>
   </url>
   <url>
@@ -175,6 +179,22 @@
     <xhtml:link rel="alternate" hreflang="de" href="https://www.atmosferi.com/architekturvisualisierung-fuer-architekten.html"/>
     <xhtml:link rel="alternate" hreflang="cs" href="https://www.atmosferi.com/architektonicke-vizualizace-pro-architekty.html"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://www.atmosferi.com/architectural-visualisation-services-for-architects.html"/>
+    <xhtml:link rel="alternate" hreflang="nb" href="https://www.atmosferi.com/arkitekturvisualisering-for-arkitekter.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://www.atmosferi.com/visualisation-architecturale-pour-architectes.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.atmosferi.com/architectural-visualisation-services-for-architects.html"/>
+  </url>
+  <url>
+    <loc>https://www.atmosferi.com/architekturvisualisierung-kosten.html</loc>
+    <xhtml:link rel="alternate" hreflang="cs" href="https://www.atmosferi.com/kolik-stoji-architektonicka-vizualizace.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://www.atmosferi.com/architekturvisualisierung-kosten.html"/>
+  </url>
+  <url>
+    <loc>https://www.atmosferi.com/arkitekturvisualisering-for-arkitekter.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.atmosferi.com/architectural-visualisation-services-for-architects.html"/>
+    <xhtml:link rel="alternate" hreflang="cs" href="https://www.atmosferi.com/architektonicke-vizualizace-pro-architekty.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://www.atmosferi.com/architekturvisualisierung-fuer-architekten.html"/>
+    <xhtml:link rel="alternate" hreflang="nb" href="https://www.atmosferi.com/arkitekturvisualisering-for-arkitekter.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://www.atmosferi.com/visualisation-architecturale-pour-architectes.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.atmosferi.com/architectural-visualisation-services-for-architects.html"/>
   </url>
   <url>
@@ -229,6 +249,15 @@
     <loc>https://www.atmosferi.com/contact.html</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://www.atmosferi.com/contact.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.atmosferi.com/contact.html"/>
+  </url>
+  <url>
+    <loc>https://www.atmosferi.com/creation-site-web-pour-architectes.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.atmosferi.com/websites-for-architects.html"/>
+    <xhtml:link rel="alternate" hreflang="cs" href="https://www.atmosferi.com/weby-pro-architekty.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://www.atmosferi.com/webdesign-fuer-architekten.html"/>
+    <xhtml:link rel="alternate" hreflang="nb" href="https://www.atmosferi.com/nettsider-for-arkitekter.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://www.atmosferi.com/creation-site-web-pour-architectes.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.atmosferi.com/websites-for-architects.html"/>
   </url>
   <url>
     <loc>https://www.atmosferi.com/curtain-wall-spandrel-panel-rendering-review.html</loc>
@@ -353,6 +382,11 @@
     <loc>https://www.atmosferi.com/kitchen-island-power-outlets-interior-rendering-review.html</loc>
   </url>
   <url>
+    <loc>https://www.atmosferi.com/kolik-stoji-architektonicka-vizualizace.html</loc>
+    <xhtml:link rel="alternate" hreflang="cs" href="https://www.atmosferi.com/kolik-stoji-architektonicka-vizualizace.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://www.atmosferi.com/architekturvisualisierung-kosten.html"/>
+  </url>
+  <url>
     <loc>https://www.atmosferi.com/kolik-stoji-web-pro-architekta.html</loc>
   </url>
   <url>
@@ -379,7 +413,17 @@
     <xhtml:link rel="alternate" hreflang="cs" href="https://www.atmosferi.com/weby-pro-architekty.html"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://www.atmosferi.com/webdesign-fuer-architekten.html"/>
     <xhtml:link rel="alternate" hreflang="nb" href="https://www.atmosferi.com/nettsider-for-arkitekter.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://www.atmosferi.com/creation-site-web-pour-architectes.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.atmosferi.com/websites-for-architects.html"/>
+  </url>
+  <url>
+    <loc>https://www.atmosferi.com/nettsider-for-boligprosjekter.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.atmosferi.com/property-development-websites-and-visualisations.html"/>
+    <xhtml:link rel="alternate" hreflang="cs" href="https://www.atmosferi.com/web-pro-developersky-projekt.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://www.atmosferi.com/projektwebsite-bautraeger-3d-visualisierung.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://www.atmosferi.com/site-web-programme-immobilier.html"/>
+    <xhtml:link rel="alternate" hreflang="nb" href="https://www.atmosferi.com/nettsider-for-boligprosjekter.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.atmosferi.com/property-development-websites-and-visualisations.html"/>
   </url>
   <url>
     <loc>https://www.atmosferi.com/nighttime-architectural-rendering-light-spill-review.html</loc>
@@ -430,6 +474,8 @@
     <xhtml:link rel="alternate" hreflang="de" href="https://www.atmosferi.com/projektwebsite-bautraeger-3d-visualisierung.html"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://www.atmosferi.com/property-development-websites-and-visualisations.html"/>
     <xhtml:link rel="alternate" hreflang="cs" href="https://www.atmosferi.com/web-pro-developersky-projekt.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://www.atmosferi.com/site-web-programme-immobilier.html"/>
+    <xhtml:link rel="alternate" hreflang="nb" href="https://www.atmosferi.com/nettsider-for-boligprosjekter.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.atmosferi.com/property-development-websites-and-visualisations.html"/>
   </url>
   <url>
@@ -443,6 +489,8 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://www.atmosferi.com/property-development-websites-and-visualisations.html"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://www.atmosferi.com/projektwebsite-bautraeger-3d-visualisierung.html"/>
     <xhtml:link rel="alternate" hreflang="cs" href="https://www.atmosferi.com/web-pro-developersky-projekt.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://www.atmosferi.com/site-web-programme-immobilier.html"/>
+    <xhtml:link rel="alternate" hreflang="nb" href="https://www.atmosferi.com/nettsider-for-boligprosjekter.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.atmosferi.com/property-development-websites-and-visualisations.html"/>
   </url>
   <url>
@@ -517,6 +565,15 @@
     <loc>https://www.atmosferi.com/site-grading-retaining-wall-architectural-rendering-review.html</loc>
   </url>
   <url>
+    <loc>https://www.atmosferi.com/site-web-programme-immobilier.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.atmosferi.com/property-development-websites-and-visualisations.html"/>
+    <xhtml:link rel="alternate" hreflang="cs" href="https://www.atmosferi.com/web-pro-developersky-projekt.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://www.atmosferi.com/projektwebsite-bautraeger-3d-visualisierung.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://www.atmosferi.com/site-web-programme-immobilier.html"/>
+    <xhtml:link rel="alternate" hreflang="nb" href="https://www.atmosferi.com/nettsider-for-boligprosjekter.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.atmosferi.com/property-development-websites-and-visualisations.html"/>
+  </url>
+  <url>
     <loc>https://www.atmosferi.com/smoke-detector-ceiling-interior-rendering-review.html</loc>
   </url>
   <url>
@@ -564,6 +621,15 @@
     <loc>https://www.atmosferi.com/underground-parking-ramp-architectural-rendering-review.html</loc>
   </url>
   <url>
+    <loc>https://www.atmosferi.com/visualisation-architecturale-pour-architectes.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.atmosferi.com/architectural-visualisation-services-for-architects.html"/>
+    <xhtml:link rel="alternate" hreflang="cs" href="https://www.atmosferi.com/architektonicke-vizualizace-pro-architekty.html"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://www.atmosferi.com/architekturvisualisierung-fuer-architekten.html"/>
+    <xhtml:link rel="alternate" hreflang="nb" href="https://www.atmosferi.com/arkitekturvisualisering-for-arkitekter.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://www.atmosferi.com/visualisation-architecturale-pour-architectes.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.atmosferi.com/architectural-visualisation-services-for-architects.html"/>
+  </url>
+  <url>
     <loc>https://www.atmosferi.com/wayfinding-signage-architectural-rendering-review.html</loc>
   </url>
   <url>
@@ -571,6 +637,8 @@
     <xhtml:link rel="alternate" hreflang="cs" href="https://www.atmosferi.com/web-pro-developersky-projekt.html"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://www.atmosferi.com/property-development-websites-and-visualisations.html"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://www.atmosferi.com/projektwebsite-bautraeger-3d-visualisierung.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://www.atmosferi.com/site-web-programme-immobilier.html"/>
+    <xhtml:link rel="alternate" hreflang="nb" href="https://www.atmosferi.com/nettsider-for-boligprosjekter.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.atmosferi.com/property-development-websites-and-visualisations.html"/>
   </url>
   <url>
@@ -579,6 +647,7 @@
     <xhtml:link rel="alternate" hreflang="cs" href="https://www.atmosferi.com/weby-pro-architekty.html"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://www.atmosferi.com/webdesign-fuer-architekten.html"/>
     <xhtml:link rel="alternate" hreflang="nb" href="https://www.atmosferi.com/nettsider-for-arkitekter.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://www.atmosferi.com/creation-site-web-pour-architectes.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.atmosferi.com/websites-for-architects.html"/>
   </url>
   <url>
@@ -593,6 +662,7 @@
     <xhtml:link rel="alternate" hreflang="cs" href="https://www.atmosferi.com/weby-pro-architekty.html"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://www.atmosferi.com/webdesign-fuer-architekten.html"/>
     <xhtml:link rel="alternate" hreflang="nb" href="https://www.atmosferi.com/nettsider-for-arkitekter.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://www.atmosferi.com/creation-site-web-pour-architectes.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.atmosferi.com/websites-for-architects.html"/>
   </url>
   <url>
@@ -604,6 +674,7 @@
     <xhtml:link rel="alternate" hreflang="cs" href="https://www.atmosferi.com/weby-pro-architekty.html"/>
     <xhtml:link rel="alternate" hreflang="de" href="https://www.atmosferi.com/webdesign-fuer-architekten.html"/>
     <xhtml:link rel="alternate" hreflang="nb" href="https://www.atmosferi.com/nettsider-for-arkitekter.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://www.atmosferi.com/creation-site-web-pour-architectes.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.atmosferi.com/websites-for-architects.html"/>
   </url>
   <url>
