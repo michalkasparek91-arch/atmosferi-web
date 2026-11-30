@@ -50,8 +50,8 @@ for(const [lang,file] of pages){
 
 const german=read(pages.get('de'));
 const english=read(pages.get('en'));
-assert(german.includes('8.900 €')&&german.includes('3.000 €')&&german.includes('400 €'),'German service prices');
-assert(prices.includes('€3,000')&&prices.includes('€400'),'public starting-price parity');
+assert(german.includes('2.400 €')&&german.includes('400 €')&&german.includes('individuell angeboten'),'German service explains low entry and individual quote');
+assert(prices.includes('€2,400')&&prices.includes('€400')&&prices.includes('Tailored quote'),'public starting-price parity and tailored scope');
 assert(german.includes('fiktives Website-Konzept'),'fictional demo attribution');
 assert(german.includes('start.html?lang=de'),'German-language contact flow');
 for(const id of ['leistungen','interessenten','wohnungsfinder','bilder','daten','zusammenarbeit','preise','fragen','anfrage']){
@@ -73,8 +73,8 @@ assert(german.includes('href="'+pages.get('cs')+'"'),'German link to Czech devel
 const czech=read(pages.get('cs'));
 assert(czech.includes('start.html?lang=cs'), 'Czech-language enquiry path');
 assert(czech.includes('Meridian je fiktivní designový koncept'), 'Czech page: demo is fictional');
-assert(czech.includes('8 900 €')&&czech.includes('od 3 000 €')&&czech.includes('od 400 €'), 'Czech page: factual public starting prices');
-assert(czech.includes('nikoli cena kompletního developerského webu'), 'Czech page: no misleading full-package promise');
+assert(czech.includes('od 2 400 €')&&czech.includes('od 400 €')&&czech.includes('individuálně podle rozsahu'), 'Czech service: affordable entry plus tailored quote');
+assert(czech.includes('ne o kompletní web developerského projektu'), 'Czech page: no misleading full-package promise');
 assert(czech.includes('href="architektonicke-vizualizace-pro-architekty.html"'), 'Czech visualisation path');
 assert(czech.includes('href="weby-pro-architekty.html"'), 'Czech websites path');
 assert(czech.includes('href="zadani-webu-pro-developersky-projekt.html"'), 'Czech service must link to the briefing guide');
