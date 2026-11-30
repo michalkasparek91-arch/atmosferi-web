@@ -17,6 +17,27 @@ export function initRecheck(db) {
     create index if not exists web_recheck_queue on web_recheck(project, status);`);
   // A dashboard restart interrupts running checks; they simply go back to the queue.
   db.exec("update web_recheck set status='pending' where status='running'");
+  // The first release waited on database locks while websites were loading, so pages timed out.
+  // Those "unreadable" results are not trustworthy: check them once more.
+  if (!readProjectSetting(db, 'web_recheck_requeue_v1')) {
+    db.exec("update web_recheck set status='pending', attempts=0, outcome=null where status='done' and outcome in ('unreadable','timeout','error')");
+    writeProjectSetting(db, 'web_recheck_requeue_v1', true);
+  }
+}
+
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+// Write in one short transaction and retry later if the collector holds the database.
+async function write(db, apply) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      db.exec('begin immediate');
+      try { const result = apply(); db.exec('commit'); return result; }
+      catch (error) { db.exec('rollback'); throw error; }
+    } catch (error) {
+      if (!/locked|busy/i.test(error.message) || attempt >= 8) throw error;
+      await sleep(1500 + attempt * 1000);
+    }
+  }
 }
 
 function kindOf(term) {
@@ -72,9 +93,11 @@ export async function recheckBatch(db, { allowed, deliver, limit = 6, crawl = fi
   const candidates = db.prepare(`select * from web_recheck where status='pending' order by ${priority}, id limit 200`).all()
     .filter(row => allowed(row.project, JSON.parse(row.input))).slice(0, limit);
   if (!candidates.length) return 0;
+  // No database access while websites load: a blocked write would freeze the requests and time them out.
   const claim = db.prepare("update web_recheck set status='running', attempts=attempts+1 where id=? and status='pending'");
-  const jobs = candidates.filter(row => claim.run(row.id).changes);
+  const jobs = await write(db, () => candidates.filter(row => claim.run(row.id).changes));
   const finish = db.prepare("update web_recheck set status=?, outcome=?, email=?, city=?, finished=? where id=?");
+  const results = [];
   const found = { atmosferi: [], zrobee: [] };
   await Promise.all(jobs.map(async row => {
     const input = JSON.parse(row.input);
@@ -87,11 +110,12 @@ export async function recheckBatch(db, { allowed, deliver, limit = 6, crawl = fi
       ]);
       const outcome = site.webOutcome || (lead?.email ? 'email' : lead ? 'phoneOnly' : 'noContact');
       if (lead?.email) found[row.project]?.push({ lead, site });
-      finish.run('done', outcome, lead?.email?.value ?? null, lead?.city ?? null, Date.now(), row.id);
+      results.push(['done', outcome, lead?.email?.value ?? null, lead?.city ?? null, Date.now(), row.id]);
     } catch (error) {
-      finish.run(row.attempts + 1 >= 2 ? 'done' : 'pending', error.message === 'timeout' ? 'timeout' : 'error', null, null, Date.now(), row.id);
+      results.push([row.attempts + 1 >= 2 ? 'done' : 'pending', error.message === 'timeout' ? 'timeout' : 'error', null, null, Date.now(), row.id]);
     } finally { clearTimeout(timer); }
   }));
+  await write(db, () => { for (const result of results) finish.run(...result); });
   for (const [project, leads] of Object.entries(found)) if (leads.length) await deliver(project, leads);
   return jobs.length;
 }

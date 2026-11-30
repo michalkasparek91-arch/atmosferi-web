@@ -8,7 +8,8 @@ import { join } from 'node:path';
 import { collectorStatus, history, openPlan, scopeConfig, setActiveCountries, snapshot, states, updateControl, updateMunicipality, updateScope, workDir, writeProjectSetting } from './lib/de-agency-plan.mjs';
 import { zrobeeCatalog, initLibrary, saveProfile, changeProfile, libraryState, profileCsv, runLibraryPage } from './lib/zrobee-scrapers.mjs';
 import {scraperAnalytics} from './lib/scraper-analytics.mjs';
-import {platformState,projectSettings,zrobeeFallbackCountries} from './lib/scraper-platform.mjs';
+import {platformState,projectSettings,zrobeeFallbackCountries,zrobeeLeads} from './lib/scraper-platform.mjs';
+import {initLeadIndex,refreshLeadIndex,leadList} from './lib/lead-index.mjs';
 import {initMaps,collectMapPage} from './bing-map-collector.mjs';
 import {repeatCheck} from './lib/scraper-checks.mjs';
 import {adminRow} from './find-business-leads.mjs';
@@ -48,6 +49,8 @@ async function openDashboard() {
 const db = await openDashboard();
 initMaps(db);
 initRecheck(db);
+initLeadIndex(db);
+const indexLeads=(options)=>refreshLeadIndex(db,workDir,options).catch(error=>console.error('Index kontaktů:',error.message));
 const analyticsCache=new Map();
 let catalog, nextPageBusy=false;
 function loadLibrary() {
@@ -133,7 +136,26 @@ const server = createServer(async (req, res) => {
   const url = new URL(req.url, `http://${host}`);
   try {
     if (req.method === 'GET') {
-      if(url.pathname==='/api/platform')return json(platformState(db,zrobeeCountries()));
+      if(url.pathname==='/api/platform'){
+        const project=url.searchParams.get('project')==='Zrobee'?'Zrobee':'Atmosferi';
+        let catalog=null;
+        if(project==='Zrobee'){try{catalog=loadLibrary();}catch{/* names fall back to stored terms */}}
+        void indexLeads();
+        return json(platformState(db,zrobeeCountries(),{project,catalog}));
+      }
+      if(url.pathname==='/api/leads'){
+        const query=(url.searchParams.get('q')||'').trim().slice(0,80);
+        if(url.searchParams.get('project')==='zrobee'){
+          const profile=Number(url.searchParams.get('profile'));
+          if(!Number.isSafeInteger(profile))return json({error:'Neplatný profil.'},400);
+          let catalog=null;try{catalog=loadLibrary();}catch{/* optional */}
+          return json(zrobeeLeads(db,{profile,service:url.searchParams.get('service')||'',query},catalog));
+        }
+        const country=url.searchParams.get('country')||'';
+        if(!/^[A-Z]{2}$/.test(country))return json({error:'Neplatná země.'},400);
+        await indexLeads({force:true});
+        return json(leadList(db,{country,term:url.searchParams.get('term')||'',query}));
+      }
       const chart=url.pathname.match(/^\/api\/analytics\/(atmosferi|zrobee)$/);
       if(chart) {
         const project=chart[1], cached=analyticsCache.get(project);
@@ -334,10 +356,11 @@ async function recheckTick(){
       }
     };
     while(await recheckBatch(db,{allowed:allowedNow(),deliver,limit:6})){ /* keep draining while there is work */ }
-  }catch(error){console.error('Nové prověření webů:',error.message);}
+  }catch(error){console.error('Nové prověření webů:',error.message);setTimeout(()=>void recheckTick(),30000).unref();}
   finally{recheckBusy=false;}
 }
 server.once('listening',()=>setTimeout(()=>void recheckTick(),30000));
+server.once('listening',()=>void indexLeads({force:true}));
 setInterval(()=>void recheckTick(),5*60000).unref();
 setInterval(()=>void collectorWatchdog(),60000).unref();
 setInterval(()=>void libraryTick(),30000).unref();
