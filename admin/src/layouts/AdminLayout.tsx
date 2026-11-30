@@ -39,6 +39,7 @@ const sidebarLinks = [
   { label: "Přehled", href: "/", icon: LayoutDashboard },
   { label: "Faktury", href: "/faktury", icon: ScrollText },
   { label: "Kontakty", href: "/kontakty", icon: Users },
+  { label: "Poptávky", href: "/poptavky", icon: Inbox },
   { label: "Vizualizace", href: "/vizualizace", icon: FolderTree },
   { label: "Kampaně", href: "/emaily", icon: Mail },
   { label: "Statistiky", href: "/statistiky", icon: BarChart3 },

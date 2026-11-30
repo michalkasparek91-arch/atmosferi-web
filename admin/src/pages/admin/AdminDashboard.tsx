@@ -1,6 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Mail, ArrowRight, LayoutDashboard, Globe, FileText } from "lucide-react";
+import { Mail, ArrowRight, LayoutDashboard, Globe, FileText, Inbox } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminAnalyticsWidget } from "@/components/admin/AdminAnalyticsWidget";
@@ -37,6 +37,18 @@ export default function AdminDashboard() {
             >
               Správa Faktur
               <ArrowRight className="h-4 w-4" />
+            </Button>
+          </CardContent>
+        </Card>
+        <Card className="rounded-xl border border-border shadow-sm hover:shadow-md transition-all group">
+          <CardHeader className="pb-3">
+            <div className="p-2.5 rounded-lg bg-emerald-500/10 w-fit"><Inbox className="h-5 w-5 text-emerald-600" /></div>
+            <CardTitle className="text-lg mt-4">Poptávky z webu</CardTitle>
+            <CardDescription>Nové poptávky, nabídky, získané zakázky a interní poznámky.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button className="w-full justify-between mt-2" onClick={() => navigate('/poptavky')}>
+              Spravovat poptávky <ArrowRight className="h-4 w-4" />
             </Button>
           </CardContent>
         </Card>
