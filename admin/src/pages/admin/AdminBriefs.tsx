@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { Inbox, RefreshCw, Mail } from "lucide-react";
 import { BriefFinancialSummary, BriefFinancialEditor } from "@/components/admin/BriefFinancials";
+import { BriefSourceOverview } from "@/components/admin/BriefSourceOverview";
 
 type Stage = "new" | "contacted" | "proposal" | "won" | "lost" | "test";
 type Brief = {
@@ -116,6 +117,7 @@ export default function AdminBriefs() {
         ))}
       </div>
       <BriefFinancialSummary briefs={briefs} />
+      <BriefSourceOverview briefs={briefs} />
       <p className="text-xs text-muted-foreground">Přehled vychází z nejnovějších až 300 poptávek. Zakázku označte jako získanou teprve po potvrzení. Míru konverze návštěvnosti bez spolehlivého měření neodhaduji.</p>
       <div className="flex flex-col sm:flex-row gap-3">
         <Input aria-label="Hledat poptávku" className="sm:max-w-sm" placeholder="Hledat klienta, zakázku nebo zdroj..." value={search} onChange={e => setSearch(e.target.value)} />
