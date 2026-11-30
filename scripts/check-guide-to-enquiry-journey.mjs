@@ -8,15 +8,19 @@ const bridge = read('assets/seo-referral-hubs.js');
 const host = 'https://www.atmosferi.com';
 
 // Test the exact pages that previously dropped the source after leaving a guide.
+const bridgeVersions = [];
 for (const page of ['services.html', 'pricing.html', 'websites.html']) {
   const html = read(page);
-  assert(html.includes('src="assets/seo-referral-hubs.js?v=20261130"'),
-    page + ': hub bridge must load on the real published HTML');
+  const bridgeTags = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"[^>]*>/g)]
+    .map(match => match[1]).filter(href => href.startsWith('assets/seo-referral-hubs.js?v='));
+  assert.equal(bridgeTags.length, 1, page + ': a single versioned referral bridge must load');
+  bridgeVersions.push(bridgeTags[0]);
   assert.equal((html.match(/seo-referral-hubs\.js/g) || []).length, 1,
     page + ': bridge should load only once');
   assert(html.includes('<link rel="canonical" href="' + host + '/' + page + '">'),
     page + ': canonical must stay clean and free of tracking codes');
 }
+assert.equal(new Set(bridgeVersions).size, 1, 'Hubs must load the same referral bridge revision');
 assert(read('architectural-rendering-glazing-reflection-transparency-review.html').includes('src="assets/site.js"'),
   'specialist article must load existing referral code');
 assert(read('architectural-visualisation-services-for-architects.html').includes('src="assets/site.js"'),

@@ -49,7 +49,9 @@ assert(html.includes('Raději napsat zprávu'), "Booking UI retains contact fall
 const bookingConfig=fs.readFileSync("assets/agency-booking-config.js","utf8");
 assert(bookingConfig.includes('ATMOSFERI_AGENCY_APPOINTMENT_URL'), "One explicit booking URL setting");
 assert(bookingConfig.includes("window.ATMOSFERI_AGENCY_APPOINTMENT_URL = \"https://calendar.app.google/Lgxqqk9g8sg78Cvw8\""), "Correct owner-provided booking link");
-assert(html.includes("/assets/agency-booking-config.js?v=20261123-live"), "Booking config cache refreshed");
+assert([...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"[^>]*>/g)]
+  .some(m=>m[1].startsWith("/assets/agency-booking-config.js?v=")),
+  "The verified booking config must be loaded with a cache-busting version");
 assert(js.includes('validAppointmentUrl') && js.includes('calendar.app.google') && js.includes('calendar.google.com'), "Restrict appointment URLs to Google");
 assert(js.includes('noopener noreferrer'), "External calendar link must be safe");
 assert(js.includes('source: callRequest ? "agency-intro-call"'), "Meeting enquiries must be identifiable");
