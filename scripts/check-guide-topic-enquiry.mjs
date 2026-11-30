@@ -120,6 +120,27 @@ const germanEnquiry=simulate('/'+germanCost,['site'],germanSchemas,['start.html?
 assert.equal(new URL(germanEnquiry,host).searchParams.get('via'),'guide_visualisation');
 assert.equal(new URL(germanEnquiry,host).searchParams.get('lang'),'de');
 assert.equal(new URL(germanEnquiry,host).searchParams.get('from'),'viz');
+const czechCost = 'kolik-stoji-architektonicka-vizualizace.html';
+const czechCostHtml = read(czechCost);
+assert.equal(all.get(czechCost),'visualisation','Czech cost guide topic');
+assert(czechCostHtml.includes('od 400 € za pohled'),'Czech guide reflects studio pricing');
+assert(czechCostHtml.includes('href="start.html?lang=cs&amp;from=viz"'),'Czech cost guide form');
+for(const [locale, file] of [['cs',czechCost],['de',germanCost]]) {
+  const page=read(file);
+  for(const [lang,target] of [['cs',czechCost],['de',germanCost]]) {
+    assert(page.includes('hreflang="'+lang+'" href="'+host+'/'+target+'"'),file+': reciprocal language '+lang);
+  }
+  assert(read('sitemap.xml').includes('<loc>'+host+'/'+file+'</loc>'),locale+': sitemap entry');
+}
+for (const service of ['architektonicke-vizualizace-pro-architekty.html','web-pro-developersky-projekt.html','architektonicka-vizualizace-bez-3d-modelu.html']) {
+  assert(read(service).includes('href="'+czechCost+'"'),'Czech cost guide incoming '+service);
+  assert(czechCostHtml.includes('href="'+service+'"'),'Czech cost guide outgoing '+service);
+}
+const czechCostSchemas=[...czechCostHtml.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
+const czechCostEnquiry=new URL(simulate('/'+czechCost,['site'],czechCostSchemas,['start.html?lang=cs&from=viz'])[0],host);
+assert.equal(czechCostEnquiry.searchParams.get('via'),'guide_visualisation');
+assert.equal(czechCostEnquiry.searchParams.get('lang'),'cs');
+assert.equal(czechCostEnquiry.searchParams.get('from'),'viz');
 assert(all.get('architecture-project-case-study-website-template.html')==='digital');
 assert(all.get('architectural-rendering-feedback-revision-checklist.html')==='visualisation');
 assert(all.get('architectural-rendering-glazing-reflection-transparency-review.html')==='technical');
