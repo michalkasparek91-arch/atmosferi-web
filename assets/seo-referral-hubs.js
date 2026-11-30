@@ -1,5 +1,5 @@
 /* Atmosferi: first-party editorial-to-enquiry path across generic service hubs.
- * Only one of six coarse, allowlisted guide codes travels via same-origin links.
+ * Only coarse, allowlisted editorial topic codes travel via same-origin links.
  * No cookies, local storage, referrer capture, analytics requests or pageviews. */
 (function () {
   'use strict';
