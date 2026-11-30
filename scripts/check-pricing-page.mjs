@@ -13,8 +13,12 @@ assert.equal((html.match(/class="p-card__quote"/g)||[]).length,2,'studio and dev
 for(const old of ['€3,000','€4,900','€8,900'])assert(!html.includes(old),'outdated minimum price displayed: '+old);
 assert(!html.includes('Full visualisation suite included')&&!html.includes('One visualisation module included'));
 assert(html.includes('Visuals &amp; CRM integrations priced separately'));
-assert.equal((html.match(/href="start[.]html[?]from=web">Discuss this project/g)||[]).length,3,
-  'all three website packages must open the web enquiry preset');
+for(const offer of ['portfolio','practice','launch']){
+  assert.equal(html.split('href="start.html?from=web&amp;offer='+offer+'"').length-1,1,
+    'each package must preserve a distinct allowlisted offer on the web enquiry link: '+offer);
+}
+assert.equal((html.match(/href="start[.]html[?]from=web&amp;offer=/g)||[]).length,3,
+  'all three web packages must link to the correct brief form with an offer tag');
 assert(html.includes('href="start.html?from=viz"'),
   'visualisation enquiry must retain the visualization preset');
 const compactQuestion='What is included in a website from €2,400?';

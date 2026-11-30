@@ -190,7 +190,7 @@
       var payload = {
         source: 'websites-contact', name: form.querySelector('#c-name').value.trim(),
         email: address, message: msg, project_type: form.querySelector('[name="project_type"]').value,
-        budget: form.querySelector('[name="budget"]').value, website: form.querySelector('[name="website"]').value,
+        budget: '', website: form.querySelector('[name="website"]').value,
         started_at: startedAt,
         details: { language: document.documentElement.lang || 'en', page: location.pathname, via: referralCode() || undefined }
       };

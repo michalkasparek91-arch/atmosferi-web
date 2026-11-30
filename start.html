@@ -128,6 +128,9 @@
     var startedAt = Date.now(), busy = false;
     var query = new URLSearchParams(location.search);
     var from = ["viz", "web", "guides"].includes(query.get("from")) ? query.get("from") : "";
+    // Only three pricing cards can supply this coarse offer context. Never accept arbitrary query text.
+    var offerCandidate = query.get("offer") || "";
+    var pricingPackage = from === "web" && /^(portfolio|practice|launch)$/.test(offerCandidate) ? offerCandidate : "";
     // Only coarse, explicitly allowlisted guide categories are sent with the
     // enquiry. No browsing history, cookies or arbitrary query-string values.
     var viaCandidate = query.get("via") || "";
@@ -175,12 +178,13 @@
           mode: needs.indexOf("Website") === -1 && needs.length ? "viz" : "web",
           name: String(data.get("name") || "").trim(),
           email: email,
-          message: (needs.length ? "Need: " + needs.join(", ") + "\n\n" : "") + message,
+          message: (needs.length ? "Need: " + needs.join(", ") + "\n\n" : "") +
+            (pricingPackage ? "Pricing card: " + pricingPackage + "\n\n" : "") + message,
           budget: "", // API compatibility; no budget question
           project_type: needs.join(", ").slice(0, 100),
           started_at: startedAt,
           website: String(data.get("website") || ""),
-          details: { page: location.pathname, from: from, via: via || undefined, needs: needs, language: document.documentElement.lang || "en" }
+          details: { page: location.pathname, from: from, via: via || undefined, pricing_package: pricingPackage || undefined, needs: needs, language: document.documentElement.lang || "en" }
         });
         form.classList.add("is-done");
         form.querySelector(".s-done").focus();
