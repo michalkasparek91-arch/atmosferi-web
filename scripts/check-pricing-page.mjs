@@ -8,10 +8,12 @@ assert(html.includes('data-i18n-langs="en,de,cs,fr"'));
 assert.equal((html.match(/class="p-card"/g)||[]).length,3);
 assert.equal((html.match(/class="p-visual-price"/g)||[]).length,4);
 assert(html.includes('02 / Visualisation &amp; motion'));
-for(const n of ['€3,000','€4,900','€8,900','€400','€1,200','€650','€1,600'])assert(html.includes(n));
+for(const n of ['€2,400','€400','€1,200','€650','€1,600'])assert(html.includes(n));
+assert.equal((html.match(/class="p-card__quote"/g)||[]).length,2,'studio and development cards need a scoped quote instead of intimidating minimum prices');
+for(const old of ['€3,000','€4,900','€8,900'])assert(!html.includes(old),'outdated minimum price displayed: '+old);
 assert(!html.includes('Full visualisation suite included')&&!html.includes('One visualisation module included'));
 assert(html.includes('Visuals &amp; CRM integrations priced separately'));
-assert(html.includes('Website packages exclude additional CGI, films, 360° tours and complex integrations.'));
+assert(html.includes('A compact portfolio has an accessible starting price; studio and property-development websites are quoted individually.'));
 assert(!html.includes('id="stack"')&&!html.includes('assets/pricing.js'));
 assert(html.includes('href="/guides?lang=en"')&&html.includes('data-footer-guides')&&html.includes('data-footer-agencies'), 'Localized footer links');
 for(const anchor of ['index.html#work','index.html#services','index.html#visuals']) assert(html.includes('href="'+anchor+'"'), 'Footer must navigate back to homepage section '+anchor);
@@ -26,7 +28,7 @@ for (const [service,href] of Object.entries(serviceRoutes)) {
     'pricing must provide a crawlable English service link: ' + service);
   assert(fs.existsSync(href), 'missing commercial service file: ' + href);
 }
-assert(html.includes('Website packages exclude additional CGI, films, 360° tours and complex integrations.'),
+assert(html.includes('Additional CGI, films, 360° tours and complex integrations are priced separately.'),
   'retain clear excluded-scope pricing terms');
 const localeSource = fs.readFileSync('assets/i18n.js','utf8');
 for (const service of ['studio','development','visualisation']) {
@@ -48,6 +50,8 @@ for (const lang of ['de','cs','fr']) {
 }
 for(const lang of ['de','cs','fr']){
   assert(ctx.window.I18N_DICT[lang]['Clear price.']);
+  assert(ctx.window.I18N_DICT[lang]['Tailored quote'],'localized custom quote on pricing cards');
+  assert(ctx.window.I18N_DICT[lang]['A compact portfolio has an accessible starting price; studio and property-development websites are quoted individually. Additional CGI, films, 360° tours and complex integrations are priced separately. All amounts exclude VAT, with a fixed quote after agreeing the scope.'],'localized entry price disclaimer');
   for(const key of ['Stills','Architectural films','360° tours','Interactive 3D'])assert(ctx.window.I18N_DICT[lang][key]);
 }
 console.log('Pricing layout, prices, localization and simplification checks passed.');
