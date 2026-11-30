@@ -86,6 +86,20 @@ assert(all.size>=150,'expected full published editorial archive, not a few manua
 
 // Future Article taxonomy changes must update the client classifier too.
 assert(all.get('interactive-floor-plans-property-development-website.html')==='development');
+assert.equal(all.get('zadani-webu-pro-developersky-projekt.html'),'development',
+  'Czech developer briefing must be classified as development, not as generic website design');
+const czechBrief='zadani-webu-pro-developersky-projekt.html';
+const briefSchemas=[...read(czechBrief).matchAll(/<script\\b[^>]*type="application\\/ld\\+json"[^>]*>([\\s\\S]*?)<\\/script>/gi)].map(m=>m[1]);
+const czechDestination=simulate('/'+czechBrief,['site'],briefSchemas,['web-pro-developersky-projekt.html'])[0];
+assert.equal(new URL(czechDestination,host).searchParams.get('via'),'guide_development',
+  'Czech developer brief must preserve its development origin on the commercial page');
+const czechInquiry=simulate(czechDestination,['site'],[JSON.stringify({'@type':'Service'})],
+  ['start.html?lang=cs&from=web'])[0];
+const czechRoute=new URL(czechInquiry,host);
+assert.equal(czechRoute.searchParams.get('via'),'guide_development',
+  'Czech commercial service must keep article origin on the enquiry form');
+assert.equal(czechRoute.searchParams.get('lang'),'cs','Czech enquiry keeps language');
+assert.equal(czechRoute.searchParams.get('from'),'web','Czech enquiry keeps website project type');
 assert(all.get('architecture-project-case-study-website-template.html')==='digital');
 assert(all.get('architectural-rendering-feedback-revision-checklist.html')==='visualisation');
 assert(all.get('architectural-rendering-glazing-reflection-transparency-review.html')==='technical');
