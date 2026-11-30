@@ -157,7 +157,10 @@
       },
       development: {
         en: "property-development-websites-and-visualisations.html",
-        de: "projektwebsite-bautraeger-3d-visualisierung.html"
+        de: "projektwebsite-bautraeger-3d-visualisierung.html",
+        cs: "web-pro-developersky-projekt.html",
+        nb: "nettsider-for-boligprosjekter.html",
+        fr: "site-web-programme-immobilier.html"
       },
       visualisation: {
         en: "architectural-visualisation-services-for-architects.html",

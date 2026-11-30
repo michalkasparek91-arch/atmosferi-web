@@ -84,7 +84,7 @@ const pages = [
     intro:'Byggene deres fortjener en nettside som også formidler tankene bak dem. Jeg designer og utvikler prosjektbaserte nettsider for selvstendige arkitekter, arkitektkontorer og eiendomsutviklere, med plass til fotografier, tegninger og detaljene som gjør hvert prosjekt forskjellig.',
     author:'Jeg er Michal Kašpárek, arkitekt og grunnlegger av Atmosferi. Mer enn ti års erfaring med arkitekturvisualisering preger arbeidet mitt med nettdesign og utvikling. Dere samarbeider direkte med personen som designer og bygger nettsiden.',
     audience:'Portefølje, arkitektkontor eller eiendomsprosjekt.',
-    cards:[['Arkitektporteføljer','En oversiktlig prosjektliste, gjennomtenkt rekkefølge på bildene og egne prosjektsider. Plantegninger, sted, prosjektstatus, bidragsytere og en kort tekst gir sammenheng utover det et bilde kan vise.'],['Nettsider for arkitektkontorer','Knytt prosjektene til tjenester, mennesker og arbeidsmåte. Potensielle oppdragsgivere kan forstå hvilke oppdrag dere tar, og hvordan de kan komme i kontakt.'],['Nettsider for eiendomsutviklere','Presenter arkitektur, beliggenhet og tilgjengelig prosjektinformasjon. Visualiseringer og plantegninger kan forklare prosjektet før byggestart. Tilgjengelige enheter og en løsning for henvendelser kan inngå i oppdraget.']],
+    cards:[['Arkitektporteføljer','En oversiktlig prosjektliste, gjennomtenkt rekkefølge på bildene og egne prosjektsider. Plantegninger, sted, prosjektstatus, bidragsytere og en kort tekst gir sammenheng utover det et bilde kan vise.'],['Nettsider for arkitektkontorer','Knytt prosjektene til tjenester, mennesker og arbeidsmåte. Potensielle oppdragsgivere kan forstå hvilke oppdrag dere tar, og hvordan de kan komme i kontakt.'],['Nettsider for eiendomsutviklere','Presenter arkitektur, beliggenhet og tilgjengelig prosjektinformasjon. Visualiseringer og plantegninger kan forklare prosjektet før byggestart. Tilgjengelige enheter og en løsning for henvendelser kan inngå i oppdraget. Se <a href="nettsider-for-boligprosjekter.html">nettsider for boligprosjekter</a>.']],
     deliver:'Design, utvikling og visuelle fremstillinger.',
     deliverText:'Samarbeidet kan omfatte sidestruktur, visuell utforming, responsiv utvikling, prosjektinnhold og en løsning for oppdateringer. Jeg kan arbeide med eksisterende fotografier og tegninger eller lage arkitekturvisualiseringer, filmer og 360°-visninger ved behov. Omfanget tilpasses innholdet og behovene deres.',
     process:'Slik samarbeider vi.',
@@ -120,7 +120,7 @@ const pages = [
     ],
     [
       "Site web pour promoteur immobilier",
-      "Présentez un programme résidentiel avant sa construction : perspectives, plans, localisation et typologies. La disponibilité des logements, la sélection interactive et les demandes de renseignements peuvent faire partie du périmètre. Chaque fonctionnalité est définie dans le devis."
+      "Présentez un programme résidentiel avant sa construction : perspectives, plans, localisation et typologies. La disponibilité des logements, la sélection interactive et les demandes de renseignements peuvent faire partie du périmètre. Chaque fonctionnalité est définie dans le devis. Découvrez les <a href=\"site-web-programme-immobilier.html\">sites web pour programmes immobiliers</a>."
     ]
   ],
   "deliver": "Design, développement et images architecturales.",

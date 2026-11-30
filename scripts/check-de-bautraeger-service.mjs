@@ -5,7 +5,9 @@ const origin='https://www.atmosferi.com';
 const pages = new Map([
   ['de','projektwebsite-bautraeger-3d-visualisierung.html'],
   ['en','property-development-websites-and-visualisations.html'],
-  ['cs','web-pro-developersky-projekt.html']
+  ['cs','web-pro-developersky-projekt.html'],
+  ['fr','site-web-programme-immobilier.html'],
+  ['nb','nettsider-for-boligprosjekter.html']
 ]);
 const read = file => fs.readFileSync(file, 'utf8');
 const sitemap=read('sitemap.xml');
@@ -88,3 +90,18 @@ assert(read('assets/guides-index.js').includes("development: ['web-pro-developer
 assert(read('architektonicke-vizualizace-pro-architekty.html').includes('href="web-pro-developersky-projekt.html"'), 'incoming internal link from the Czech visualisation service');
 assert(read('scripts/build-international-seo.mjs').includes('href="'+pages.get('de')+'"'),'German link must be preserved by build generator');
 console.log('CS/DE/EN developer landing SEO passed: reciprocal hreflang, sitemap, schema, prices, local links, navigation and demo attribution.');
+
+for(const [lang,web,viz,priceMarker,demoMarker] of [
+ ['fr','creation-site-web-pour-architectes.html','visualisation-architecturale-pour-architectes.html','devis sur mesure','concept de site résidentiel fictif'],
+ ['nb','nettsider-for-arkitekter.html','arkitekturvisualisering-for-arkitekter.html','prises individuelt','fiktivt konsept']
+]) {
+ const file=pages.get(lang), html=read(file);
+ assert.equal(html.split('href="start.html?lang='+lang+'&amp;from=web"').length-1,5,file+': correct five CTAs');
+ assert(html.includes('2 400 €')&&html.includes('400 €')&&html.includes(priceMarker),file+': pricing parity');
+ assert(html.includes(demoMarker),file+': demo disclaimer');
+ for(const source of [web,viz]) {
+   assert(read(source).includes('href="'+file+'"'),source+': developer service discovery');
+   assert(html.includes('href="'+source+'"'),file+': reciprocal service link');
+ }
+ assert(read('services.html').includes('href="'+file+'"'),file+': service hub discovery');
+}

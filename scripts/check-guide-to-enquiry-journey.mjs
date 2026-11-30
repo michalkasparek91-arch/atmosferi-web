@@ -130,7 +130,9 @@ assert.equal(fromWebsites[2],'index.html#services','unrelated home link untouche
 const localizedTargets = [
   ['nettsider-for-arkitekter.html', 'nb'],
   ['creation-site-web-pour-architectes.html', 'fr'],
-  ['web-pro-developersky-projekt.html', 'cs']
+  ['web-pro-developersky-projekt.html', 'cs'],
+  ['site-web-programme-immobilier.html', 'fr'],
+  ['nettsider-for-boligprosjekter.html', 'nb']
 ];
 for (const [file, lang] of localizedTargets) {
   assert(read(file).includes('src="assets/site.js"'), file + ': attribution script loaded');
