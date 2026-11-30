@@ -90,6 +90,11 @@
     }
   }
 
+  // Contact form choice labels can be translated, so classify only by stable data.
+  function contactEnquirySource(visualSelected, hasSelectedType, from) {
+    return visualSelected || (!hasSelectedType && from === 'viz') ? 'visuals-contact' : 'websites-contact';
+  }
+
   /* ---- First-party, consent-free enquiry attribution -----------------
    * No analytics request, cookie, storage or raw referrer. Only a fixed
    * category code is carried via same-origin links and included when a
@@ -187,9 +192,12 @@
       busy = true;
       if (submit) { submit.disabled = true; submit.textContent = AtmosferiInquiry.t('sending'); }
       if (status) status.textContent = '';
+      var projectType = form.querySelector('[name="project_type"]').value;
+      var visualSelected = !!form.querySelector('[data-choice-group="project-type"] .choice[data-service="viz"][aria-pressed="true"]');
+      var from = new URLSearchParams(location.search).get('from') || '';
       var payload = {
-        source: 'websites-contact', name: form.querySelector('#c-name').value.trim(),
-        email: address, message: msg, project_type: form.querySelector('[name="project_type"]').value,
+        source: contactEnquirySource(visualSelected, !!projectType, from), name: form.querySelector('#c-name').value.trim(),
+        email: address, message: msg, project_type: projectType,
         budget: '', website: form.querySelector('[name="website"]').value,
         started_at: startedAt,
         details: { language: document.documentElement.lang || 'en', page: location.pathname, via: referralCode() || undefined }

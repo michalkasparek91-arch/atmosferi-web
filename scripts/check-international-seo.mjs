@@ -17,7 +17,7 @@ for(const [lang,file] of pages){
   if(/^(?:https?:|mailto:)/.test(href))continue;
   assert(fs.existsSync(href.replace(/^\//,'')),`${file}: broken local asset/link ${href}`);
  }
- const enquiryHref=['cs','de'].includes(lang)?`start.html?lang=${lang}&amp;from=web`:'start.html?from=web';
+ const enquiryHref=['cs','de','nb'].includes(lang)?`start.html?lang=${lang}&amp;from=web`:'start.html?from=web';
  assert.equal(h.split('href="'+enquiryHref+'"').length-1,3,
    file+': header, hero and final CTA should open the website enquiry with the correct language and category');
  assert(h.includes('<div class="seo-cta__actions"><a class="arrow-link" href="'+enquiryHref+'"'),

@@ -110,7 +110,7 @@ const destinations=['work.html','services.html','pricing.html','studio.html','co
 for(const p of pages){
  const url=`${origin}/${p.file}`;
  const langSuffix=['cs','de'].includes(p.lang)?`?lang=${p.lang}`:'';
- const enquiryHref=['cs','de'].includes(p.lang)?`start.html?lang=${p.lang}&amp;from=web`:'start.html?from=web';
+ const enquiryHref=['cs','de','nb'].includes(p.lang)?`start.html?lang=${p.lang}&amp;from=web`:'start.html?from=web';
  const links=p.nav.map((n,i)=>`<a class="navlink" href="${destinations[i]}${langSuffix}">${n}</a>`).join('');
  const schema={'@context':'https://schema.org','@graph':[
   {'@type':'WebPage','@id':`${url}#page`,url,name:p.title,description:p.description,inLanguage:p.lang,isPartOf:{'@id':`${origin}/#website`},about:{'@id':`${url}#service`}},

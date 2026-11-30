@@ -81,8 +81,8 @@
       "@media(max-width:720px){.i18nsw{margin-left:10px;}}";
     document.head.appendChild(s);
   }
-  var I18N_LABELS = { en: "EN", de: "DE", cs: "CZ", fr: "FR" };
-  var I18N_FULL = { en: "English", de: "Deutsch", cs: "\u010ce\u0161tina", fr: "Fran\u00e7ais" };
+  var I18N_LABELS = { en: "EN", de: "DE", cs: "CZ", fr: "FR", nb: "NO" };
+  var I18N_FULL = { en: "English", de: "Deutsch", cs: "\u010ce\u0161tina", fr: "Fran\u00e7ais", nb: "Norsk bokmål" };
   function makeSwitcher() {
     var el = document.createElement("div");
     el.className = "i18nsw";
@@ -252,7 +252,7 @@
     try {
       var qs = new URLSearchParams(window.location.search);
       urlLang = qs.get("lang");
-      if (!urlLang && /^#(en|de|cs|fr)$/.test(window.location.hash)) urlLang = window.location.hash.slice(1);
+      if (!urlLang && /^#(en|de|cs|fr|nb)$/.test(window.location.hash)) urlLang = window.location.hash.slice(1);
     } catch (e) {}
     if (urlLang && LANGS.indexOf(urlLang) >= 0) saved = urlLang;
     setLang(saved);
