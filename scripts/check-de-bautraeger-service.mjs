@@ -4,13 +4,15 @@ import assert from 'node:assert/strict';
 const origin='https://www.atmosferi.com';
 const pages = new Map([
   ['de','projektwebsite-bautraeger-3d-visualisierung.html'],
-  ['en','property-development-websites-and-visualisations.html']
+  ['en','property-development-websites-and-visualisations.html'],
+  ['cs','web-pro-developersky-projekt.html']
 ]);
 const read = file => fs.readFileSync(file, 'utf8');
 const sitemap=read('sitemap.xml');
 const prices=read('pricing.html');
 const englishUrl=origin+'/'+pages.get('en');
 const germanUrl=origin+'/'+pages.get('de');
+const czechUrl=origin+'/'+pages.get('cs');
 const sitemapUrls=[...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1]);
 
 for(const [lang,file] of pages){
@@ -66,5 +68,16 @@ for(const path of [
   assert(read(path).includes('href="'+pages.get('de')+'"'),path+': German internal link');
 }
 assert(english.includes('href="'+pages.get('de')+'"'),'English reciprocal internal link');
+assert(english.includes('href="'+pages.get('cs')+'"'),'English link to Czech developer offer');
+assert(german.includes('href="'+pages.get('cs')+'"'),'German link to Czech developer offer');
+const czech=read(pages.get('cs'));
+assert(czech.includes('start.html?lang=cs'), 'Czech-language enquiry path');
+assert(czech.includes('Meridian je fiktivní designový koncept'), 'Czech page: demo is fictional');
+assert(czech.includes('od 3 000 €')&&czech.includes('od 400 €'), 'Czech page: factual public starting prices');
+assert(czech.includes('nikoli cena kompletního developerského webu'), 'Czech page: no misleading full-package promise');
+assert(czech.includes('href="architektonicke-vizualizace-pro-architekty.html"'), 'Czech visualisation path');
+assert(czech.includes('href="weby-pro-architekty.html"'), 'Czech websites path');
+assert(read('assets/guides-index.js').includes("development: ['web-pro-developersky-projekt.html'"), 'Czech guide hub must link to the Czech service');
+assert(read('architektonicke-vizualizace-pro-architekty.html').includes('href="web-pro-developersky-projekt.html"'), 'incoming internal link from the Czech visualisation service');
 assert(read('scripts/build-international-seo.mjs').includes('href="'+pages.get('de')+'"'),'German link must be preserved by build generator');
-console.log('DE/EN developer landing SEO passed: reciprocal hreflang, sitemap, schema, prices, local links, navigation and demo attribution.');
+console.log('CS/DE/EN developer landing SEO passed: reciprocal hreflang, sitemap, schema, prices, local links, navigation and demo attribution.');
