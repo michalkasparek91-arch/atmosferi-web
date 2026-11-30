@@ -97,7 +97,7 @@ for (const localized of [
   'cs: "architektonicke-vizualizace-pro-architekty.html"',
   'de: "architekturvisualisierung-fuer-architekten.html"',
   'nb: "arkitekturvisualisering-for-arkitekter.html"',
-  'fr: "films.html?lang=fr"'
+  'fr: "visualisation-architecturale-pour-architectes.html"'
 ]) assert(homepageI18n.includes(localized), 'missing localized visualisation route ' + localized);
 
 // A visitor evaluating the fictional demos should be able to continue

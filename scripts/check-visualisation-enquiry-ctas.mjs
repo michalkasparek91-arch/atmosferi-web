@@ -6,7 +6,8 @@ const pages = [
   ['architectural-visualisation-services-for-architects.html','en'],
   ['architektonicke-vizualizace-pro-architekty.html','cs'],
   ['architekturvisualisierung-fuer-architekten.html','de'],
-  ['arkitekturvisualisering-for-arkitekter.html','nb']
+  ['arkitekturvisualisering-for-arkitekter.html','nb'],
+  ['visualisation-architecturale-pour-architectes.html','fr']
 ];
 const host = 'https://www.atmosferi.com';
 const formHtml = fs.readFileSync('start.html','utf8');
@@ -71,7 +72,7 @@ for(const [file,lang] of pages){
   if(lang==='de')assert(html.includes('href="contact.html?lang=de"'),'Keep the full German contact page in navigation');
   await simulate(lang);
 }
-console.log('Visualisation enquiry CTAs passed: 20 links and 4 language-specific mock submissions.');
+console.log('Visualisation enquiry CTAs passed: 25 links and 5 language-specific mock submissions.');
 
 const nbFile='arkitekturvisualisering-for-arkitekter.html';
 const nbHtml=fs.readFileSync(nbFile,'utf8');
@@ -83,3 +84,9 @@ for(const [file,lang] of pages){
 assert(nbHtml.includes('href="nettsider-for-arkitekter.html"'),'Norwegian website-service path');
 assert(fs.readFileSync('services.html','utf8').includes('href="'+nbFile+'"'),'Norwegian visualisation service discoverable');
 assert(nbHtml.includes('400 € per motiv'),'Norwegian starting-price parity');
+
+const frFile='visualisation-architecturale-pour-architectes.html';
+const frHtml=fs.readFileSync(frFile,'utf8');
+assert(frHtml.includes('400 € par perspective'),'French starting-price parity');
+assert(frHtml.includes('href="films.html?lang=fr"'),'French film and tour path');
+assert(fs.readFileSync('services.html','utf8').includes('href="'+frFile+'"'),'French visualisation service discoverable');

@@ -161,7 +161,8 @@
         en: "architectural-visualisation-services-for-architects.html",
         cs: "architektonicke-vizualizace-pro-architekty.html",
         de: "architekturvisualisierung-fuer-architekten.html",
-        nb: "arkitekturvisualisering-for-arkitekter.html"
+        nb: "arkitekturvisualisering-for-arkitekter.html",
+        fr: "visualisation-architecturale-pour-architectes.html"
       }
     };
     document.querySelectorAll("[data-pricing-service]").forEach(function (link) {
@@ -174,8 +175,7 @@
     });
 
     // Keep the homepage visualisation CTA aligned with the selected language.
-    // English remains the static, crawlable default. French does not have a
-    // standalone service page yet, so use its translated films/360 page.
+    // English remains the static, crawlable default; all five locales have a service page.
     var visualService = document.querySelector("[data-home-viz-service-link]");
     if (visualService) {
       var serviceRoutes = {
@@ -183,7 +183,7 @@
         cs: "architektonicke-vizualizace-pro-architekty.html",
         de: "architekturvisualisierung-fuer-architekten.html",
         nb: "arkitekturvisualisering-for-arkitekter.html",
-        fr: "films.html?lang=fr"
+        fr: "visualisation-architecturale-pour-architectes.html"
       };
       visualService.setAttribute("href", serviceRoutes[lang] || serviceRoutes.en);
     }
