@@ -129,6 +129,9 @@
       'architektonicke-vizualizace-pro-architekty.html',
       'architekturvisualisierung-fuer-architekten.html'
     ]);
+    // Editorial visitors may choose a general hub before a specific service.
+    // Carry only the allowlisted coarse source through these three hubs.
+    var hubs = new Set(['services.html', 'pricing.html', 'websites.html']);
     var currentFile = location.pathname.split('/').pop();
     document.querySelectorAll('a[href]').forEach(function (link) {
       var href = link.getAttribute('href');
@@ -138,7 +141,9 @@
       if (url.origin !== location.origin) return;
       var target = url.pathname.split('/').pop();
       var isInquiry = target === 'start.html' || target === 'contact.html';
-      if (!isInquiry && !(editorialArticleCache && commercial.has(target))) return;
+      var fromArticle = editorialArticleCache && (commercial.has(target) || hubs.has(target));
+      var throughHub = via && hubs.has(target);
+      if (!isInquiry && !fromArticle && !throughHub) return;
       if (via) url.searchParams.set('via', via);
       if (target === 'start.html' && visualPages.has(currentFile) && !url.searchParams.has('from')) {
         url.searchParams.set('from', 'viz');
