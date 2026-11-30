@@ -81,7 +81,7 @@ const serviceChoices = {
   cs: {
     digital: ['weby-pro-architekty.html','Weby pro architekty a ateliéry','cs'],
     visualisation: ['architektonicke-vizualizace-pro-architekty.html','Architektonické vizualizace na zakázku','cs'],
-    development: ['property-development-websites-and-visualisations.html','Developerské weby a CGI (anglicky)','en'],
+    development: ['web-pro-developersky-projekt.html','Weby a 3D vizualizace pro developerské projekty','cs'],
     technical: ['architektonicke-vizualizace-pro-architekty.html','Vizualizace pro architektonické ateliéry','cs']
   },
   de: {
