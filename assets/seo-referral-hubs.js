@@ -4,9 +4,9 @@
 (function () {
   'use strict';
   var ALLOWED = /^(guide_(article|digital|visualisation|development|technical)|guides_(hub|digital|visualisation|development|technical))$/;
-  var hubPages = new Set(['services.html', 'pricing.html', 'websites.html']);
+  var hubPages = new Set(['services.html', 'pricing.html', 'websites.html', 'films.html']);
   var destinations = new Set([
-    'services.html', 'pricing.html', 'websites.html',
+    'services.html', 'pricing.html', 'websites.html', 'films.html',
     'start.html', 'contact.html',
     'websites-for-architects.html', 'weby-pro-architekty.html',
     'webdesign-fuer-architekten.html', 'nettsider-for-arkitekter.html',

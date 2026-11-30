@@ -146,8 +146,8 @@
       'architekturvisualisierung-fuer-architekten.html'
     ]);
     // Editorial visitors may choose a general hub before a specific service.
-    // Carry only the allowlisted coarse source through these three hubs.
-    var hubs = new Set(['services.html', 'pricing.html', 'websites.html']);
+    // Carry only the allowlisted coarse source through these service hubs.
+    var hubs = new Set(['services.html', 'pricing.html', 'websites.html', 'films.html']);
     document.querySelectorAll('a[href]').forEach(function (link) {
       var href = link.getAttribute('href');
       if (!href || href.startsWith('#') || href.startsWith('mailto:') || href.startsWith('tel:')) return;

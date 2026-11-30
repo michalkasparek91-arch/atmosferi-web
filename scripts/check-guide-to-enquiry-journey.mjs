@@ -9,7 +9,7 @@ const host = 'https://www.atmosferi.com';
 
 // Test the exact pages that previously dropped the source after leaving a guide.
 const bridgeVersions = [];
-for (const page of ['services.html', 'pricing.html', 'websites.html']) {
+for (const page of ['services.html', 'pricing.html', 'websites.html', 'films.html']) {
   const html = read(page);
   const bridgeTags = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"[^>]*>/g)]
     .map(match => match[1]).filter(href => href.startsWith('assets/seo-referral-hubs.js?v='));
@@ -143,6 +143,31 @@ for (const [file, lang] of localizedTargets) {
   assert.equal(new URL(localBrief[0],host).searchParams.get('from'), 'web');
 }
 assert(read('services.html').includes('href="interactive-floor-plan-design-real-estate.html"'), 'floor plan commercial service discoverable from service hub');
+
+// Film / tour guides have a static commercial path and explicit film preset.
+for (const [file, topic] of [
+  ['architectural-animation-brief-shot-list-checklist.html', 'guide_visualisation'],
+  ['architectural-360-virtual-tour-mobile-qa-checklist.html', 'guide_visualisation'],
+  ['architectural-film-website-playback-accessibility-qa.html', 'guide_digital']
+]) {
+  const page = read(file);
+  assert(page.includes('src="assets/site.js"'), file + ': attribution script loaded');
+  assert(/href="films\.html(?:#tour360)?"/.test(page), file + ': direct service link');
+  assert(page.includes('href="start.html?from=film"'), file + ': relevant brief');
+  const links = simulate('/'+file, [site], 'Article', ['films.html#tour360','start.html?from=film']);
+  assert.equal(new URL(links[0],host).searchParams.get('via'),topic);
+  assert.equal(new URL(links[0],host).hash,'#tour360');
+  assert.equal(new URL(links[1],host).searchParams.get('from'),'film');
+  assert.equal(new URL(links[1],host).searchParams.get('via'),topic);
+  const brief = simulate(links[0], [bridge], 'Service', ['start.html?from=film&lang=de']);
+  const url = new URL(brief[0],host);
+  assert.equal(url.searchParams.get('via'),topic);
+  assert.equal(url.searchParams.get('lang'),'de');
+  assert.equal(url.searchParams.get('from'),'film');
+}
+assert(read('services.html').includes('href="films.html"'), 'films accessible from services');
+const filmHub = simulate('/pricing.html?via=guide_visualisation',[bridge],'WebPage',['films.html']);
+assert.equal(new URL(filmHub[0],host).searchParams.get('via'),'guide_visualisation');
 
 // Hub category links use the same code. Invalid or PII-like values never propagate.
 const fromCategory = simulate('/services.html?via=guides_visualisation',[site,bridge],'Service',
