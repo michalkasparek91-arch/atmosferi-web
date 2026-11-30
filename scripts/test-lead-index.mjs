@@ -29,6 +29,21 @@ test('contacts are linked to their search term, classification and admin result'
   assert.deepEqual(leadCounts(db).map(c => [c.term, c.leads, c.added]).sort(), [['SEO Agentur', 2, 2], ['Werbeagentur', 1, 0]]);
 });
 
+test('each contact keeps its source; catalogue hits do not count for the search term', async t => {
+  const db = openPlan(':memory:'); t.after(() => db.close());
+  initLeadIndex(db);
+  const dir = mkdtempSync(join(tmpdir(), 'leads-'));
+  mkdirSync(join(dir, 'imported'));
+  const search = { ...row('s@s.de', 'Werbeagentur'), source_name: 'pc-lead-finder:seznam' };
+  const overture = { ...row('o@o.de', 'Werbeagentur', '\nOverture Maps Places 2026-11-18.0, GERS 1 (meta, Overture).'), source_name: 'pc-lead-finder:overture' };
+  const osm = { ...row('m@m.de', 'Werbeagentur', '\nKatalog: OpenStreetMap (osm:node/1).'), source_name: 'pc-lead-finder:overture' };
+  writeFileSync(join(dir, 'imported', 'batch-1796000000000-1-01.json'), JSON.stringify([search, overture, osm]));
+  await refreshLeadIndex(db, dir, { force: true });
+  assert.deepEqual(leadList(db, { country: 'DE', term: 'Werbeagentur' }).map(l => l.email), ['s@s.de']);
+  assert.deepEqual(leadList(db, { country: 'DE', source: 'OpenStreetMap' }).map(l => l.email), ['m@m.de']);
+  assert.deepEqual(leadCounts(db).map(c => c.source).sort(), ['OpenStreetMap', 'Overture Places', 'Seznam']);
+});
+
 test('older rows without a term fall back to the batch term or a clear label', () => {
   assert.equal(leadFromRow(row('x@x.de', ''), 'batch-1796000000000-1-01.json', 'Digitalagentur').term, 'Digitalagentur');
   assert.equal(leadFromRow(row('x@x.de', ''), 'batch-1796000000000-1-01.json').term, 'Starší kontakty bez termínu');

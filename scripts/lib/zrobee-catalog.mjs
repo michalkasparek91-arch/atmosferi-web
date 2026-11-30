@@ -1,0 +1,165 @@
+import { DatabaseSync } from 'node:sqlite';
+import { join } from 'node:path';
+import { findSiteContact } from './business-lead-web.mjs';
+import { markets } from './business-lead-markets.mjs';
+import { csvCell } from '../find-business-leads.mjs';
+import { workDir } from './de-agency-plan.mjs';
+import { adminCoverage, initAdminMirror } from './zrobee-admin.mjs';
+
+// Zrobee business catalogue (Overture Places) kept in its own SQLite file, so long loads and
+// website checks never hold the collector's plan database.
+export const catalogFile = join(workDir, 'zrobee-catalog.sqlite');
+// Countries whose business catalogue is loaded for Zrobee (others keep their own Zrobee sources).
+export const catalogCountries = ['AT', 'DE'];
+const fold = s => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+export function openZrobeeCatalog(file = catalogFile) {
+  const db = new DatabaseSync(file);
+  db.exec(`pragma busy_timeout=3000; pragma journal_mode=WAL;
+    create table if not exists places(place_id text primary key, country text not null, service text not null, category text,
+      name text, email text, phone text, website text, city text, postcode text, street text, lat real, lon real,
+      datasets text, confidence real, release text, seen integer not null default 1,
+      web_status text, web_email text, web_phone text, web_services text, web_source text, checked_at integer);
+    create index if not exists places_country_service on places(country, service);
+    create index if not exists places_queue on places(web_status, country);
+    create table if not exists loads(country text primary key, release text, rows integer, loaded_at integer);
+    update places set web_status=null where web_status='running';`);
+  initAdminMirror(db);
+  return db;
+}
+
+// Subcategories a business names on its own website, matched by Zrobee's reviewed phrases.
+export function serviceMatcher(categories) {
+  const entries = categories.map(c => ({ id: c.id, phrases: [...new Set((c.phrases || []).map(fold).filter(p => p.length >= 5))] }))
+    .filter(e => e.phrases.length);
+  return text => {
+    const folded = fold(text);
+    return entries.filter(e => e.phrases.some(p => folded.includes(p))).map(e => e.id);
+  };
+}
+
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function write(db, apply) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      db.exec('begin immediate');
+      try { const result = apply(); db.exec('commit'); return result; } catch (error) { db.exec('rollback'); throw error; }
+    } catch (error) {
+      if (!/locked|busy/i.test(error.message) || attempt >= 8) throw error;
+      await sleep(1500 + attempt * 1000);
+    }
+  }
+}
+
+// Visit websites of catalogue businesses: published e-mail/phone and the services they list.
+// Businesses without an e-mail go first; no database access while pages load.
+export async function enrichCatalogBatch(db, { countries, categories, limit = 6, crawl = findSiteContact, timeout = 120000 } = {}) {
+  if (!countries.length) return 0;
+  const slots = countries.map(() => '?').join(',');
+  const rows = await write(db, () => {
+    const picked = db.prepare(`select * from places where web_status is null and website is not null and country in (${slots})
+      order by (email is null) desc, (country='AT') desc, confidence desc limit ?`).all(...countries, limit);
+    const claim = db.prepare("update places set web_status='running' where place_id=?");
+    for (const row of picked) claim.run(row.place_id);
+    return picked;
+  });
+  if (!rows.length) return 0;
+  const match = serviceMatcher(categories);
+  const results = await Promise.all(rows.map(async row => {
+    let url;
+    try { url = new URL(/^https?:\/\//i.test(row.website) ? row.website : 'https://' + row.website); }
+    catch { return [row, 'invalid', null]; }
+    const site = { url, country: row.country, type: 'zrobee', targetCity: row.city || '', searchTerm: '', title: row.name || '',
+      contactPaths: markets[row.country]?.[4] || ['/kontakt', '/impressum'], trustCatalog: true };
+    let timer;
+    try {
+      const lead = await Promise.race([crawl(site, { classify: () => ({ term: '' }) }),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), timeout); })]);
+      const services = match(site.siteText || '').filter(id => id !== row.service);
+      return [row, site.webOutcome || (lead?.email ? 'email' : lead ? 'phoneOnly' : 'noContact'), lead, services];
+    } catch (error) {
+      return [row, error.message === 'timeout' ? 'timeout' : 'error', null];
+    } finally { clearTimeout(timer); }
+  }));
+  await write(db, () => {
+    const save = db.prepare(`update places set web_status=?, web_email=?, web_phone=?, web_services=?, web_source=?, checked_at=? where place_id=?`);
+    for (const [row, status, lead, services] of results)
+      save.run(status, lead?.email?.value ?? null, lead?.phone?.value ?? null, services?.length ? JSON.stringify(services) : null,
+        lead?.email?.source || lead?.phone?.source || null, Date.now(), row.place_id);
+  });
+  return rows.length;
+}
+
+// Coverage of the Zrobee subcategories in one country, from the catalogue, websites and search results.
+// Coverage per subcategory in two layers: what the Zrobee admin already holds (green) and the same plus
+// businesses downloaded here that the admin does not have yet (orange).
+export function catalogCoverage(db, country, categories, searchCounts = new Map(), admin = adminCoverage(db, country, categories)) {
+  const anchors = new Map(db.prepare(`select service, count(*) places, sum(coalesce(email, web_email) is not null) emails,
+      sum(admin_lead is null) newPlaces, sum(admin_lead is null and coalesce(email, web_email) is not null) newEmails,
+      sum(phone is not null or web_phone is not null) phones, sum(website is not null) websites,
+      sum(web_status is not null and web_status<>'running') checked from places where country=? group by service`).all(country)
+    .map(r => [r.service, r]));
+  const fromWeb = new Map(db.prepare(`select j.value service, count(*) n from places p, json_each(p.web_services) j
+      where p.country=? and p.web_services is not null and p.admin_lead is null group by j.value`).all(country).map(r => [r.service, r.n]));
+  const zero = { firms: 0, emails: 0, marketing: 0 };
+  const groups = new Map();
+  for (const c of categories) {
+    const a = anchors.get(c.id) || {}, inAdmin = admin.subs.get(c.id) || zero;
+    const sub = { id: c.id, name: c.name, label: c.label, places: a.places || 0, emails: a.emails || 0, phones: a.phones || 0,
+      newPlaces: a.newPlaces || 0, newEmails: a.newEmails || 0, admin: inAdmin,
+      fromWeb: fromWeb.get(c.id) || 0, fromSearch: searchCounts.get(c.id) || 0 };
+    sub.adminCovered = inAdmin.firms > 0;
+    sub.covered = Boolean(sub.adminCovered || sub.newPlaces || sub.fromWeb || sub.fromSearch);
+    if (!groups.has(c.category)) groups.set(c.category, { name: c.category, subcategories: [], places: 0, emails: 0, newPlaces: 0, newEmails: 0,
+      websites: 0, checked: 0, admin: admin.groups.get(c.category) || zero });
+    const g = groups.get(c.category);
+    g.subcategories.push(sub);
+    g.places += sub.places; g.emails += sub.emails; g.newPlaces += sub.newPlaces; g.newEmails += sub.newEmails;
+    g.websites += a.websites || 0; g.checked += a.checked || 0;
+  }
+  const list = [...groups.values()].map(g => ({ ...g, covered: g.subcategories.filter(s => s.covered).length,
+      adminCovered: g.subcategories.filter(s => s.adminCovered).length, total: g.subcategories.length,
+      firms: g.admin.firms + g.newPlaces, contacts: g.admin.emails + g.newEmails }))
+    .sort((a, b) => b.firms - a.firms);
+  const totals = db.prepare(`select count(*) places, sum(coalesce(email, web_email) is not null) emails, sum(phone is not null or web_phone is not null) phones,
+      sum(website is not null) websites, sum(web_status is not null and web_status<>'running') checked, sum(web_email is not null and email is null) webEmails,
+      sum(admin_lead is null) newPlaces, sum(admin_lead is null and coalesce(email, web_email) is not null) newEmails
+    from places where country=?`).get(country);
+  const load = db.prepare('select release, rows, loaded_at from loads where country=?').get(country) || null;
+  return { groups: list, covered: list.reduce((n, g) => n + g.covered, 0), adminCovered: list.reduce((n, g) => n + g.adminCovered, 0),
+    total: categories.length, totals, load, admin: { ...admin.totals, sync: admin.sync } };
+}
+
+export function catalogPlaces(db, { country, service, services, query, limit = 300 }) {
+  const filters = ['country=?'], params = [country];
+  if (service) { filters.push(`(service=? or exists (select 1 from json_each(places.web_services) where value=?))`); params.push(service, service); }
+  else if (services?.length) { filters.push(`service in (${services.map(() => '?').join(',')})`); params.push(...services); }
+  if (query) { filters.push('(name like ? or email like ? or web_email like ? or website like ? or city like ?)'); params.push(...Array(5).fill('%' + query.replace(/[%_]/g, '') + '%')); }
+  return db.prepare(`select * from places where ${filters.join(' and ')} order by (coalesce(email, web_email) is not null) desc, confidence desc limit ?`)
+    .all(...params, Math.min(1000, limit));
+}
+
+// One CSV row per business; the anchor subcategory first, services from its website in a separate column.
+export function* catalogCsv(db, country, categories, { group } = {}) {
+  const byId = new Map(categories.map(c => [c.id, c]));
+  const ids = group ? categories.filter(c => c.category === group).map(c => c.id) : null;
+  yield '﻿' + ['ID podkategorie', 'Kategorie', 'Podkategorie', 'Další podkategorie z webu', 'Firma', 'E-mail', 'Telefon', 'Web', 'Město', 'PSČ',
+    'Adresa', 'Země', 'Zdroj', 'Zdroj e-mailu', 'Spolehlivost katalogu'].map(csvCell).join(';') + '\r\n';
+  const filter = ids ? ` and service in (${ids.map(() => '?').join(',')})` : '';
+  const rows = db.prepare(`select * from places where country=? and (coalesce(email, web_email) is not null or phone is not null or web_phone is not null)${filter}
+    order by service, name`).iterate(country, ...(ids || []));
+  let buffer = '';
+  for (const r of rows) {
+    const c = byId.get(r.service);
+    const extra = r.web_services ? JSON.parse(r.web_services).map(id => byId.get(id)?.name).filter(Boolean).join(', ') : '';
+    buffer += [r.service, c?.category, c?.name, extra, r.name, r.email || r.web_email, r.phone || r.web_phone, r.website, r.city, r.postcode,
+      r.street, r.country, 'Overture Places (' + (r.datasets || '') + ')', r.email ? 'katalog' : r.web_source, r.confidence].map(csvCell).join(';') + '\r\n';
+    if (buffer.length > 65536) { yield buffer; buffer = ''; }
+  }
+  if (buffer) yield buffer;
+}
+
+// Subcategories still without any business in a country, for the gap search.
+export function gapServices(coverage) {
+  return coverage.groups.flatMap(g => g.subcategories.filter(s => !s.covered).map(s => s.id));
+}

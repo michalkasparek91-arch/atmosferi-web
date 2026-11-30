@@ -9,6 +9,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { control, openPlan, scopeConfig, workDir } from './lib/de-agency-plan.mjs';
 import { germanBoundaries } from './lib/business-lead-boundaries.mjs';
 import { loadOverture } from './lib/overture-agencies.mjs';
+import { feedBingMaps, refreshOsm } from './lib/catalog-sources.mjs';
+import { openZrobeeCatalog, catalogFile, catalogCountries } from './lib/zrobee-catalog.mjs';
 
 const run = promisify(execFile);
 const day = 86400000;
@@ -48,6 +50,42 @@ async function latestRelease(db) {
   return release;
 }
 
+function pythonCommand() {
+  const bundled = join(homedir(),'.cache','codex-runtimes','codex-primary-runtime','dependencies','python','python.exe');
+  return process.env.LEAD_FINDER_PYTHON || (existsSync(bundled) ? bundled : 'python');
+}
+const pythonEnv = () => ({...process.env,PYTHONPATH:[join(root,'python-packages'),process.env.PYTHONPATH].filter(Boolean).join(delimiter)});
+
+// Zrobee: Overture Places businesses of the switched-on countries, into zrobee-catalog.sqlite.
+const zrobeeExporter = fileURLToPath(new URL('./export-zrobee-overture.py',import.meta.url));
+export async function refreshZrobeeCatalog(db) {
+  if (read(db,'zrobee_paused')) return;
+  const stored = read(db,'zrobee_countries');
+  const countries = (Array.isArray(stored) ? stored : []).filter(c => catalogCountries.includes(c));
+  if (!countries.length) return;
+  const status = read(db,'zrobee_overture_status');
+  if (status?.retryAt > Date.now() || read(db,'zrobee_overture_lease')?.until > Date.now()) return;
+  const release = await latestRelease(db);
+  const catalog = openZrobeeCatalog();
+  let due;
+  try {
+    const loaded = new Map(catalog.prepare('select country,release from loads').all().map(r => [r.country,r.release]));
+    due = countries.filter(c => loaded.get(c) !== release);
+  } finally { catalog.close(); }
+  if (!due.length) return;
+  save(db,'zrobee_overture_lease',{until:Date.now()+4*3600000,countries:due});
+  save(db,'zrobee_overture_status',{status:'loading',countries:due,release,at:Date.now()});
+  try {
+    const {stdout} = await run(pythonCommand(),[zrobeeExporter,release,catalogFile,'--countries',due.join(',')],{windowsHide:true,timeout:4*3600000,env:pythonEnv(),maxBuffer:1<<20});
+    save(db,'zrobee_overture_status',{status:'ready',countries:due,release,at:Date.now(),result:stdout.trim().split('\n').at(-1)});
+    console.log('Zrobee katalog:',stdout.trim());
+  } catch (error) {
+    save(db,'zrobee_overture_status',{status:'error',countries:due,release,at:Date.now(),retryAt:Date.now()+6*3600000,
+      detail:String(error.stderr || error.message).trim().split('\n').at(-1).slice(0,240)});
+    throw error;
+  } finally { db.prepare('delete from settings where key=?').run('zrobee_overture_lease'); }
+}
+
 async function cachedSnapshot(country,release) {
   const path = join(root,'overture-'+country.toLowerCase()+'-addresses.json');
   let file;
@@ -58,12 +96,7 @@ async function cachedSnapshot(country,release) {
     if (header.includes('"release": "'+release+'"') && header.includes('"country": "'+country+'"')) return path;
   } catch (error) { if (error.code!=='ENOENT') throw error; }
   finally { await file?.close(); }
-  const bundled = join(homedir(),'.cache','codex-runtimes','codex-primary-runtime','dependencies','python','python.exe');
-  const python = process.env.LEAD_FINDER_PYTHON || (existsSync(bundled) ? bundled : 'python');
-  await run(python,[exporter,release,path,'--country',country],{
-    windowsHide:true, timeout:90*60000,
-    env:{...process.env,PYTHONPATH:[join(root,'python-packages'),process.env.PYTHONPATH].filter(Boolean).join(delimiter)},
-  });
+  await run(pythonCommand(),[exporter,release,path,'--country',country],{windowsHide:true, timeout:90*60000, env:pythonEnv()});
   return path;
 }
 
@@ -111,7 +144,23 @@ export async function refreshCatalogs(db) {
   }
 }
 
+// OpenStreetMap and Bing Maps run for the same countries as Overture (the catalogue job).
+export async function refreshOtherCatalogs(db) {
+  const countries = enabled(db).map(target => target.country);
+  if (!countries.length) return;
+  try {
+    const bing = feedBingMaps(db);
+    if (bing.added) console.log(JSON.stringify({source:'Bing Maps',...bing}));
+  } catch (error) { console.warn('Bing Maps katalog:', error.message); }
+  const osm = await refreshOsm(db,{countries,boundariesFor:country => country==='DE' ? germanBoundaries() : null});
+  for (const result of osm) console.log(JSON.stringify({source:'OpenStreetMap',...result}));
+}
+
 if (import.meta.main) {
   const db = openPlan();
-  try { await refreshCatalogs(db); } finally { db.close(); }
+  try {
+    try { await refreshCatalogs(db); } catch (error) { console.warn('Overture:', error.message); }
+    await refreshOtherCatalogs(db);
+    try { await refreshZrobeeCatalog(db); } catch (error) { console.warn('Zrobee katalog:', error.message); }
+  } finally { db.close(); }
 }

@@ -1,0 +1,122 @@
+"""Load Overture Places businesses for Zrobee into a local SQLite catalogue, one row per place.
+
+Each place keeps the Zrobee subcategory of its business type (zrobee-overture-map.json). Website checks
+done later by the dashboard (web_* columns) survive a refresh. Requires DuckDB with httpfs.
+"""
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import json
+from pathlib import Path
+import re
+import sqlite3
+from urllib.parse import urljoin
+from urllib.request import urlopen
+
+import duckdb
+
+BOUNDS = {"AT": (9.4, 46.3, 17.3, 49.1), "DE": (5.7, 47.1, 15.2, 55.2), "CZ": (12, 48.4, 19, 51.2),
+          "SK": (16.7, 47.6, 22.7, 49.7), "HU": (16, 45.7, 23, 48.7), "CH": (5.8, 45.7, 10.6, 47.9)}
+
+SCHEMA = """
+create table if not exists places(place_id text primary key, country text not null, service text not null, category text,
+  name text, email text, phone text, website text, city text, postcode text, street text, lat real, lon real,
+  datasets text, confidence real, release text, seen integer not null default 1,
+  web_status text, web_email text, web_phone text, web_services text, web_source text, checked_at integer);
+create index if not exists places_country_service on places(country, service);
+create index if not exists places_queue on places(web_status, country);
+create table if not exists loads(country text primary key, release text, rows integer, loaded_at integer);
+"""
+
+
+def get_json(url):
+    with urlopen(url, timeout=45) as response:
+        return json.load(response)
+
+
+def partitions(release, countries):
+    collection = f"https://stac.overturemaps.org/{release}/places/place/collection.json"
+    links = [urljoin(collection, link["href"]) for link in get_json(collection)["links"] if link["rel"] == "item"]
+    boxes = [BOUNDS[c] for c in countries]
+    files = []
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for item in pool.map(get_json, links):
+            west, south, east, north = item["bbox"]
+            if any(west <= x2 and east >= x1 and south <= y2 and north >= y1 for x1, y1, x2, y2 in boxes):
+                files.append(item["assets"]["aws"]["href"])
+    if not files:
+        raise ValueError("No intersecting Places partitions")
+    return files
+
+
+def load(release, database, countries, mapping, min_confidence, source=None):
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}\.\d+", release):
+        raise ValueError("Expected YYYY-MM-DD.N release")
+    files = source or partitions(release, countries)
+    xmin = min(BOUNDS[c][0] for c in countries); ymin = min(BOUNDS[c][1] for c in countries)
+    xmax = max(BOUNDS[c][2] for c in countries); ymax = max(BOUNDS[c][3] for c in countries)
+    con = duckdb.connect()
+    con.execute("set threads=3")
+    if not source:
+        con.execute("install httpfs; load httpfs")
+    con.execute("create table m(category varchar, service varchar)")
+    con.executemany("insert into m values (?,?)", list(mapping.items()))
+    # The primary category decides; a mapped alternate category is used only when the primary is unmapped.
+    result = con.execute(f"""
+        with base as (
+          select id, names.primary as name, taxonomy.primary as primary_category, coalesce(taxonomy.alternates, []) as alternates,
+                 emails, phones, websites, addresses[1] as a, bbox, confidence,
+                 list_distinct(list_transform(sources, lambda s: s.dataset)) as datasets
+          from read_parquet(?)
+          where bbox.xmin between ? and ? and bbox.ymin between ? and ?
+            and operating_status is distinct from 'permanently_closed' and confidence >= ?
+            and upper(addresses[1].country) in ({",".join("'" + c + "'" for c in countries)})
+            and (len(emails) > 0 or len(phones) > 0 or len(websites) > 0)
+        ), picked as (
+          select b.*, coalesce(m1.category, (select m2.category from m m2 where list_contains(b.alternates, m2.category) limit 1)) as category
+          from base b left join m m1 on m1.category = b.primary_category
+        )
+        select p.id, upper(p.a.country), m.service, p.category, p.name, p.emails[1], p.phones[1], p.websites[1],
+               p.a.locality, p.a.postcode, p.a.freeform, cast(p.bbox.ymin as double), cast(p.bbox.xmin as double),
+               array_to_string(p.datasets, ', '), p.confidence
+        from picked p join m on m.category = p.category
+    """, [files, xmin, xmax, ymin, ymax, min_confidence])
+    db = sqlite3.connect(database, timeout=60)
+    db.executescript("pragma journal_mode=WAL;" + SCHEMA)
+    db.execute("update places set seen=0 where country in (%s)" % ",".join("?" * len(countries)), countries)
+    upsert = """insert into places(place_id,country,service,category,name,email,phone,website,city,postcode,street,lat,lon,datasets,confidence,release,seen)
+      values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)
+      on conflict(place_id) do update set country=excluded.country, service=excluded.service, category=excluded.category, name=excluded.name,
+        email=excluded.email, phone=excluded.phone, city=excluded.city, postcode=excluded.postcode, street=excluded.street,
+        lat=excluded.lat, lon=excluded.lon, datasets=excluded.datasets, confidence=excluded.confidence, release=excluded.release, seen=1,
+        web_status=case when excluded.website is not places.website then null else places.web_status end,
+        website=excluded.website"""
+    counts = {c: 0 for c in countries}
+    while chunk := result.fetchmany(5000):
+        db.executemany(upsert, [(*row, release) for row in chunk])
+        for row in chunk:
+            counts[row[1]] = counts.get(row[1], 0) + 1
+        db.commit()
+    # Places that left the catalogue are dropped; their website checks go with them.
+    db.execute("delete from places where seen=0 and country in (%s)" % ",".join("?" * len(countries)), countries)
+    for country in countries:
+        db.execute("insert or replace into loads values (?,?,?,strftime('%s','now')*1000)", (country, release, counts.get(country, 0)))
+    db.commit()
+    db.close()
+    print(json.dumps({"release": release, "rows": counts}), flush=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("release")
+    parser.add_argument("database", type=Path)
+    parser.add_argument("--countries", default="AT,DE")
+    parser.add_argument("--map", type=Path, default=Path(__file__).with_name("zrobee-overture-map.json"))
+    parser.add_argument("--min-confidence", type=float, default=0.8)
+    parser.add_argument("--parquet", help="Local Places parquet instead of the release partitions (tests)")
+    args = parser.parse_args()
+    countries = [c.strip().upper() for c in args.countries.split(",") if c.strip()]
+    if not countries or any(c not in BOUNDS for c in countries):
+        raise SystemExit("Unsupported country list")
+    mapping = json.loads(args.map.read_text(encoding="utf-8"))["map"]
+    load(args.release, args.database, countries, mapping, args.min_confidence, [args.parquet] if args.parquet else None)

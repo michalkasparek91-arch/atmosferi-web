@@ -144,7 +144,8 @@ function connectionPool(Agent) {
 const pools={'http:':connectionPool(HttpAgent),'https:':connectionPool(HttpsAgent)};
 // Resolve and pin the address for each request, including redirects from unknown sites.
 async function requestWebsite(url) {
-  const signal = AbortSignal.timeout(6500);
+  // Small business sites are often slow; 12 s matches what the Sheets workflow allowed.
+  const signal = AbortSignal.timeout(12000);
   const records = await lookup(url.hostname, { family: 4, all: true });
   const address = records.find((record) => !blocked.check(record.address))?.address;
   if (!address) return null;
@@ -659,6 +660,14 @@ export async function findSiteContact(candidate, { read = readPage, classify = c
     }
   }
   candidate.webEmailFound = Boolean(email);
+  // A catalogue business (e.g. Overture Places for Zrobee) is already identified and placed:
+  // only its published contact and the text of its own pages are needed.
+  if (candidate.trustCatalog) {
+    candidate.siteText = services + '\n' + evidence;
+    if (!email && !phone) return reject(parseFailed ? 'parseError' : readable ? 'noContact' : candidate.readFailure || 'unreadable');
+    candidate.webOutcome = email ? 'email' : 'phoneOnly';
+    return { ...candidate, company: name || candidate.title, website: ([...pages.values()][0]?.url ?? home).origin, email, phone };
+  }
   if (!email && !phone) return reject(parseFailed ? 'parseError' : readable ? 'noContact' : candidate.readFailure || 'unreadable');
   if (nonCompanyIdentity.test(folded(identity))) return reject('identity');
   const official = [...pages.values()][0]?.url ?? home;

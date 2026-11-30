@@ -2,9 +2,9 @@ import {control,collectorStatus,currentMunicipality,readProjectSetting,scopeConf
 import {leadKinds} from './business-lead-taxonomy.mjs';
 import {markets} from './business-lead-markets.mjs';
 import {recheckStats} from './web-recheck.mjs';
-import {leadCounts} from './lead-index.mjs';
+import {leadCounts,catalogSources,engineName} from './lead-index.mjs';
 
-export const zrobeeFallbackCountries=['CZ','SK','AT','HU','US'];
+export const zrobeeFallbackCountries=['CZ','SK','AT','DE','HU','US'];
 const countryName=code=>markets[code]?.[1] || code;
 
 // Until countries are picked by hand, Zrobee runs in the countries that already have a profile.
@@ -43,25 +43,46 @@ function atmosferiView(db,settings,now,since){
     select country,count(*) total,sum(done=tasks) done from c group by country`).all(now,...kinds);
   const recent=db.prepare(`select j.country,h.term,coalesce(h.engine,'Neurčený zdroj') source,sum(h.fetched) checks,sum(h.contacts) contacts
     from run_history h join municipalities j using(ags) where h.finished>=? group by j.country,h.term,h.engine`).all(since);
+  const engines=db.prepare(`select m.country,h.engine,count(*) queries,coalesce(sum(h.fetched),0) checked,coalesce(sum(h.contacts),0) contacts,
+      sum(h.finished>=?) queries24,coalesce(sum(case when h.finished>=? then h.fetched end),0) checked24,max(h.finished) last
+    from run_history h join municipalities m using(ags) where h.term<>'Overture Places' group by m.country,h.engine`).all(since,since);
+  const stored=db.prepare(`select m.country,case when o.datasets in ('OpenStreetMap','Bing Maps') then o.datasets else 'Overture Places' end source,count(*) sites
+    from overture_sites o join municipalities m using(ags) where o.eligible=1 group by 1,2`).all();
   let leads=[];
   try{leads=leadCounts(db);}catch{/* index not built yet */}
   const working=!paused && ['working','finishing'].includes(collector.phase);
   const countries=settings.countries.map(code=>{
     const c=cities.find(x=>x.country===code)||{total:0,done:0};
-    const rows=terms.filter(t=>t.country===code).map(t=>{
-      const l=leads.find(x=>x.country===code && x.term===t.term)||{};
+    const searchLeads=leads.filter(x=>x.country===code && !catalogSources.includes(x.source));
+    const sum=(list,key)=>list.reduce((n,x)=>n+(x[key]||0),0);
+    const rows=terms.filter(t=>t.country===code && t.term!=='Overture Places').map(t=>{
+      const own=searchLeads.filter(x=>x.term===t.term),l={leads:sum(own,'leads'),added:sum(own,'added'),waiting:sum(own,'waiting')};
       const r=recent.filter(x=>x.country===code && x.term===t.term);
       return {term:t.term,kind:t.kind,kindName:leadKinds[t.kind]||t.kind,total:t.total,done:t.done,retry:t.retry,running:t.running>0,
         checked:t.checked,contacts:t.contacts,checked24:r.reduce((n,x)=>n+x.checks,0),leads:l.leads||0,added:l.added||0,waiting:l.waiting||0};
     }).sort((a,b)=>b.leads-a.leads||b.checked-a.checked);
-    const other=leads.filter(x=>x.country===code && !rows.some(r=>r.term===x.term));
-    for(const l of other) rows.push({term:l.term,kind:null,orphan:true,total:0,done:0,checked:0,contacts:0,checked24:0,leads:l.leads,added:l.added,waiting:l.waiting});
+    // Data sources, kept apart from the search terms: search engines, business catalogues, the rest.
+    const byLeads=name=>{const own=leads.filter(x=>x.country===code && x.source===name);return {leads:sum(own,'leads'),added:sum(own,'added')};};
+    const sources=[];
+    for(const e of engines.filter(x=>x.country===code)){
+      const name=engineName(e.engine);
+      sources.push({group:'search',name,queries:e.queries,queries24:e.queries24,checked:e.checked,checked24:e.checked24,last:e.last,...byLeads(name)});
+    }
+    const catalogJob=terms.find(t=>t.country===code && t.term==='Overture Places');
+    for(const name of catalogSources){
+      const s=stored.find(x=>x.country===code && x.source===name);
+      if(s||byLeads(name).leads)sources.push({group:'catalog',name,sites:s?.sites||0,...byLeads(name)});
+    }
+    for(const name of [...new Set(leads.filter(x=>x.country===code).map(x=>x.source))])
+      if(!sources.some(s=>s.name===name))sources.push({group:'other',name,...byLeads(name)});
+    const catalog=catalogJob?{done:catalogJob.done,total:catalogJob.total,checked:catalogJob.checked}:null;
     const r=recent.filter(x=>x.country===code);
     let state=paused?'off':!c.total?'empty':c.done===c.total?'done':collector.phase==='offline'||collector.phase==='error'?'warn':
       working && current?.country===code?'run':'queue';
-    return {code,name:countryName(code),cities:c.total,citiesDone:c.done,terms:rows,state,current:current?.country===code?current:null,
+    const all=leads.filter(x=>x.country===code);
+    return {code,name:countryName(code),cities:c.total,citiesDone:c.done,terms:rows,sources,catalog,state,current:current?.country===code?current:null,
       checked24:r.reduce((n,x)=>n+x.checks,0),contacts24:r.reduce((n,x)=>n+x.contacts,0),
-      leads:rows.reduce((n,x)=>n+x.leads,0),added:rows.reduce((n,x)=>n+x.added,0)};
+      leads:sum(all,'leads'),added:sum(all,'added')};
   });
   const sources=new Map();
   for(const r of recent) sources.set(r.source,(sources.get(r.source)||0)+r.checks);

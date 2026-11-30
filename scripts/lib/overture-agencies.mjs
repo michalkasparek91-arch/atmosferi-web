@@ -12,6 +12,9 @@ const terms = new Map([
 const cityKey = name => (name ?? '').normalize('NFC').trim().toLowerCase();
 const releaseKey = country => country === 'DE' ? 'overture_release' : 'overture_release_' + country;
 
+// Also used by other catalogues (OpenStreetMap, Bing Maps); the caller owns the transaction.
+export function appendCatalogSites(db, byCity) { return appendSites(db, byCity); }
+
 function appendSites(db, byCity) {
   const oldSites = db.prepare('select id,url,eligible from overture_sites where ags=? order by id');
   const insert = db.prepare('insert into overture_sites (ags,searchTerm,url,title,placeId,datasets,address) values (?,?,?,?,?,?,?)');
@@ -110,7 +113,8 @@ export function loadOverture(db, { release, country = 'DE', rows }, boundaries) 
     if (previous) {
       const hide = db.prepare('update overture_sites set eligible=0 where id=?');
       const metadata = db.prepare('update overture_sites set searchTerm=?, url=?, title=?, placeId=?, datasets=?, address=? where id=?');
-      const old = db.prepare('select * from overture_sites where eligible=1 and ags in ('+ownCities+')');
+      // Only Overture's own rows follow its releases; other catalogues keep their sites.
+      const old = db.prepare("select * from overture_sites where eligible=1 and datasets not in ('OpenStreetMap','Bing Maps') and ags in ("+ownCities+')');
       for (const row of old.all(country)) {
         const candidate = sites.get(row.ags + ':' + hostKey(new URL(row.url)));
         if (!candidate && (!same || rejectedIds.has(row.placeId))) excluded += hide.run(row.id).changes;
@@ -136,7 +140,8 @@ export function overturePage(db, ags, cursor, size = 20) {
   const rows = db.prepare(`select id,url,title,searchTerm,placeId,datasets,address from overture_sites
     where ags=? and id>? and eligible=1 order by id limit ?`).all(ags, start, size + 1);
   const {country} = db.prepare('select country from municipalities where ags=?').get(ags);
-  const release = JSON.parse(db.prepare('select value from settings where key=?').get(releaseKey(country)).value);
+  const stored = db.prepare('select value from settings where key=?').get(releaseKey(country));
+  const release = stored ? JSON.parse(stored.value) : null;
   const results = rows.slice(0, size).map(({address,...row}) => ({ ...row, release, catalogAddress:address ? JSON.parse(address) : null }));
   return { results, nextCursor: rows.length > size ? String(results.at(-1).id) : null };
 }

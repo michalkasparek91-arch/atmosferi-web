@@ -10,6 +10,11 @@ import { zrobeeCatalog, initLibrary, saveProfile, changeProfile, libraryState, p
 import {scraperAnalytics} from './lib/scraper-analytics.mjs';
 import {platformState,projectSettings,zrobeeFallbackCountries,zrobeeLeads} from './lib/scraper-platform.mjs';
 import {initLeadIndex,refreshLeadIndex,leadList} from './lib/lead-index.mjs';
+import {atmosferiCountryCsv,zrobeeSearchCsvRows} from './lib/country-export.mjs';
+import {openZrobeeCatalog,enrichCatalogBatch,catalogCoverage,catalogPlaces,catalogCsv,gapServices,catalogCountries} from './lib/zrobee-catalog.mjs';
+import {createGapProfiles,zrobeeRepo} from './lib/zrobee-scrapers.mjs';
+import {adminConnection,syncAdmin,markPlacesInAdmin,adminCoverage} from './lib/zrobee-admin.mjs';
+import {readProjectSetting} from './lib/de-agency-plan.mjs';
 import {initMaps,collectMapPage} from './bing-map-collector.mjs';
 import {repeatCheck} from './lib/scraper-checks.mjs';
 import {adminRow} from './find-business-leads.mjs';
@@ -50,6 +55,26 @@ const db = await openDashboard();
 initMaps(db);
 initRecheck(db);
 initLeadIndex(db);
+const zrobeeDb = openZrobeeCatalog();
+// Zrobee for German-speaking markets: Austria and Germany are switched on once; the user can change it later.
+if(!readProjectSetting(db,'zrobee_dach_setup')){
+  const current=projectSettings(db,zrobeeFallbackCountries).zrobee.countries;
+  writeProjectSetting(db,'zrobee_countries',[...new Set([...current,'AT','DE'])]);
+  writeProjectSetting(db,'zrobee_dach_setup',true);
+}
+const coverageCache=new Map();
+function zrobeeSearchCounts(country){
+  return new Map(db.prepare(`select r.service,count(*) n from scraper_results r join scraper_profiles p on p.id=r.profile
+    where json_extract(p.config,'$.country')=? group by r.service`).all(country).map(r=>[r.service,r.n]));
+}
+function zrobeeCoverage(country,catalog){
+  const cached=coverageCache.get(country);
+  if(cached && cached.until>Date.now()) return cached.data;
+  const data=catalogCoverage(zrobeeDb,country,catalog.categories,zrobeeSearchCounts(country),adminCoverage(zrobeeDb,country,catalog.categories));
+  data.admin.connected=Boolean(adminConnection(zrobeeRepo));
+  coverageCache.set(country,{data,until:Date.now()+60000});
+  return data;
+}
 const indexLeads=(options)=>refreshLeadIndex(db,workDir,options).catch(error=>console.error('Index kontaktů:',error.message));
 const analyticsCache=new Map();
 let catalog, nextPageBusy=false;
@@ -141,7 +166,29 @@ const server = createServer(async (req, res) => {
         let catalog=null;
         if(project==='Zrobee'){try{catalog=loadLibrary();}catch{/* names fall back to stored terms */}}
         void indexLeads();
-        return json(platformState(db,zrobeeCountries(),{project,catalog}));
+        const state=platformState(db,zrobeeCountries(),{project,catalog});
+        if(project==='Zrobee' && catalog){
+          const status=readProjectSetting(db,'zrobee_overture_status');
+          for(const c of state.view.countries) if(catalogCountries.includes(c.code)) {
+            c.coverage=zrobeeCoverage(c.code,catalog);
+            c.catalogStatus=status?.countries?.includes(c.code)?status:null;
+            // A country whose catalogue is loading or loaded is being worked on, not "without a plan".
+            if(c.state==='empty'&&(c.catalogStatus?.status==='loading'||c.coverage.totals.places||c.coverage.admin.firms))c.state=c.catalogStatus?.status==='loading'?'run':'queue';
+          }
+        }
+        return json(state);
+      }
+      if(url.pathname==='/api/zrobee/places'){
+        const country=url.searchParams.get('country')||'';
+        if(!catalogCountries.includes(country))return json({error:'Neplatná země.'},400);
+        const catalog=loadLibrary(),byId=new Map(catalog.categories.map(c=>[c.id,c]));
+        const service=url.searchParams.get('service')||'',query=(url.searchParams.get('q')||'').trim().slice(0,80),group=url.searchParams.get('group')||'';
+        const services=group?catalog.categories.filter(c=>c.category===group).map(c=>c.id):null;
+        const rows=catalogPlaces(zrobeeDb,{country,service,services,query}).map(r=>({company:r.name,email:r.email||r.web_email,phone:r.phone||r.web_phone,
+          website:r.website,city:r.city,specialty:byId.get(r.service)?.name,kindName:byId.get(r.service)?.category,
+          extra:r.web_services?JSON.parse(r.web_services).map(id=>byId.get(id)?.name).filter(Boolean):[],
+          status:r.admin_lead?'inAdmin':r.web_status==null||r.web_status==='running'?(r.website?'queued':'catalog'):'checked',source:'Overture Places',emailSource:r.email?'katalog':r.web_source}));
+        return json(rows);
       }
       if(url.pathname==='/api/leads'){
         const query=(url.searchParams.get('q')||'').trim().slice(0,80);
@@ -154,7 +201,7 @@ const server = createServer(async (req, res) => {
         const country=url.searchParams.get('country')||'';
         if(!/^[A-Z]{2}$/.test(country))return json({error:'Neplatná země.'},400);
         await indexLeads({force:true});
-        return json(leadList(db,{country,term:url.searchParams.get('term')||'',query}));
+        return json(leadList(db,{country,term:url.searchParams.get('term')||'',source:url.searchParams.get('source')||'',query}));
       }
       const chart=url.pathname.match(/^\/api\/analytics\/(atmosferi|zrobee)$/);
       if(chart) {
@@ -197,6 +244,23 @@ const server = createServer(async (req, res) => {
         }
         const page='select host,city,term,outcome,email_found,at,rowid as id from web_checks where '+filters.join(' and ')+' order by at desc,rowid desc limit 100';
         return json(db.prepare("select p.*,s.url,s.evidence_url,r.check_id as repeatable,r.result,i.inserted from ("+page+") p left join web_check_sources s on s.check_id=p.id left join web_check_replays r on r.check_id=p.id left join import_receipts i on i.batch=json_extract(r.result,'$.batch') order by p.at desc,p.id desc").all(...params));
+      }
+      const countryCsv=url.pathname.match(/^\/export\/(atmosferi|zrobee)\/([A-Z]{2})\.csv$/);
+      if(countryCsv){
+        const [,project,country]=countryCsv;
+        let body;
+        if(project==='atmosferi'){await indexLeads({force:true});body=atmosferiCountryCsv(db,country);}
+        const name=project+'-'+country.toLowerCase()+'-'+new Date().toISOString().slice(0,10)+'.csv';
+        if(project==='zrobee'){
+          // Catalogue businesses plus search results, streamed: a whole country can be hundreds of thousands of rows.
+          let catalog={categories:[]};try{catalog=loadLibrary();}catch{/* names stay empty */}
+          const group=url.searchParams.get('group')||undefined;
+          res.writeHead(200,{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="'+name+'"'});
+          for(const chunk of catalogCsv(zrobeeDb,country,catalog.categories,{group})) if(!res.write(chunk)) await new Promise(r=>res.once('drain',r));
+          res.end(zrobeeSearchCsvRows(db,country,catalog,{group}));
+          return;
+        }
+        return res.writeHead(200,{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="'+name+'"'}).end(body);
       }
       const csv=url.pathname.match(/^\/profiles\/(\d+)\.csv$/);
       if(csv) return res.writeHead(200,{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="zrobee-'+csv[1]+'.csv"'}).end(profileCsv(db,Number(csv[1]),loadLibrary()));
@@ -247,6 +311,16 @@ const server = createServer(async (req, res) => {
         });
         return json(result);
       }finally{repeating.delete(id);}
+    }
+    if(req.method==='POST' && url.pathname==='/api/zrobee/gaps') {
+      const {country}=await input(req);
+      if(!catalogCountries.includes(country))return json({error:'Neplatná země.'},400);
+      const catalog=loadLibrary();
+      coverageCache.delete(country);
+      const services=gapServices(zrobeeCoverage(country,catalog));
+      const result=createGapProfiles(db,catalog,{country,services});
+      void libraryTick();
+      return json({...result,services:services.length});
     }
     if(req.method==='PATCH' && url.pathname==='/api/profiles') {
       const body=await input(req);
@@ -361,6 +435,52 @@ async function recheckTick(){
 }
 server.once('listening',()=>setTimeout(()=>void recheckTick(),30000));
 server.once('listening',()=>void indexLeads({force:true}));
+
+// Zrobee catalogue: visit business websites for e-mails and the services they list, while Zrobee is on.
+let catalogBusy=false;
+async function catalogTick(){
+  if(catalogBusy)return;
+  catalogBusy=true;
+  try{
+    let catalog;try{catalog=loadLibrary();}catch{return;}
+    for(;;){
+      const {zrobee}=projectSettings(db,zrobeeCountries());
+      const countries=zrobee.on?zrobee.countries.filter(c=>catalogCountries.includes(c)):[];
+      if(!await enrichCatalogBatch(zrobeeDb,{countries,categories:catalog.categories,limit:6}))break;
+    }
+  }catch(error){console.error('Zrobee katalog · weby:',error.message);}
+  finally{catalogBusy=false;}
+}
+server.once('listening',()=>setTimeout(()=>void catalogTick(),45000));
+
+// Zrobee admin mirror: which businesses the admin already has, per switched-on catalogue country (read-only).
+let adminBusy=false,lastPlaceRows=new Map();
+async function adminTick(){
+  if(adminBusy)return;
+  adminBusy=true;
+  try{
+    const connection=adminConnection(zrobeeRepo);
+    if(!connection)return;
+    const {zrobee}=projectSettings(db,zrobeeCountries());
+    for(const country of zrobee.countries.filter(c=>catalogCountries.includes(c))){
+      let result;
+      try{result=await syncAdmin(zrobeeDb,country,connection);}
+      catch(error){console.error('Admin Zrobee ('+country+'):',error.message);continue;}
+      const rows=zrobeeDb.prepare('select count(*) n, sum(web_email is not null) w from places where country=?').get(country);
+      const key=rows.n+':'+rows.w;
+      if(result.changed||lastPlaceRows.get(country)!==key){
+        const linked=await markPlacesInAdmin(zrobeeDb,country);
+        lastPlaceRows.set(country,key);
+        coverageCache.delete(country);
+        if(result.changed||linked)console.log(JSON.stringify({source:'Admin Zrobee',country,changed:result.changed,linked}));
+      }
+    }
+  }catch(error){console.error('Admin Zrobee:',error.message);}
+  finally{adminBusy=false;}
+}
+server.once('listening',()=>setTimeout(()=>void adminTick(),20000));
+setInterval(()=>void adminTick(),10*60000).unref();
+setInterval(()=>void catalogTick(),3*60000).unref();
 setInterval(()=>void recheckTick(),5*60000).unref();
 setInterval(()=>void collectorWatchdog(),60000).unref();
 setInterval(()=>void libraryTick(),30000).unref();

@@ -8,6 +8,10 @@ import { openContactCache } from './contact-page-cache.mjs';
 
 const pending = join(workDir, 'pending');
 const imported = join(workDir, 'imported');
+const rejected = join(workDir, 'rejected');
+// Engines the admin import accepts (pc_lead_ingest.submit); anything else came from a re-check of a search.
+const adminSources = new Set(['overture', 'seznam', 'bing', 'serper'].map(engine => 'pc-lead-finder:' + engine));
+export const adminSafeRows = rows => rows.map(row => adminSources.has(row.source_name) ? row : { ...row, source_name: 'pc-lead-finder:seznam' });
 const importSize = 20;
 let pageCache;
 export const backgroundSearchBudget = 6;
@@ -118,6 +122,12 @@ async function acknowledgeBatch(batch) {
   }
 }
 
+async function rejectBatch(batch) {
+  await mkdir(rejected, { recursive: true });
+  try { await rename(join(pending, batch), join(rejected, batch)); }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
+}
+
 async function nextBatch() {
   const next = await readNextBatch();
   if (!next) return null;
@@ -148,7 +158,7 @@ select (select count(*) from incoming)::int as received, count(*)::int as insert
 }
 
 const openImporter = () => hasPairedDevice() ? openDeviceImporter() : openAdminImporter();
-export async function drainDirectQueue(maxBatches = 12, { next = readNextBatch, acknowledge = acknowledgeBatch, connect = openImporter } = {}) {
+export async function drainDirectQueue(maxBatches = 12, { next = readNextBatch, acknowledge = acknowledgeBatch, connect = openImporter, reject = rejectBatch } = {}) {
   let insert;
   let batches = 0;
   let received = 0;
@@ -160,7 +170,16 @@ export async function drainDirectQueue(maxBatches = 12, { next = readNextBatch, 
       if (!item) break;
       db ??= openPlan();
       insert ??= await connect();
-      const added = await insert(item.rows);
+      let added;
+      try { added = await insert(adminSafeRows(item.rows)); }
+      catch (error) {
+        // A batch the admin refuses as invalid would block every later batch: set it aside and go on.
+        if (!/HTTP 400/.test(error.message)) throw error;
+        await reject(item.batch);
+        console.warn(`Admin odmítl dávku ${item.batch}, odložena do složky rejected.`);
+        batches++;
+        continue;
+      }
       recordImport(db, item.batch, added);
       await acknowledge(item.batch);
       inserted += added;

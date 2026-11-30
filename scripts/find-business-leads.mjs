@@ -151,14 +151,20 @@ function notes(lead) {
     lead.foundFor && `Sídlo mimo hledané město · nalezeno při hledání pro: ${lead.foundFor}`,
     lead.email && `Zdroj e-mailu: ${lead.email.source}`,
     lead.phone && `Zdroj telefonu: ${lead.phone.source}`,
-    lead.placeId && `Overture Maps Places ${lead.release}, GERS ${lead.placeId} (${lead.datasets}).`,
+    lead.placeId && (!/^(?:osm|bing):/.test(lead.placeId) ? `Overture Maps Places ${lead.release}, GERS ${lead.placeId} (${lead.datasets}).`
+      : `Katalog: ${lead.datasets} (${lead.placeId}).`),
   ].filter(Boolean).join('\n');
 }
 
+// The admin import accepts only these engines; a re-check keeps the search it came from.
+export const adminEngines = ['overture', 'seznam', 'bing', 'serper'];
+export function adminEngine(engine) {
+  return adminEngines.includes(engine) ? engine : 'seznam';
+}
 export function adminRow(lead, engine) {
   return {
     source_id: sourceId(lead), company_name: lead.company, email: lead.email.value, website: lead.website,
-    city: lead.city || null, source_name: `pc-lead-finder:${lead.engine || engine}`, notes: notes(lead),
+    city: lead.city || null, source_name: `pc-lead-finder:${adminEngine(lead.engine || engine)}`, notes: notes(lead),
   };
 }
 

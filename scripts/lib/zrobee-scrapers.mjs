@@ -9,7 +9,20 @@ import { markets } from './business-lead-markets.mjs';
 import {initWebChecks,saveWebChecks,recentWebChecks,replayInput,phraseClassifier} from './scraper-checks.mjs';
 
 const repo = resolve(process.env.ZROBEE_REPO || fileURLToPath(new URL('../../../zrobee/',import.meta.url)));
-export const locales = {CZ:'cs-CZ', SK:'sk-SK', AT:'de-AT', HU:'hu-HU', US:'en-US'};
+export const zrobeeRepo = repo;
+export const locales = {CZ:'cs-CZ', SK:'sk-SK', AT:'de-AT', DE:'de-DE', HU:'hu-HU', US:'en-US'};
+// Germany uses the Austrian German labels with the words that differ in Germany replaced.
+const germanWords = [[/Installateur \(Gas, Wasser, Heizung\)/g,'Sanitär- und Heizungsinstallateur'],[/Installateur Notdienst \(Gebrechendienst\)/g,'Sanitär-Notdienst'],
+  [/Rauchfangkehrer \(Kehrung & Befund\)/g,'Schornsteinfeger'],[/Rauchfang/g,'Schornstein'],[/Karosseriespengler/g,'Karosseriebauer'],[/Bauspengler/g,'Bauklempner'],
+  [/Spengler/g,'Klempner'],[/Maler & Anstreicher/g,'Maler & Lackierer'],[/Pickerl-Vorbereitung \(§ 57a Überprüfung\)/g,'TÜV-Vorbereitung (Hauptuntersuchung)'],
+  [/Stiegenhaus/g,'Treppenhaus'],[/ \(Gamat\)/g,''],[/Jänner/g,'Januar']];
+export function zrobeeLabel(category,country) {
+  if(country==='DE'){
+    let label=category.labels?.['de-DE'] || category.labels?.['de-AT'];
+    if(label) { for(const [pattern,word] of germanWords) label=label.replace(pattern,word); return label; }
+  }
+  return category.labels?.[locales[country]] || category.name;
+}
 const deno = process.env.ZROBEE_DENO || join(repo,'deno.exe');
 const direct = new Set(['worker','sk','hu','mindenuzlet','osm-services']);
 const names = {worker:'Firmy.cz',sk:'Azet',at:'Herold',hu:'Maďarský katalog',mindenuzlet:'MindenÜzlet',
@@ -88,7 +101,7 @@ export function saveProfile(db,input,catalog) {
     db.prepare('insert into scraper_profiles(name,config) values(?,?) on conflict(config) do update set name=excluded.name').run(name,json);
     const {id}=db.prepare('select id from scraper_profiles where config=?').get(json);
     const add=db.prepare('insert or ignore into scraper_tasks(profile,service,term) values(?,?,?)');
-    for(const c of selected) add.run(id,c.id,config.keyword || c.labels[locales[config.country]] || c.name);
+    for(const c of selected) add.run(id,c.id,config.keyword || zrobeeLabel(c,config.country));
     return id;
   });
 }
@@ -216,7 +229,7 @@ export async function runLibraryPage(db,catalog,{searchPage=search,crawl=findSit
     const signature=createHash('sha256').update(JSON.stringify(page.results.map(r=>r.url).sort())).digest('hex');
     const repeated=!!db.prepare('select 1 from scraper_pages where profile=? and service=? and signature=?').get(job.id,job.service,signature);
     const seen=new Set(), results=[], counts={}, checks=[];
-    const phrases=[...new Set([cat.name,...cat.phrases,...Object.values(cat.labels)].filter(Boolean).map(fold))];
+    const phrases=[...new Set([cat.name,...cat.phrases,...Object.values(cat.labels),zrobeeLabel(cat,cfg.country)].filter(Boolean).map(fold))];
     const classify=phraseClassifier(phrases);
     const candidates=[];
     for (const result of repeated?[]:page.results){
@@ -258,6 +271,33 @@ export async function runLibraryPage(db,catalog,{searchPage=search,crawl=findSit
     db.prepare('update scraper_profiles set message=?,next_at=? where id=?').run(error.message.slice(0,220),Date.now()+900000,job.id);
     record(db,job.id,'failed',error.message.slice(0,220));
   }
+}
+
+// Search profiles for subcategories that the catalogues and websites have not covered yet:
+// one profile per large city, one task per missing subcategory, in the language of the country.
+export const largestCities = {
+  AT: ['Wien','Graz','Linz','Salzburg','Innsbruck','Klagenfurt am Wörthersee','Villach','Wels','Sankt Pölten','Dornbirn'],
+  DE: ['Berlin','Hamburg','München','Köln','Frankfurt am Main','Stuttgart','Düsseldorf','Leipzig','Dortmund','Essen','Bremen','Dresden',
+    'Hannover','Nürnberg','Duisburg','Bochum','Wuppertal','Bielefeld','Bonn','Münster'],
+};
+export function createGapProfiles(db,catalog,{country,services,cities=largestCities[country]||[],engine='seznam'}) {
+  if(!Object.hasOwn(locales,country)) fail('Pro tuto zemi Zrobee nemá jazyk hledání.');
+  const byId=new Map(catalog.categories.map(c=>[c.id,c]));
+  const chosen=services.filter(id=>byId.has(id));
+  if(!chosen.length || !cities.length) return {profiles:0,tasks:0};
+  return transaction(db,()=>{
+    let profiles=0,tasks=0;
+    const upsert=db.prepare('insert into scraper_profiles(name,config,enabled,next_at) values(?,?,1,0) on conflict(config) do update set enabled=1,message=null');
+    const add=db.prepare('insert or ignore into scraper_tasks(profile,service,term) values(?,?,?)');
+    for(const city of cities){
+      const json=JSON.stringify({country,city,engine,group:'',service:'',keyword:'',gaps:true});
+      upsert.run('Mezery · '+city,json);
+      const {id}=db.prepare('select id from scraper_profiles where config=?').get(json);
+      for(const service of chosen) tasks+=Number(add.run(id,service,zrobeeLabel(byId.get(service),country)).changes);
+      profiles++;
+    }
+    return {profiles,tasks};
+  });
 }
 
 export function saveProfileLead(db,profile,service,lead) {

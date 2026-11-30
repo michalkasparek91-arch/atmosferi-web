@@ -7,15 +7,21 @@ const node=(tag,value,cls)=>{const el=document.createElement(tag);if(value!=null
 const ago=at=>{if(!at)return 'zatím nikdy';const s=Math.max(0,Math.round((Date.now()-at)/1000));
   return s<60?'před '+s+' s':s<3600?'před '+Math.round(s/60)+' min':s<172800?'před '+Math.round(s/3600)+' h':new Date(at).toLocaleDateString('cs-CZ');};
 const line=(done,total)=>{const w=node('span',null,'line'),f=node('span');f.style.setProperty('width',(total?Math.min(100,done/total*100):0).toFixed(2)+'%');w.append(f);return w;};
+// Two-layer progress: green = already in the Zrobee admin, orange underneath = including downloads not yet in the admin.
+const dual=(admin,all,total)=>{const w=node('span',null,'line dual'),o=node('span',null,'all'),g=node('span',null,'admin');
+  const pct=v=>(total?Math.min(100,v/total*100):0).toFixed(2)+'%';o.style.setProperty('width',pct(all));g.style.setProperty('width',pct(admin));
+  w.append(o,g);w.title=fmt(admin)+' v adminu · '+fmt(all)+' i se staženými';return w;};
+const split=(all,admin)=>{const c=node('span',null,'split');c.append(node('span',fmt(all)),node('small',fmt(admin)+' v adminu','muted'));return c;};
 const host=url=>{try{return new URL(url).hostname.replace(/^www\./,'');}catch{return url||'';}};
 const store={get(k){try{return localStorage.getItem(k);}catch{return null;}},set(k,v){try{localStorage.setItem(k,v);}catch{}}};
 
 const params=new URLSearchParams(location.search);
 let project=['Atmosferi','Zrobee'].includes(params.get('project'))?params.get('project'):store.get('project')==='Zrobee'?'Zrobee':'Atmosferi';
 let data,busy=false,saving=false,pendingRefresh=false;
-const closed=new Set(JSON.parse(store.get('closedCountries')||'null')||[]);
+const opened=new Set(JSON.parse(store.get('openedCountries')||'null')||[]);
+const tabs=new Map();
 const states={run:'Sbírá',queue:'Ve frontě',done:'Hotovo',off:'Vypnuto',warn:'Vyžaduje pozornost',empty:'Bez plánu'};
-const termLabel=t=>t==='Overture Places'?'Katalog Overture Places':t;
+const termLabel=t=>t==='Overture Places'?'Firemní katalogy':t;
 
 /* ---------- header ---------- */
 function renderHead(){
@@ -50,9 +56,14 @@ function renderHead(){
 /* ---------- countries ---------- */
 function stateTag(state,extra){const s=node('span',null,'state '+state);s.append(node('i'),node('span',(states[state]||state)+(extra?' · '+extra:'')));return s;}
 function countryShell(c,summaryParts,body){
-  const d=node('details',null,'country');d.open=!closed.has(project+c.code)&&!c.collapsed;
-  d.ontoggle=()=>{d.open?closed.delete(project+c.code):closed.add(project+c.code);store.set('closedCountries',JSON.stringify([...closed]));};
-  const s=node('summary');s.append(node('span',c.code,'code'),node('b',c.name,'cname'),...summaryParts);
+  // Countries start folded: the overview shows each country's overall progress first.
+  const d=node('details',null,'country');d.open=opened.has(project+c.code);
+  d.ontoggle=()=>{d.open?opened.add(project+c.code):opened.delete(project+c.code);store.set('openedCountries',JSON.stringify([...opened]));};
+  const s=node('summary');
+  const download=node('a',null,'download');download.href='/export/'+project.toLowerCase()+'/'+c.code+'.csv';download.setAttribute('download','');
+  download.title='Stáhnout CSV se všemi kontakty země '+c.name;download.setAttribute('aria-label',download.title);download.append(node('span','CSV'));
+  download.onclick=e=>e.stopPropagation();
+  s.append(node('span',c.code,'code'),node('b',c.name,'cname'),...summaryParts,/^[A-Z]{2}$/.test(c.code)?download:node('span'),node('i',null,'chevron'));
   d.append(s,body);return d;
 }
 function leadsButton(count,onclick,label,suffix){
@@ -60,29 +71,63 @@ function leadsButton(count,onclick,label,suffix){
   if(suffix)b.append(node('span',suffix,'muted suffix'));b.append(node('i','→'));
   b.setAttribute('aria-label',(label||'Kontakty')+': '+fmt(count));b.onclick=e=>{e.stopPropagation();onclick();};return b;
 }
+function tableShell(columns){
+  const table=node('table',null,'terms'),head=node('tr');
+  for(const [t,cls] of columns)head.append(node('th',t,cls));
+  table.append(node('thead'),node('tbody'));table.tHead.append(head);return table;
+}
+function clickable(tr,go,title){tr.tabIndex=0;tr.title=title;tr.onclick=go;tr.onkeydown=e=>{if(e.key==='Enter')go();};}
+function termsTable(c){
+  const table=tableShell([['Vyhledávací termín'],['Pokrytí obcí'],['Prověřené weby','num'],['Kontakty','num']]);
+  for(const t of c.terms){
+    const tr=node('tr'),go=()=>openLeads({country:c.code,name:c.name,mode:'term',value:t.term});
+    clickable(tr,go,'Kontakty nalezené hledáním „'+t.term+'“');
+    const name=node('td');name.append(node('span',t.term,'term'));if(t.running)name.append(node('span','právě běží','pill run'));
+    const cov=node('td');cov.append(node('span',fmt(t.done)+' / '+fmt(t.total),'muted small'),line(t.done,t.total));
+    const leads=node('td',null,'num');leads.append(leadsButton(t.leads,go));
+    tr.append(name,cov,node('td',fmt(t.checked),'num'),leads);table.tBodies[0].append(tr);
+  }
+  return table;
+}
+const groupNames={search:'Vyhledávače',catalog:'Firemní katalogy',other:'Ostatní'};
+function sourcesTable(c){
+  const table=tableShell([['Zdroj'],['Využití'],['Prověřené weby','num'],['Kontakty','num']]);
+  for(const group of ['search','catalog','other']){
+    // Old untagged search runs with nothing to show would only add noise.
+    const list=c.sources.filter(x=>x.group===group&&(x.leads||x.queries24||x.sites||group!=='search'));if(!list.length)continue;
+    const head=node('tr',null,'group'),cell=node('td');cell.colSpan=4;
+    const line1=node('div',null,'group-line');line1.append(node('b',groupNames[group]));
+    if(group==='catalog'&&c.catalog)line1.append(node('span','prověřeno '+fmt(c.catalog.done)+' / '+fmt(c.catalog.total)+' obcí · '+fmt(c.catalog.checked)+' webů','muted small'));
+    cell.append(line1);head.append(cell);table.tBodies[0].append(head);
+    for(const x of list){
+      const tr=node('tr'),go=()=>openLeads({country:c.code,name:c.name,mode:'source',value:x.name});
+      clickable(tr,go,'Kontakty ze zdroje '+x.name);
+      const name=node('td');name.append(node('span',x.name,'term'));
+      if(group==='search'&&x.queries24>=10&&!x.leads)name.append(node('span','zatím bez kontaktů','pill warn'));
+      const use=node('td',null,'muted small');
+      use.textContent=group==='search'?(x.queries24?fmt(x.queries24)+' dotazů za 24 h':'24 h bez dotazů')+' · celkem '+fmt(x.queries):
+        group==='catalog'?fmt(x.sites)+' uložených webů':'';
+      const leads=node('td',null,'num');leads.append(leadsButton(x.leads,go));
+      tr.append(name,use,node('td',x.checked!=null?fmt(x.checked):'—','num'),leads);table.tBodies[0].append(tr);
+    }
+  }
+  return table;
+}
 function renderAtmosferi(view){
   return view.countries.map(c=>{
-    const progress=node('span',null,'progress');progress.append(node('span',fmt(c.citiesDone)+' / '+fmt(c.cities)+' obcí','muted'),line(c.citiesDone,c.cities));
-    const all=leadsButton(c.leads,()=>openLeads({country:c.code,name:c.name}),'Všechny kontakty země','kontaktů');all.classList.add('summary-link');
-    const table=node('table',null,'terms');
-    const head=node('tr');for(const [t,cls] of [['Vyhledávací termín'],['Pokrytí obcí'],['Prověřené weby','num'],['Kontakty','num']])head.append(node('th',t,cls));
-    table.append(node('thead'),node('tbody'));table.tHead.append(head);
-    for(const t of c.terms){
-      const tr=node('tr');tr.tabIndex=0;tr.title='Zobrazit kontakty nalezené přes „'+termLabel(t.term)+'“';
-      const go=()=>openLeads({country:c.code,name:c.name,term:t.term});tr.onclick=go;tr.onkeydown=e=>{if(e.key==='Enter')go();};
-      const name=node('td');name.append(node('span',termLabel(t.term),'term'));
-      if(t.running)name.append(node('span','právě běží','pill run'));
-      if(t.orphan&&t.term!=='Starší kontakty bez termínu')name.append(node('span','mimo plán','pill'));
-      const cov=node('td');if(t.total){cov.append(node('span',fmt(t.done)+' / '+fmt(t.total),'muted small'),line(t.done,t.total));}else cov.append(node('span','—','muted'));
-      const leads=node('td',null,'num');leads.append(leadsButton(t.leads,go));
-      tr.append(name,cov,node('td',fmt(t.checked),'num'),leads);table.tBodies[0].append(tr);
-    }
+    const progress=node('span',null,'progress');progress.append(node('span',fmt(c.citiesDone)+' / '+fmt(c.cities)+' obcí prohledáno','muted'),line(c.citiesDone,c.cities));
+    const all=leadsButton(c.leads,()=>openLeads({country:c.code,name:c.name,mode:'term',value:''}),'Všechny kontakty země','kontaktů');all.classList.add('summary-link');
     const body=node('div',null,'country-body');
-    if(c.terms.length)body.append(table);else body.append(node('p','Pro tuto zemi zatím nejsou naplánované termíny.','muted empty'));
-    const actions=node('div',null,'country-actions');
-    const a=node('a','Upravit termíny a města','ghost-link');a.href='/atmosferi?country='+encodeURIComponent(c.code)+'#plan';actions.append(a);
-    if(c.checked24)actions.prepend(node('span','24 h: '+fmt(c.checked24)+' webů · '+fmt(c.contacts24)+' kontaktů','muted small'));
-    body.append(actions);
+    const bar=node('div',null,'country-tools'),seg=node('div',null,'segmented');seg.setAttribute('role','tablist');
+    const panel=node('div');
+    const show=tab=>{tabs.set(c.code,tab);for(const b of seg.children)b.setAttribute('aria-selected',String(b.dataset.tab===tab));
+      panel.replaceChildren(tab==='sources'?sourcesTable(c):c.terms.length?termsTable(c):node('p','Pro tuto zemi zatím nejsou naplánované termíny.','muted empty'));};
+    for(const [tab,label] of [['terms','Vyhledávací termíny'],['sources','Zdroje dat']]){
+      const b=node('button',label);b.type='button';b.dataset.tab=tab;b.setAttribute('role','tab');b.onclick=()=>show(tab);seg.append(b);
+    }
+    const a=node('a','Upravit termíny a města','ghost-link');a.href='/atmosferi?country='+encodeURIComponent(c.code)+'#plan';
+    bar.append(seg,a);body.append(bar,panel);show(tabs.get(c.code)||'terms');
+    if(c.checked24)body.append(node('p','Posledních 24 h: '+fmt(c.checked24)+' prověřených webů · '+fmt(c.contacts24)+' nalezených kontaktů','muted small day'));
     return countryShell(c,[stateTag(c.state,c.current?c.current.name:''),progress,all],body);
   });
 }
@@ -92,35 +137,105 @@ async function toggleProfile(p,btn){
     if(!res.ok)throw Error((await res.json()).error);await refresh(true);}catch(e){showError(e);}finally{btn.disabled=false;}
 }
 function profileTable(p,countryName){
-  const table=node('table',null,'terms');
-  const head=node('tr');for(const [t,cls] of [['Vyhledávací termín'],['Podkategorie v Zrobee'],['Stránky','num'],['Kontakty','num']])head.append(node('th',t,cls));
-  table.append(node('thead'),node('tbody'));table.tHead.append(head);
+  const table=tableShell([['Vyhledávací termín'],['Podkategorie v Zrobee'],['Stránky','num'],['Kontakty','num']]);
   const group=node('tr',null,'group'),cell=node('td'),g=node('div',null,'group-line');cell.colSpan=4;cell.append(g);
   g.append(node('b',p.city||p.name),node('span',p.name!==p.city?' · '+p.name:'','muted'),stateTag(p.state));
-  if(!p.native&&p.terms.some(t=>!t.done)){const b=node('button',p.enabled?'Pozastavit':'Spustit','text-btn');b.type='button';b.onclick=()=>toggleProfile(p,b);g.append(b);}
-  g.append(leadsButton(p.terms.reduce((n,t)=>n+t.leads,0),()=>openLeads({profile:p,name:countryName}),'Kontakty profilu'));
+  const open=p.terms.filter(t=>!t.done).length;if(p.terms.length>8)g.append(node('span',fmt(p.terms.length-open)+' / '+fmt(p.terms.length)+' termínů prohledáno','muted small'));
+  if(!p.native&&open){const b=node('button',p.enabled?'Pozastavit':'Spustit','text-btn');b.type='button';b.onclick=()=>toggleProfile(p,b);g.append(b);}
+  g.append(leadsButton(p.terms.reduce((n,t)=>n+t.leads,0),()=>openLeads({profile:p,name:countryName,value:''}),'Kontakty profilu'));
   group.append(cell);table.tBodies[0].append(group);
-  for(const t of p.terms){
-    const tr=node('tr');tr.tabIndex=0;const go=()=>openLeads({profile:p,name:countryName,service:t.service});tr.onclick=go;tr.onkeydown=e=>{if(e.key==='Enter')go();};
+  // Long gap profiles show their terms with results first, then a short tail.
+  const rows=[...p.terms].sort((a,b)=>b.leads-a.leads||a.done-b.done);
+  for(const t of rows.slice(0,p.terms.length>12?8:rows.length)){
+    const tr=node('tr'),go=()=>openLeads({profile:p,name:countryName,value:t.service});clickable(tr,go,'Kontakty pro „'+t.term+'“');
     const name=node('td');name.append(node('span',t.term,'term'));if(t.done)name.append(node('span','prohledáno','pill'));
     const cat=node('td');cat.append(node('span',t.category),node('span',t.group?' · '+t.group:'','muted'));
     const leads=node('td',null,'num');leads.append(leadsButton(t.leads,go));
     tr.append(name,cat,node('td',fmt(t.pages),'num'),leads);table.tBodies[0].append(tr);
   }
+  if(rows.length>12){const tr=node('tr'),td=node('td','… a dalších '+fmt(rows.length-8)+' termínů (všechny v kontaktech profilu)','muted small');td.colSpan=4;tr.append(td);table.tBodies[0].append(tr);}
+  return table;
+}
+function coverageLegend(){
+  const l=node('div',null,'legend');
+  l.append(node('span','V adminu Zrobee','key admin'),node('span','Staženo, zatím mimo admin','key all'));
+  return l;
+}
+function coverageTable(c){
+  const cov=c.coverage,wrap=node('div'),table=tableShell([['Kategorie Zrobee'],['Pokryté podkategorie'],['Firmy','num'],['S e-mailem','num']]);
+  for(const g of cov.groups){
+    const tr=node('tr'),go=()=>openPlaces(c,g);clickable(tr,go,'Firmy v kategorii '+g.name);
+    const name=node('td');name.append(node('span',g.name,'term'));
+    const progress=node('td'),label=node('span',null,'muted small');
+    label.append(node('b',fmt(g.adminCovered),'in-admin'),document.createTextNode(' · '+fmt(g.covered)+' / '+fmt(g.total)));
+    progress.append(label,dual(g.adminCovered,g.covered,g.total));
+    const firms=node('td',null,'num');firms.append(split(g.firms,g.admin.firms));
+    const leads=node('td',null,'num'),col=node('span',null,'split');col.append(leadsButton(g.contacts,go),node('small',fmt(g.admin.emails)+' v adminu','muted'));leads.append(col);
+    tr.append(name,progress,firms,leads);table.tBodies[0].append(tr);
+  }
+  wrap.append(coverageLegend(),table);
+  return wrap;
+}
+async function fillGaps(c,btn){
+  btn.disabled=true;
+  try{const res=await fetch('/api/zrobee/gaps',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({country:c.code})});
+    const r=await res.json();if(!res.ok)throw Error(r.error);
+    btn.textContent=r.services?'Hledání spuštěno: '+fmt(r.services)+' podkategorií × '+fmt(r.profiles)+' měst':'Všechny podkategorie jsou pokryté';await refresh(true);
+  }catch(e){showError(e);btn.disabled=false;}
+}
+function searchPanel(c){
+  const wrap=node('div');
+  if(c.coverage){
+    const gaps=c.coverage.total-c.coverage.covered,bar=node('div',null,'gap-bar');
+    bar.append(node('span',gaps?fmt(gaps)+' podkategorií zatím nemá žádnou firmu z katalogu ani z webů.':'Všechny podkategorie mají aspoň jednu firmu.','muted small'));
+    // Gaps are only meaningful once the catalogue is in; website checks keep shrinking them afterwards.
+    if(gaps&&c.coverage.totals.places){const b=node('button','Doplnit mezery hledáním','primary small-btn');b.type='button';b.onclick=()=>fillGaps(c,b);bar.append(b);}
+    else if(gaps)bar.append(node('span','Hledání mezer půjde spustit po načtení katalogu.','muted small'));
+    wrap.append(bar);
+  }
+  for(const p of c.profiles)wrap.append(profileTable(p,c.name));
+  if(!c.profiles.length)wrap.append(node('p','Zatím žádné hledání. Katalog pokrývá většinu oborů, hledání doplní jen mezery.','muted empty'));
+  return wrap;
+}
+function zrobeeSources(c){
+  const table=tableShell([['Zdroj'],['Stav'],['Firmy / weby','num'],['Kontakty','num']]);
+  const row=(name,state,count,contacts)=>{const tr=node('tr');tr.append(node('td',name,'term'),node('td',state,'muted small'),node('td',count,'num'),node('td',contacts,'num'));table.tBodies[0].append(tr);};
+  const cov=c.coverage,st=c.catalogStatus;
+  if(cov){
+    const a=cov.admin||{},sync=a.sync;
+    row('Admin Zrobee',!a.connected?'Chybí připojení (soubor .env v projektu Zrobee)':sync?.status==='error'?'Chyba: '+sync.detail:
+      !sync||sync.status==='running'?'Načítá se, co admin už má…':'Synchronizováno '+ago(sync.at),
+      fmt(a.firms||0)+' firem',fmt(a.emails||0)+' e-mailů · '+fmt(a.marketing||0)+' s akvizicí');
+    const load=cov.load;
+    row('Overture Places',st?.status==='loading'?'Načítá se vydání '+st.release+'…':st?.status==='error'?'Chyba načtení: '+st.detail:load?'Vydání '+load.release+' · načteno '+ago(load.loaded_at):'Čeká na první načtení',
+      fmt(cov.totals.places||0)+' firem',fmt((cov.totals.emails||0)-(cov.totals.webEmails||0))+' e-mailů');
+    row('Weby firem',fmt(cov.totals.checked||0)+' z '+fmt(cov.totals.websites||0)+' prověřeno',fmt(cov.totals.websites||0)+' webů',fmt(cov.totals.webEmails||0)+' e-mailů');
+  }
+  const terms=c.profiles.flatMap(p=>p.terms);
+  row('Vyhledávání',fmt(c.profiles.length)+' profilů · '+fmt(terms.filter(t=>t.done).length)+' / '+fmt(terms.length)+' termínů',fmt(terms.reduce((n,t)=>n+t.pages,0))+' stránek',fmt(c.leads)+' kontaktů');
   return table;
 }
 function renderZrobee(view){
   const blocks=view.countries.map(c=>{
-    c.collapsed=!c.profiles.length;
+    const cov=c.coverage;
     const progress=node('span',null,'progress');
-    if(c.termsTotal)progress.append(node('span',fmt(c.termsDone)+' / '+fmt(c.termsTotal)+' termínů prohledáno','muted'),line(c.termsDone,c.termsTotal));
-    else progress.append(node('span','Zatím žádný profil sběru','muted'));
-    const sum=node('span',null,'sum');if(c.leads){sum.append(node('b',fmt(c.leads)),node('span',' kontaktů','muted'));}
+    if(cov&&(cov.totals.places||cov.admin?.firms)){const t=node('span',null,'muted');
+      t.append(node('b',fmt(cov.adminCovered)+' v adminu','in-admin'),document.createTextNode(' · '+fmt(cov.covered)+' / '+fmt(cov.total)+' podkategorií i se staženými'));
+      progress.append(t,dual(cov.adminCovered,cov.covered,cov.total));}
+    else if(c.catalogStatus?.status==='loading')progress.append(node('span','Načítá se katalog firem…','muted'));
+    else if(c.termsTotal)progress.append(node('span',fmt(c.termsDone)+' / '+fmt(c.termsTotal)+' termínů prohledáno','muted'),line(c.termsDone,c.termsTotal));
+    else progress.append(node('span',cov?'Katalog se načte při nejbližší obnově':'Zatím žádný profil sběru','muted'));
+    const contacts=(cov?(cov.admin?.emails||0)+(cov.totals.newEmails||0):0)+c.leads;
+    const all=leadsButton(contacts,()=>cov?openPlaces(c,null):null,'Kontakty země','kontaktů');all.classList.add('summary-link');
     const body=node('div',null,'country-body');
-    for(const p of c.profiles)body.append(profileTable(p,c.name));
-    if(!c.profiles.length)body.append(node('p','V této zemi zatím není žádný profil sběru.','muted empty'));
-    const actions=node('div',null,'country-actions'),a=node('a','+ Přidat město a podkategorii','ghost-link');a.href='/zrobee#new-profile';actions.append(a);body.append(actions);
-    return countryShell(c,[stateTag(c.state),progress,sum],body);
+    const bar=node('div',null,'country-tools'),seg=node('div',null,'segmented'),panel=node('div');
+    const tabsFor=cov?[['coverage','Podkategorie'],['search','Hledání'],['sources','Zdroje dat']]:[['search','Hledání'],['sources','Zdroje dat']];
+    const show=tab=>{tabs.set('z'+c.code,tab);for(const b of seg.children)b.setAttribute('aria-selected',String(b.dataset.tab===tab));
+      panel.replaceChildren(tab==='coverage'?coverageTable(c):tab==='sources'?zrobeeSources(c):searchPanel(c));};
+    for(const [tab,label] of tabsFor){const b=node('button',label);b.type='button';b.dataset.tab=tab;b.setAttribute('role','tab');b.onclick=()=>show(tab);seg.append(b);}
+    const a=node('a','+ Vlastní profil hledání','ghost-link');a.href='/zrobee#new-profile';
+    bar.append(seg,a);body.append(bar,panel);show(tabs.get('z'+c.code)||tabsFor[0][0]);
+    return countryShell(c,[stateTag(c.state),progress,all],body);
   });
   if(view.natives.length){
     const body=node('div',null,'country-body');
@@ -137,10 +252,8 @@ function render(){
   renderHead();
   $('countryList').replaceChildren(...(project==='Atmosferi'?renderAtmosferi(data.view):renderZrobee(data.view)));
   if(!data.view.countries.length)$('countryList').append(node('p','Projekt zatím nesbírá v žádné zemi. Přidej první zemi tlačítkem vpravo nahoře.','muted empty'));
-  const parts=[];
-  if(data.view.sources.length)parts.push('Vyhledávače 24 h: '+data.view.sources.map(([s,n])=>s+' '+fmt(n)).join(' · '));
-  if(data.view.maps)parts.push('Bing Maps '+fmt(data.view.maps.cards)+' karet');
-  const foot=node('span',parts.join('   ·   '));const links=node('span',null,'foot-links');
+  // Search engines and catalogues live in each country's "Zdroje dat" tab, not in the footer.
+  const foot=node('span');const links=node('span',null,'foot-links');
   const add=(label,href)=>{const a=node('a',label);a.href=href;links.append(a);};
   if(project==='Atmosferi'){add('Historie a metriky','/atmosferi#prehled');add('Plán sběru','/atmosferi#plan');}else{add('Profily a exporty','/zrobee#profily');}
   $('foot').replaceChildren(foot,links);
@@ -199,25 +312,61 @@ $('countryForm').addEventListener('submit',async e=>{
 
 /* ---------- leads dialog ---------- */
 let scope=null,leadTimer,leadRequest=0;
-const statusText={added:['Přidáno do adminu','ok'],duplicate:['Už v adminu','muted'],partial:['Částečně přidáno','muted'],waiting:['Čeká na import','wait'],exported:['V exportu Zrobee','ok'],sent:['Odesláno do adminu','ok']};
+const statusText={added:['Přidáno do adminu','ok'],duplicate:['Už v adminu','muted'],partial:['Částečně přidáno','muted'],waiting:['Čeká na import','wait'],exported:['V exportu Zrobee','ok'],sent:['Odesláno do adminu','ok'],
+  checked:['Web prověřen','ok'],queued:['Čeká na web','wait'],catalog:['Z katalogu','muted'],inAdmin:['V adminu Zrobee','ok']};
 function openLeads(s){
   scope={...s};
-  const country=s.profile?null:data.view.countries.find(c=>c.code===s.country);
-  $('leadsTitle').textContent=s.profile?'Kontakty profilu':'Kontakty podle termínů';
-  $('leadsSub').textContent=s.profile?project+' · '+s.name+' · '+(s.profile.city||s.profile.name):project+' · '+s.name;
   const nav=$('termNav');nav.replaceChildren();
   const item=(label,count,value)=>{const b=node('button',null,'term-item');b.type='button';b.append(node('span',label),node('small',fmt(count)));
-    b.setAttribute('aria-pressed',String((scope.term??scope.service??'')===value));
-    b.onclick=()=>{if(s.profile)scope.service=value;else scope.term=value;for(const x of nav.children)x.setAttribute('aria-pressed',String(x===b));loadLeads();};nav.append(b);};
-  if(s.profile){item('Všechny termíny',s.profile.terms.reduce((n,t)=>n+t.leads,0),'');for(const t of s.profile.terms)item(t.term,t.leads,t.service);}
-  else{item('Všechny termíny',country.leads,'');for(const t of [...country.terms].sort((a,b)=>b.leads-a.leads))item(termLabel(t.term),t.leads,t.term);}
+    b.setAttribute('aria-pressed',String((scope.value??'')===value));
+    b.onclick=()=>{scope.value=value;for(const x of nav.children)x.setAttribute('aria-pressed',String(x===b));loadLeads();};nav.append(b);};
+  if(s.profile){
+    $('leadsTitle').textContent='Kontakty profilu';$('leadsSub').textContent=project+' · '+s.name+' · '+(s.profile.city||s.profile.name);
+    item('Všechny termíny',s.profile.terms.reduce((n,t)=>n+t.leads,0),'');for(const t of s.profile.terms)item(t.term,t.leads,t.service);
+  } else {
+    const country=data.view.countries.find(c=>c.code===s.country);
+    $('leadsTitle').textContent=s.mode==='source'?'Kontakty podle zdroje':'Kontakty podle termínů';$('leadsSub').textContent=project+' · '+s.name;
+    if(s.mode==='source'){
+      item('Všechny zdroje',country.leads,'');
+      for(const group of ['search','catalog','other']){
+        const list=country.sources.filter(x=>x.group===group);if(!list.length)continue;
+        nav.append(node('span',groupNames[group],'nav-group'));for(const x of list)item(x.name,x.leads,x.name);
+      }
+    } else {
+      item('Všechny kontakty',country.leads,'');
+      nav.append(node('span','Vyhledávací termíny','nav-group'));
+      for(const t of [...country.terms].sort((a,b)=>b.leads-a.leads))item(t.term,t.leads,t.term);
+    }
+  }
+  $('leadSearch').value='';$('leadsDialog').showModal();loadLeads();
+}
+function openPlaces(c,group){
+  scope={places:true,country:c.code,group:group?.name||'',value:''};
+  const nav=$('termNav');nav.replaceChildren();
+  $('leadsTitle').textContent=group?group.name:'Firmy podle podkategorií';$('leadsSub').textContent=project+' · '+c.name;
+  const item=(label,count,value,groupName)=>{const b=node('button',null,'term-item');b.type='button';b.append(node('span',label),node('small',fmt(count)));
+    b.setAttribute('aria-pressed',String(scope.value===value&&scope.group===(groupName??scope.group)));
+    b.onclick=()=>{scope.value=value;if(groupName!==undefined)scope.group=groupName;for(const x of nav.querySelectorAll('.term-item'))x.setAttribute('aria-pressed',String(x===b));loadLeads();};nav.append(b);};
+  if(group){
+    item('Celá kategorie',group.places,'');
+    nav.append(node('span','Podkategorie','nav-group'));
+    for(const sub of [...group.subcategories].sort((a,b)=>(b.places+b.fromWeb+b.fromSearch)-(a.places+a.fromWeb+a.fromSearch))){
+      item(sub.name,sub.places+sub.fromWeb,sub.id);
+      if(!sub.covered)nav.lastChild.classList.add('gap');
+    }
+  } else {
+    nav.append(node('span','Kategorie','nav-group'));
+    for(const g of c.coverage.groups)item(g.name,g.places,'',g.name);
+    scope.group=c.coverage.groups[0]?.name||'';nav.querySelector('.term-item')?.setAttribute('aria-pressed','true');
+  }
   $('leadSearch').value='';$('leadsDialog').showModal();loadLeads();
 }
 async function loadLeads(){
   const id=++leadRequest,q=$('leadSearch').value.trim();
   const url=new URL('/api/leads',location.href);
-  if(scope.profile){url.searchParams.set('project','zrobee');url.searchParams.set('profile',scope.profile.id);if(scope.service)url.searchParams.set('service',scope.service);}
-  else{url.searchParams.set('project','atmosferi');url.searchParams.set('country',scope.country);if(scope.term)url.searchParams.set('term',scope.term);}
+  if(scope.places){url.pathname='/api/zrobee/places';url.searchParams.set('country',scope.country);if(scope.value)url.searchParams.set('service',scope.value);else if(scope.group)url.searchParams.set('group',scope.group);}
+  else if(scope.profile){url.searchParams.set('project','zrobee');url.searchParams.set('profile',scope.profile.id);if(scope.value)url.searchParams.set('service',scope.value);}
+  else{url.searchParams.set('project','atmosferi');url.searchParams.set('country',scope.country);if(scope.value)url.searchParams.set(scope.mode==='source'?'source':'term',scope.value);}
   if(q)url.searchParams.set('q',q);
   $('leadRows').replaceChildren(rowMessage('Načítám kontakty…'));
   try{
@@ -232,7 +381,12 @@ function leadRow(l){
   const tr=node('tr');
   const firm=node('td');firm.append(node('b',l.company||host(l.website)));
   if(l.website){const a=node('a',host(l.website),'small');a.href=l.website;a.target='_blank';a.rel='noopener noreferrer';firm.append(a);}
-  if(!scope.term&&!scope.service&&l.term)firm.append(node('span','přes „'+termLabel(l.term)+'“','muted small'));
+  // Say where a contact came from, unless the current filter already says it.
+  const catalog=['Overture Places','OpenStreetMap','Bing Maps'].includes(l.source);
+  const via=[];
+  if(l.source&&!(scope.mode==='source'&&scope.value))via.push(l.source);
+  if(!catalog&&l.term&&l.term!=='Starší kontakty bez termínu'&&!(scope.mode==='term'&&scope.value))via.push(l.term.includes('"')?l.term:'„'+l.term+'“');
+  if(via.length&&!scope.profile)firm.append(node('span','přes '+via.join(' · '),'muted small'));
   const mail=node('td');
   if(l.email){const a=node('a',l.email);a.href='mailto:'+l.email;mail.append(a);}
   if(l.phone)mail.append(node('span',l.phone,'muted small'));
@@ -242,6 +396,7 @@ function leadRow(l){
   if(kind)cat.append(node('span',kind,'small'));
   for(const s of (l.specialty||'').split(/,\s*/).filter(Boolean))cat.append(node('span',s,'chip'));
   if(l.review)cat.append(node('span','k ověření','chip warn'));
+  for(const x of (l.extra||[]).slice(0,6))cat.append(node('span',x,'chip web'));
   const [label,tone]=statusText[l.status]||[l.status,'muted'];
   const st=node('td');st.append(node('span',label,'status-tag '+tone));if(l.at)st.append(node('span',ago(l.at),'muted small'));
   tr.append(firm,mail,city,cat,st);return tr;
