@@ -160,7 +160,8 @@
       visualisation: {
         en: "architectural-visualisation-services-for-architects.html",
         cs: "architektonicke-vizualizace-pro-architekty.html",
-        de: "architekturvisualisierung-fuer-architekten.html"
+        de: "architekturvisualisierung-fuer-architekten.html",
+        nb: "arkitekturvisualisering-for-arkitekter.html"
       }
     };
     document.querySelectorAll("[data-pricing-service]").forEach(function (link) {
@@ -181,6 +182,7 @@
         en: "architectural-visualisation-services-for-architects.html",
         cs: "architektonicke-vizualizace-pro-architekty.html",
         de: "architekturvisualisierung-fuer-architekten.html",
+        nb: "arkitekturvisualisering-for-arkitekter.html",
         fr: "films.html?lang=fr"
       };
       visualService.setAttribute("href", serviceRoutes[lang] || serviceRoutes.en);

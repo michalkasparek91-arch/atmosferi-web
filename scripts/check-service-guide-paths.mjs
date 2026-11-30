@@ -96,6 +96,7 @@ for (const localized of [
   'en: "architectural-visualisation-services-for-architects.html"',
   'cs: "architektonicke-vizualizace-pro-architekty.html"',
   'de: "architekturvisualisierung-fuer-architekten.html"',
+  'nb: "arkitekturvisualisering-for-arkitekter.html"',
   'fr: "films.html?lang=fr"'
 ]) assert(homepageI18n.includes(localized), 'missing localized visualisation route ' + localized);
 
@@ -115,12 +116,11 @@ for (const target of [
 
 // A visitor arriving at the primary language-specific architecture website
 // service should reach the matching visualisation offer, not just a gallery.
-// Norwegian does not yet have a dedicated static rendering offer.
 const visualisationCluster = [
   ['websites-for-architects.html', 'architectural-visualisation-services-for-architects.html'],
   ['weby-pro-architekty.html', 'architektonicke-vizualizace-pro-architekty.html'],
   ['webdesign-fuer-architekten.html', 'architekturvisualisierung-fuer-architekten.html'],
-  ['nettsider-for-arkitekter.html', 'index.html#visuals']
+  ['nettsider-for-arkitekter.html', 'arkitekturvisualisering-for-arkitekter.html']
 ];
 for (const [source, target] of visualisationCluster) {
   const page = fs.readFileSync(source, 'utf8');

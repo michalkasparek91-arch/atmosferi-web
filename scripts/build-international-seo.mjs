@@ -4,11 +4,11 @@ import fs from 'node:fs';
 // No runtime translation is required for their indexable content or metadata.
 const origin = 'https://www.atmosferi.com';
 // Prefer real, language-matched service pages over the homepage image gallery.
-// Norwegian has no published dedicated visualisation service; keep the gallery.
 const visualisationLinks = {
   en: 'architectural-visualisation-services-for-architects.html',
   cs: 'architektonicke-vizualizace-pro-architekty.html',
   de: 'architekturvisualisierung-fuer-architekten.html',
+  nb: 'arkitekturvisualisering-for-arkitekter.html',
 };
 const pages = [
   {
@@ -93,7 +93,7 @@ const pages = [
     proof:'Utforsk tilnærmingen.',proofText:'Porteføljen inneholder fungerende nettsidekonsepter for fiktive arkitektkontorer. Utforsk utforming, prosjektsider og funksjoner direkte i nettleseren.',
     work:'Se nettsidekonsepter på engelsk',pricing:'Priser og omfang på engelsk',visuals:'Se arkitekturvisualiseringer',
     faq:'Spørsmål før et prosjekt.',
-    questions:[['Kan dere fornye en eksisterende arkitektnettside?','Ja. Vi begynner med prosjektarkivet, sidestrukturen og dagens presentasjon. Egnet materiale kan brukes videre. Omfanget avtales før arbeidet starter.'],['Kan nettsiden ha flere språk?','Ja. Vi kan planlegge egne språkadresser, oversatt innhold og lenker mellom språkene. Oppgaven avklarer hvilke språk som trengs, og hvem som leverer eller kontrollerer oversettelsene.'],['Lager dere også arkitekturvisualiseringer?','Ja. Visualiseringer, arkitekturfilmer og 360°-visninger kan inngå der de forklarer prosjektet. De kan også bestilles som et eget oppdrag.'],['Hva koster en nettside for et arkitektkontor?','En kompakt arkitektportefølje starter fra 2 400 € ekskl. mva. Større kontornettsider og eiendomsprosjekter prises individuelt ut fra sidetyper, prosjektinnhold, språk, publiseringsløsning og eventuelle visualiseringer.']],
+    questions:[['Kan dere fornye en eksisterende arkitektnettside?','Ja. Vi begynner med prosjektarkivet, sidestrukturen og dagens presentasjon. Egnet materiale kan brukes videre. Omfanget avtales før arbeidet starter.'],['Kan nettsiden ha flere språk?','Ja. Vi kan planlegge egne språkadresser, oversatt innhold og lenker mellom språkene. Oppgaven avklarer hvilke språk som trengs, og hvem som leverer eller kontrollerer oversettelsene.'],['Lager dere også arkitekturvisualiseringer?','Ja. Visualiseringer, arkitekturfilmer og 360°-visninger kan inngå der de forklarer prosjektet. De kan også bestilles som et eget oppdrag. Se <a href="arkitekturvisualisering-for-arkitekter.html">arkitekturvisualisering for arkitekter</a>.'],['Hva koster en nettside for et arkitektkontor?','En kompakt arkitektportefølje starter fra 2 400 € ekskl. mva. Større kontornettsider og eiendomsprosjekter prises individuelt ut fra sidetyper, prosjektinnhold, språk, publiseringsløsning og eventuelle visualiseringer.']],
     cta:'La oss snakke om nettsiden deres.',ctaText:'Send dagens nettside, noen prosjekter og hva dere ønsker å endre.',email:'Diskuter et prosjekt',nav:['Prosjekter','Tjenester','Priser','Studio','Kontakt'],languages:'Les denne siden på',
   },
 ];

@@ -134,7 +134,7 @@
       'websites-for-architects.html', 'weby-pro-architekty.html', 'webdesign-fuer-architekten.html', 'nettsider-for-arkitekter.html',
       'architectural-visualisation-services-for-architects.html',
       'architektonicke-vizualizace-pro-architekty.html',
-      'architekturvisualisierung-fuer-architekten.html',
+      'architekturvisualisierung-fuer-architekten.html', 'arkitekturvisualisering-for-arkitekter.html',
       'property-development-websites-and-visualisations.html',
       'projektwebsite-bautraeger-3d-visualisierung.html',
       'web-pro-developersky-projekt.html',
@@ -143,7 +143,7 @@
     var visualPages = new Set([
       'architectural-visualisation-services-for-architects.html',
       'architektonicke-vizualizace-pro-architekty.html',
-      'architekturvisualisierung-fuer-architekten.html'
+      'architekturvisualisierung-fuer-architekten.html', 'arkitekturvisualisering-for-arkitekter.html'
     ]);
     // Editorial visitors may choose a general hub before a specific service.
     // Carry only the allowlisted coarse source through these service hubs.

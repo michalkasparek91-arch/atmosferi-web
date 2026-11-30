@@ -5,7 +5,8 @@ import vm from 'node:vm';
 const pages = [
   ['architectural-visualisation-services-for-architects.html','en'],
   ['architektonicke-vizualizace-pro-architekty.html','cs'],
-  ['architekturvisualisierung-fuer-architekten.html','de']
+  ['architekturvisualisierung-fuer-architekten.html','de'],
+  ['arkitekturvisualisering-for-arkitekter.html','nb']
 ];
 const host = 'https://www.atmosferi.com';
 const formHtml = fs.readFileSync('start.html','utf8');
@@ -70,4 +71,15 @@ for(const [file,lang] of pages){
   if(lang==='de')assert(html.includes('href="contact.html?lang=de"'),'Keep the full German contact page in navigation');
   await simulate(lang);
 }
-console.log('Visualisation enquiry CTAs passed: 15 links and 3 language-specific mock submissions.');
+console.log('Visualisation enquiry CTAs passed: 20 links and 4 language-specific mock submissions.');
+
+const nbFile='arkitekturvisualisering-for-arkitekter.html';
+const nbHtml=fs.readFileSync(nbFile,'utf8');
+for(const [file,lang] of pages){
+  const html=fs.readFileSync(file,'utf8');
+  for(const [target,targetLang] of pages) assert(html.includes('hreflang="'+targetLang+'" href="'+host+'/'+target+'"'),file+': reciprocal visualisation alternate '+targetLang);
+  assert(fs.readFileSync('sitemap.xml','utf8').includes('<loc>'+host+'/'+file+'</loc>'),file+': sitemap entry');
+}
+assert(nbHtml.includes('href="nettsider-for-arkitekter.html"'),'Norwegian website-service path');
+assert(fs.readFileSync('services.html','utf8').includes('href="'+nbFile+'"'),'Norwegian visualisation service discoverable');
+assert(nbHtml.includes('400 € per motiv'),'Norwegian starting-price parity');
