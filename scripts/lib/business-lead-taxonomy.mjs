@@ -36,7 +36,7 @@ export const termsByKind = Object.fromEntries(Object.entries(generalTerms).map((
   [kind, [...terms, ...specialties[kind].map(([term]) => term)]]));
 
 const field = {
-  marketing: /(?:marketing(?:ov[aey])?|werbe|digital(?:ni)?|performance|seo|sea|google ads(?: spezial)?|webdesign|kreativ|reklamni|komunikacni|kommunikations|branding|social.media|advertising|creative|pr)[ -]*(?:agentur|agency)|\bagentur f[uü]r (?:digital(?:es|e)? |online[ -]?)?(?:marketing|werbung|kommunikation|webdesign|branding|social media)\b|agence.{0,20}(?:marketing|publicite|digitale)|(?:marketing ugynokseg|agencja marketingowa)/,
+  marketing: /(?:marketing(?:ov[aey])?|werbe|digital(?:ni)?|performance|seo|sea|google ads(?: spezial)?|webdesign|web|internet|online|multimedia|design|media|medien|marken|content|full[ -]?service|kampagnen|kreativ|reklamni|komunikacni|kommunikations|branding|social.media|advertising|creative|pr)[ -]*(?:agentur|agency)|\bagentur f[uü]r (?:digital(?:es|e)? |online[ -]?)?[a-z]*(?:marketing|werbung|kommunikation|webdesign|branding|social media)\b|agence.{0,20}(?:marketing|publicite|digitale|web|communication)|(?:marketing ugynokseg|agencja marketingowa|agencja (?:reklamowa|interaktywna|digital))/,
   architect: /architekt|\barchitect(?:s|e|es|ural studio|ure (?:studio|practice|firm|agency))?\b|arkitekt|epitesz|urbanism|pracownia architektoniczna|stadtplanungsburo/,
   developer: /immobilienentwickl|immobilien.projektentwickl|projektentwickl.{0,44}(?:immobilien|wohnungsbau)|bautrager|realitn[iy] develop|property develop|real estate develop|residential develop|promoteur immobilier|ingatlanfejleszt|deweloper nieruchomosci/,
 };

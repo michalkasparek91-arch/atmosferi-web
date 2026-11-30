@@ -56,9 +56,15 @@ test('public operator mailbox and local branch win over credits and addresses of
   const opts={parse:readContact,read:async u=>({url:u,body:u.pathname==='/'?'<h1>Werbeagentur</h1>':html})};
   const site={url,country:'DE',type:'marketing',targetCity:'Köln',searchTerm:'Werbeagentur',contactPaths:['/impressum'],title:'Tinkerbelle',job:{}};
   assert.equal((await findSiteContact(site,opts)).email.value,'cologne@tinker-belle.de');
+  // An agency whose imprint names another German town is kept with its own office city.
   const wrong={...site,targetCity:'München'};
-  assert.equal(await findSiteContact(wrong,opts),null);
-  assert.equal(wrong.webOutcome,'city');
+  const moved=await findSiteContact(wrong,opts);
+  assert.equal(moved.city,'Garmisch-Partenkirchen');
+  assert.equal(moved.foundFor,'München');
+  const abroad={...site,url:new URL('https://tinkerbelle-werbeagentur.com/'),targetCity:'München'};
+  const foreignOffice='<h1>Werbeagentur</h1>1200 Pike Street 98101 Seattle <a href="mailto:hello@tinkerbelle-werbeagentur.com">Mail</a>';
+  assert.equal(await findSiteContact(abroad,{parse:readContact,read:async u=>({url:u,body:foreignOffice})}),null);
+  assert.equal(abroad.webOutcome,'city');
   const legal=new URL('/impressum',url);
   assert.equal(readContact('Telefon: 030 12345678 E-Mail: info@operator.de Umsatzsteuer-ID: DE123',legal).email[0],'info@operator.de');
   assert.equal(readContact('Technischer Kontakt Telefon: 030 12345678 E-Mail: info@vendor.de Umsatzsteuer-ID: DE123',legal).email[0],'');

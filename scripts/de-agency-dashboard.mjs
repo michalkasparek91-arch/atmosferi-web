@@ -5,21 +5,35 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { collectorStatus, history, openPlan, scopeConfig, snapshot, states, updateControl, updateMunicipality, updateScope, workDir } from './lib/de-agency-plan.mjs';
+import { collectorStatus, history, openPlan, scopeConfig, setActiveCountries, snapshot, states, updateControl, updateMunicipality, updateScope, workDir, writeProjectSetting } from './lib/de-agency-plan.mjs';
 import { zrobeeCatalog, initLibrary, saveProfile, changeProfile, libraryState, profileCsv, runLibraryPage } from './lib/zrobee-scrapers.mjs';
 import {scraperAnalytics} from './lib/scraper-analytics.mjs';
+import {platformState,projectSettings,zrobeeFallbackCountries} from './lib/scraper-platform.mjs';
 import {initMaps,collectMapPage} from './bing-map-collector.mjs';
 import {repeatCheck} from './lib/scraper-checks.mjs';
 import {adminRow} from './find-business-leads.mjs';
 import {queueBackgroundRows} from './lib/de-agency-background.mjs';
 import {markets} from './lib/business-lead-markets.mjs';
 import {saveProfileLead} from './lib/zrobee-scrapers.mjs';
+import {initRecheck,enqueueMisses,recheckBatch} from './lib/web-recheck.mjs';
 const repeating=new Set();
 
 const port = 4317;
 const host = `127.0.0.1:${port}`;
 const adminOrigin = 'https://www.atmosferi.com';
 const runTask = promisify(execFile);
+const collectorTask = 'Atmosferi - DE Marketing Agencies';
+let lastCollectorStart = 0;
+async function startCollector() {
+  lastCollectorStart = Date.now();
+  try {
+    await runTask('schtasks.exe', ['/Run', '/TN', collectorTask], {windowsHide:true, timeout:10000});
+    return true;
+  } catch (error) {
+    console.error('Spuštění sběrače:', error.message.split('\n')[0]);
+    return false;
+  }
+}
 async function openDashboard() {
   for(let attempt=0;;attempt++) {
     let connection;
@@ -33,6 +47,7 @@ async function openDashboard() {
 }
 const db = await openDashboard();
 initMaps(db);
+initRecheck(db);
 const analyticsCache=new Map();
 let catalog, nextPageBusy=false;
 function loadLibrary() {
@@ -42,16 +57,24 @@ function loadLibrary() {
   }
   return catalog;
 }
+function zrobeeCountries() {
+  try { return loadLibrary().countries; } catch { return zrobeeFallbackCountries; }
+}
 async function libraryTick() {
   if(nextPageBusy || !db.prepare('select 1 from scraper_profiles where enabled=1 and next_at<=? limit 1').get(Date.now())) return;
+  const {zrobee}=projectSettings(db,zrobeeCountries());
+  if(!zrobee.on || !zrobee.countries.length) return;
   nextPageBusy=true;
-  try { await runLibraryPage(db,loadLibrary()); }
+  try { await runLibraryPage(db,loadLibrary(),{countries:zrobee.countries}); }
   catch(error){ console.error('Sběr Zrobee:',error.message); }
   finally {nextPageBusy=false;}
 }
 const csvName = /^leads-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z-\d+\.csv$/;
 const assets = {
-  '/': ['index.html', 'text/html; charset=utf-8'],
+  '/': ['platform.html', 'text/html; charset=utf-8'],
+  '/platform.js': ['platform.js', 'text/javascript; charset=utf-8'],
+  '/platform.css': ['platform.css', 'text/css; charset=utf-8'],
+  '/atmosferi': ['index.html', 'text/html; charset=utf-8'],
   '/dashboard.css': ['dashboard.css', 'text/css; charset=utf-8'],
   '/overview.js': ['overview.js', 'text/javascript; charset=utf-8'],
   '/dashboard.js': ['dashboard.js', 'text/javascript; charset=utf-8'],
@@ -110,6 +133,7 @@ const server = createServer(async (req, res) => {
   const url = new URL(req.url, `http://${host}`);
   try {
     if (req.method === 'GET') {
+      if(url.pathname==='/api/platform')return json(platformState(db,zrobeeCountries()));
       const chart=url.pathname.match(/^\/api\/analytics\/(atmosferi|zrobee)$/);
       if(chart) {
         const project=chart[1], cached=analyticsCache.get(project);
@@ -210,13 +234,32 @@ const server = createServer(async (req, res) => {
       if(body.action==='start' || body.action==='repeat') void libraryTick();
       return json({ok:true});
     }
+    const project=url.pathname.match(/^\/api\/projects\/(atmosferi|zrobee)$/);
+    if (req.method === 'PATCH' && project) {
+      const body=await input(req);
+      if (body.on!==undefined && typeof body.on!=='boolean') return json({error:'Neplatný stav projektu.'},400);
+      if (project[1]==='atmosferi') {
+        if (body.countries!==undefined) setActiveCountries(db, body.countries);
+        if (typeof body.on==='boolean') updateControl(db,{paused:!body.on});
+        if (body.on===true && !(await startCollector())) {
+          return json({error:'Sběr je zapnutý, ale úlohu Windows se nepodařilo spustit. Zkontroluj Plánovač úloh (Atmosferi - DE Marketing Agencies).'},503);
+        }
+      } else {
+        if (body.countries!==undefined) {
+          const available=zrobeeCountries();
+          if (!Array.isArray(body.countries) || !body.countries.every(code=>available.includes(code))) return json({error:'Neplatný výběr zemí.'},400);
+          writeProjectSetting(db,'zrobee_countries',[...new Set(body.countries)]);
+        }
+        if (typeof body.on==='boolean') writeProjectSetting(db,'zrobee_paused',!body.on);
+        if (body.on===true) void libraryTick();
+      }
+      return json(platformState(db,zrobeeCountries()));
+    }
     if (req.method === 'PATCH' && url.pathname === '/api/control') {
       const inputData = await input(req);
       const state = updateControl(db, inputData);
       if (inputData.paused === false) {
-        try {
-          await runTask('schtasks.exe', ['/Run', '/TN', 'Atmosferi - DE Marketing Agencies'], {windowsHide:true, timeout:10000});
-        } catch {
+        if (!(await startCollector())) {
           return json({error:'Sběr je povolený, ale okamžité spuštění úlohy Windows selhalo. Zkontroluj Plánovač úloh.'}, 503);
         }
       }
@@ -255,5 +298,47 @@ async function mapTick(){
 }
 server.once('listening',mapTick);
 setInterval(mapTick,30000).unref();
+// Watchdog: while Atmosferi is switched on, a collector without a heartbeat is restarted (at most every 3 minutes).
+async function collectorWatchdog(){
+  const {paused,phase}=collectorStatus(db);
+  if(paused || !['offline','error'].includes(phase) || Date.now()-lastCollectorStart<180000) return;
+  console.log('Sběrač Atmosferi nehlásí stav ('+phase+'), spouštím úlohu znovu.');
+  await startCollector();
+}
+server.once('listening',()=>setTimeout(()=>void collectorWatchdog(),20000));
+
+// Re-check every website where an earlier version of the contact logic found nothing.
+let recheckBusy=false;
+async function recheckTick(){
+  if(recheckBusy)return;
+  recheckBusy=true;
+  try{
+    const queued=enqueueMisses(db);
+    if(queued)console.log('Nové prověření webů bez kontaktu: ve frontě '+queued+' webů.');
+    // Re-read the project switches before every batch so turning a project off stops it within one batch.
+    const allowedNow=()=>{
+      const settings=projectSettings(db,zrobeeCountries());
+      return (project,input)=>project==='atmosferi'?settings.atmosferi.on && settings.atmosferi.countries.includes(input.country):
+        settings.zrobee.on && (!input.country || settings.zrobee.countries.includes(input.country));
+    };
+    const deliver=async(project,found)=>{
+      if(project==='atmosferi'){
+        const rows=found.map(({lead})=>{lead.countryName ??= markets[lead.country]?.[1] || lead.country;return adminRow(lead,'recheck');});
+        await queueBackgroundRows(rows);
+        console.log('Nové prověření: '+rows.length+' nových e-mailů do importu adminu.');
+        return;
+      }
+      for(const {lead,site} of found){
+        if(site.profile && db.prepare('select 1 from scraper_tasks where profile=? and service=? limit 1').get(site.profile,site.service))
+          saveProfileLead(db,site.profile,site.service,lead);
+      }
+    };
+    while(await recheckBatch(db,{allowed:allowedNow(),deliver,limit:6})){ /* keep draining while there is work */ }
+  }catch(error){console.error('Nové prověření webů:',error.message);}
+  finally{recheckBusy=false;}
+}
+server.once('listening',()=>setTimeout(()=>void recheckTick(),30000));
+setInterval(()=>void recheckTick(),5*60000).unref();
+setInterval(()=>void collectorWatchdog(),60000).unref();
 setInterval(()=>void libraryTick(),30000).unref();
 setInterval(checkCatalogs,5*60000).unref();

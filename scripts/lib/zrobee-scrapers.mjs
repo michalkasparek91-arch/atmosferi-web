@@ -9,7 +9,7 @@ import { markets } from './business-lead-markets.mjs';
 import {initWebChecks,saveWebChecks,recentWebChecks,replayInput,phraseClassifier} from './scraper-checks.mjs';
 
 const repo = resolve(process.env.ZROBEE_REPO || fileURLToPath(new URL('../../../zrobee/',import.meta.url)));
-const locales = {CZ:'cs-CZ', SK:'sk-SK', AT:'de-AT', HU:'hu-HU', US:'en-US'};
+export const locales = {CZ:'cs-CZ', SK:'sk-SK', AT:'de-AT', HU:'hu-HU', US:'en-US'};
 const deno = process.env.ZROBEE_DENO || join(repo,'deno.exe');
 const direct = new Set(['worker','sk','hu','mindenuzlet','osm-services']);
 const names = {worker:'Firmy.cz',sk:'Azet',at:'Herold',hu:'Maďarský katalog',mindenuzlet:'MindenÜzlet',
@@ -201,9 +201,12 @@ function startNative(db,profile,config,catalog) {
   });
 }
 
-export async function runLibraryPage(db,catalog,{searchPage=search,crawl=findSiteContact}={}) {
+export async function runLibraryPage(db,catalog,{searchPage=search,crawl=findSiteContact,countries=null}={}) {
+  // countries: project-level allow list (null = every country).
   const job=db.prepare(`select p.id,p.config,t.service,t.term,t.cursor,t.pages from scraper_profiles p join scraper_tasks t on t.profile=p.id
-    where p.enabled=1 and p.next_at<=? and t.done=0 order by p.next_at,p.id,t.pages,t.service limit 1`).get(Date.now());
+    where p.enabled=1 and p.next_at<=? and t.done=0
+    and (? is null or json_extract(p.config,'$.country') in (select value from json_each(?)))
+    order by p.next_at,p.id,t.pages,t.service limit 1`).get(Date.now(),countries&&JSON.stringify(countries),countries&&JSON.stringify(countries));
   if(!job) return;
   const cfg=JSON.parse(job.config), cat=catalog.categories.find(c=>c.id===job.service);
   try {

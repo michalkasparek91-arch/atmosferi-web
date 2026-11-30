@@ -1,0 +1,73 @@
+<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sběr kontaktů · Provozní přehled</title><link rel="stylesheet" href="/platform.css"><script type="module" src="/platform.js"></script></head>
+<body>
+<header class="top">
+  <a class="brand" href="/"><span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Sběr kontaktů</a>
+  <div class="top-status"><span id="pulse" class="pulse" aria-hidden="true"></span><small id="updated" role="status">Připojuji místní sběrač…</small></div>
+</header>
+<main>
+  <section class="hero">
+    <div class="hero-main">
+      <p class="eyebrow">Provozní přehled</p>
+      <div class="switcher" role="tablist" aria-label="Projekt" id="projects">
+        <button role="tab" data-project="Atmosferi" aria-selected="true"><span class="dot"></span>Atmosferi</button>
+        <button role="tab" data-project="Zrobee" aria-selected="false"><span class="dot"></span>Zrobee</button>
+      </div>
+    </div>
+    <div class="hero-actions">
+      <label class="power" id="powerBox"><input type="checkbox" id="power" role="switch"><span class="track" aria-hidden="true"><span class="knob"></span></span><span class="power-text"><b id="powerLabel">Sběr zapnutý</b><small id="powerHint">Projekt sbírá na pozadí</small></span></label>
+      <button class="primary" id="new" type="button"><span aria-hidden="true">+</span> Nový běh</button>
+    </div>
+  </section>
+
+  <div class="countries">
+    <span class="countries-label">Země</span>
+    <div class="chips" id="chips" role="group" aria-label="Filtr země"></div>
+    <button class="plus" id="editCountries" type="button" aria-label="Vybrat země, ve kterých projekt sbírá" title="Vybrat země pro tento projekt">+</button>
+  </div>
+
+  <p id="error" class="error" role="alert" hidden></p>
+
+  <section class="live" id="live" aria-live="polite">
+    <span class="live-dot" aria-hidden="true"></span>
+    <div class="live-text"><b id="liveTitle">Načítám stav…</b><small id="liveSub"></small></div>
+    <div class="live-meter" id="liveMeter" hidden><span id="liveMeterBar"></span></div>
+  </section>
+
+  <section class="recheck card" id="recheck" hidden>
+    <div><b>Nové prověření webů bez kontaktu</b><small id="recheckSub"></small></div>
+    <div class="recheck-meter"><span id="recheckBar"></span></div>
+    <div class="recheck-found"><b id="recheckFound">0</b><small>nových e-mailů</small></div>
+  </section>
+
+  <div id="metrics" class="metrics"></div>
+
+  <section class="card runs">
+    <div class="card-head"><div><h2>Běhy</h2><small id="runsSub">Jednotlivé sběry v rámci projektu</small></div><a class="ghost" id="history" href="/atmosferi#prehled">Historie a metriky →</a></div>
+    <div class="scroll"><table><thead><tr><th>Běh</th><th>Stav</th><th>Pokrytí plánu</th><th>Právě obec</th><th class="num">Weby · 24 h</th><th class="num">Kontakty · 24 h</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+  </section>
+
+  <div class="charts">
+    <section class="card"><div class="card-head"><div><h2>Prověřené weby podle zdroje</h2><small>Posledních 24 hodin</small></div></div><div id="sources" class="bars"></div></section>
+    <section class="card"><div class="card-head"><div><h2>Výsledky kontrol webů</h2><small>Posledních 24 hodin · před importem</small></div></div><div id="outcomes" class="bars"></div><p class="rate" id="rate"></p></section>
+  </div>
+</main>
+
+<dialog id="countryDialog" aria-labelledby="countryTitle">
+  <form method="dialog" id="countryForm">
+    <div class="dialog-head"><div><h2 id="countryTitle">Země projektu</h2><p id="countryHint">Zaškrtni země, ve kterých má projekt sbírat.</p></div><button class="close" value="cancel" aria-label="Zavřít">×</button></div>
+    <div class="quick"><button type="button" id="allCountries">Vybrat vše</button><button type="button" id="noCountries">Zrušit výběr</button><span id="countryCount"></span></div>
+    <div class="country-grid" id="countryGrid"></div>
+    <p class="error" id="countryError" role="alert" hidden></p>
+    <div class="dialog-foot"><button value="cancel">Zrušit</button><button class="primary" id="saveCountries" value="save">Uložit země</button></div>
+  </form>
+</dialog>
+
+<dialog id="editor" aria-labelledby="editorTitle">
+  <form method="dialog">
+    <div class="dialog-head"><div><h2 id="editorTitle">Nový běh</h2><p>Běh je jeden sběr uvnitř projektu – konkrétní země a obor (Atmosferi) nebo profil s lokalitou a podkategorií (Zrobee).</p></div><button class="close" value="cancel" aria-label="Zavřít">×</button></div>
+    <label class="field">Projekt<select id="destination"><option>Atmosferi</option><option>Zrobee</option></select></label>
+    <p id="hint" class="muted"></p>
+    <div class="dialog-foot"><button value="cancel">Zrušit</button><a class="primary" id="configure" href="/atmosferi#plan">Nastavit plán</a></div>
+  </form>
+</dialog>
+</body></html>

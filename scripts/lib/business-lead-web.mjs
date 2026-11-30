@@ -280,18 +280,123 @@ const emailServices = /^(?:gmail\.com|seznam\.cz|email\.cz|outlook\.com|gmx\.(?:
 const contactPage = /(?:kontakt|contact|napiste|spojeni|get-in-touch|impressum|imprint|legal-notice|mentions-legales|(?:^|\/)about(?:-us)?(?:\/|$)|o-nas|o_nas|kapcsolat|contatti|over-ons|nous-joindre)/i;
 const companyPage = /(?:^|\/)(?:leistungen|services?|sluzby|sluzba|angebot|uber-uns|ueber-uns|unternehmen|profil|about(?:-us)?|agentur|studio)(?:\/|$)/i;
 const nonCompanyIdentity = /(?:internationaler|deutscher|europaischer) verband der|(?:international|european|german) (?:federation|association) of|\bbranchen(?:buch|verzeichnis)\b|\b(?:directory|Verzeichnis) (?:of|fur|der)\b/i;
-const phoneLabel = /(?:telefon|phone|téléphone|tel(?:\.|\s*:)|mobil(?:e|ní)?)[\s:]*((?:\+|00)?\d[\d().\-\s]{6,24}\d)/giu;
+const phoneLabel = /(?:telefon(?:nummer)?|phone|téléphone|tel\b\.?|\bfon\b|rufnummer|festnetz|zentrale|handy|mobil(?:e|ní|funk)?)[\s:.]*((?:\+|00)?\d[\d().\-\s/]{6,24}\d)/giu;
+// Imprints often use a bare "T" before an international number ("T +49 (0) 2204 96 39 10").
+const shortPhoneLabel = /(?<![\p{L}\d])T[\s.:]+((?:\+|00)\d[\d().\-\s/]{6,24}\d)/gu;
 const folded = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 function cleanPhone(raw) {
-  const candidate = raw.trim().replace(/^00/, '+').replace(/^(\+\d{1,3}[ .-]*)\(0\)/, '$1');
+  const candidate = raw.trim().replace(/^00/, '+').replace(/^(\+\d{1,3}[ .-]*)\(0\)\s*/, '$1').replace(/\s*\/\s*/g, ' ');
   if (!/^\+?[\d().\s-]+$/.test(candidate)) return '';
   const digits = candidate.replace(/\D/g, '');
   if (digits.length < 8 || digits.length > 15 || /^(\d)\1+$/.test(digits)) return '';
   return candidate.startsWith('+') ? `+${digits}` : candidate.replace(/\s+/g, ' ');
 }
 
+const looksLikeEmail = value => /^[a-z\d.!#$%&'*+/=?^_`{|}~-]{1,64}@[a-z\d-]{1,63}(?:\.[a-z\d-]{1,63})*\.[a-z]{2,63}$/i.test(value);
+const mailAnchor = value => {
+  const email = decode(String(value)).replace(/^mailto:/i,'').trim();
+  return looksLikeEmail(email) ? ` <a href="mailto:${email}">${email}</a> ` : '';
+};
+function cloudflareEmail(hex) {
+  if (!/^(?:[\da-f]{2}){3,}$/i.test(hex)) return '';
+  const key = Number.parseInt(hex.slice(0, 2), 16);
+  const bytes = [];
+  for (let i = 2; i < hex.length; i += 2) bytes.push(Number.parseInt(hex.slice(i, i + 2), 16) ^ key);
+  return Buffer.from(bytes).toString('utf8');
+}
+const base64Text = value => { try { return Buffer.from(value, 'base64').toString('utf8'); } catch { return ''; } };
+
+// Split a JavaScript expression on top-level "+" while respecting string literals.
+function plusParts(expression) {
+  const parts = [];
+  let start = 0, quote = null, depth = 0;
+  for (let i = 0; i < expression.length; i++) {
+    const ch = expression[i];
+    if (quote) { if (ch === '\\') i++; else if (ch === quote) quote = null; continue; }
+    if (ch === '"' || ch === "'" || ch === '`') quote = ch;
+    else if (ch === '(' || ch === '[') depth++;
+    else if (ch === ')' || ch === ']') depth--;
+    else if (ch === '+' && !depth) { parts.push(expression.slice(start, i)); start = i + 1; }
+  }
+  if (quote || depth) return null;
+  parts.push(expression.slice(start));
+  return parts;
+}
+const jsLiteral = /^(['"`])((?:\\[\s\S]|(?!\1)[^\\])*)\1$/;
+const unescapeJs = value => value.replace(/\\(?:x([\da-f]{2})|u([\da-f]{4})|([\s\S]))/gi,
+  (_, hex, unicode, char) => hex ? String.fromCharCode(Number.parseInt(hex, 16)) : unicode ? String.fromCharCode(Number.parseInt(unicode, 16)) : char);
+// Evaluate only string concatenation (no code execution): enough for mail cloakers such as
+// Joomla's "var addy = 'inf' + '&#64;' + ...; addy = addy + 'domain' + '&#46;' + 'de';".
+export function scriptStrings(js) {
+  const env = new Map(), out = [];
+  const evaluate = expression => {
+    const parts = plusParts(expression.trim());
+    if (!parts) return null;
+    let text = '';
+    for (const raw of parts) {
+      const part = raw.trim();
+      const literal = part.match(jsLiteral);
+      if (literal) { if (literal[1] === '`' && literal[2].includes('${')) return null; text += unescapeJs(literal[2]); }
+      else if (/^[A-Za-z_$][\w$]*$/.test(part) && env.has(part)) text += env.get(part);
+      else return null;
+    }
+    return text;
+  };
+  const statements = [];
+  let start = 0, quote = null;
+  for (let i = 0; i < js.length; i++) {
+    const ch = js[i];
+    if (quote) { if (ch === '\\') i++; else if (ch === quote) quote = null; continue; }
+    if (ch === '"' || ch === "'" || ch === '`') quote = ch;
+    else if (ch === ';' || ch === '\n') { statements.push(js.slice(start, i)); start = i + 1; }
+  }
+  statements.push(js.slice(start));
+  for (const statement of statements) {
+    const assignment = statement.match(/^\s*(?:(?:var|let|const)\s+)?([A-Za-z_$][\w$]*)\s*(\+?=)(?!=)\s*([\s\S]+)$/);
+    if (assignment) {
+      const value = evaluate(assignment[3]);
+      if (value != null) { env.set(assignment[1], (assignment[2] === '+=' ? env.get(assignment[1]) ?? '' : '') + value); continue; }
+    }
+    const sink = statement.match(/(?:\.(?:innerHTML|textContent|href)\s*\+?=|document\.write(?:ln)?\s*\(|\.setAttribute\s*\(\s*['"]href['"]\s*,)\s*([\s\S]+?)\)?\s*$/);
+    if (sink) { const value = evaluate(sink[1]); if (value != null) out.push(value); }
+  }
+  return [...env.values(), ...out];
+}
+
+// Turn common anti-spam encodings back into plain mailto links before parsing.
+export function revealEmails(html) {
+  if (!/data-cfemail|email-protection|joomla-hidden-mail|<script|direction\s*:\s*rtl/i.test(html)) return html;
+  let page = html
+    .replace(/<([a-z][\w-]*)\b[^>]*\bdata-cfemail\s*=\s*["']([\da-f]+)["'][^>]*>[\s\S]*?<\/\1>/gi, (_, _tag, hex) => mailAnchor(cloudflareEmail(hex)))
+    .replace(/href\s*=\s*["'][^"']*\/cdn-cgi\/l\/email-protection#([\da-f]+)["']/gi, (_, hex) => {
+      const email = cloudflareEmail(hex);
+      return looksLikeEmail(email) ? `href="mailto:${email}"` : 'href="#"';
+    })
+    .replace(/<joomla-hidden-mail\b([^>]*)>[\s\S]*?<\/joomla-hidden-mail>/gi, (_, attributes) => {
+      const data = attrs(attributes);
+      const email = data.first && data.last ? base64Text(data.first) + '@' + base64Text(data.last) : '';
+      return mailAnchor(email) || mailAnchor(base64Text(data.text || ''));
+    })
+    .replace(/<([a-z][\w-]*)\b[^>]*style\s*=\s*["'][^"']*direction\s*:\s*rtl[^"']*["'][^>]*>([^<]{6,120})<\/\1>/gi, (match, _tag, text) => {
+      const reversed = [...decode(text).trim()].reverse().join('');
+      return looksLikeEmail(reversed) ? mailAnchor(reversed) : match;
+    });
+  page = page.replace(/(<script\b([^>]*)>)([\s\S]*?)(<\/script>)/gi, (match, open, tag, body, close) => {
+    const type = attrs(tag).type?.toLowerCase();
+    if ((type && !/javascript|module/.test(type)) || body.length > 30000 || !body.includes('+') ||
+        !/@|&#0*64;|&#x0*40;|\\x40|\\u0040|mailto|addy|cloak/i.test(body)) return match;
+    const found = new Set();
+    for (const value of scriptStrings(body)) {
+      for (const [email] of decode(value).replace(/<[^>]*>/g, ' ').matchAll(emailPattern)) found.add(email.toLowerCase());
+    }
+    return match + [...found].map(mailAnchor).join('');
+  });
+  return page;
+}
+
 export function readContact(html, url) {
+  html = revealEmails(html);
   const meta = [...html.matchAll(/<meta\b[^>]*>/gi)].map(([tag]) => attrs(tag));
   const name = meta.find((entry) => entry.property === 'og:site_name')?.content?.trim() || '';
   const textHtml = html.replace(/<!--[\s\S]*?(?:-->|$)|<(script|style|noscript)\b[^>]*>[\s\S]*?(?:<\/\1>|$)/gi, ' ');
@@ -302,9 +407,13 @@ export function readContact(html, url) {
   function collectEmails(value, explicit, organisation = false, markup = false) {
     const normalized = markup ? value : value.replace(/[\u200b\u200c\u200d\u00ad]/g,'').replace(/\s*[[({]\s*(?:at|ät|zavináč)\s*[\])}]\s*/gi,'@')
       .replace(/\s*[[({]\s*(?:dot|punkt|tečka|bod)\s*[\])}]\s*/gi,'.')
-      .replace(/(@[a-z0-9-]+)\s+\.\s*([a-z]{2,})\b/gi,'$1.$2');
+      .replace(/(@[a-z0-9-]+)\s+\.\s*([a-z]{2,})\b/gi,'$1.$2')
+      .replace(/([a-z0-9._%+-])\s+@\s+([a-z0-9-])/gi,'$1@$2')
+      .replace(/\b([a-z0-9._%+-]{2,64})\s+(?:at|ät)\s+([a-z0-9-]{2,63}(?:\s+(?:dot|punkt)\s+[a-z0-9-]{2,63})+)\b/gi,
+        (_,user,domain)=>user+'@'+domain.replace(/\s+(?:dot|punkt)\s+/gi,'.'));
     for (const match of normalized.matchAll(emailPattern)) {
-      const email = match[0].toLowerCase();
+      const email = match[0].toLowerCase().replace(/^([^@]*?)[._-]?(?:kein-?spam|no-?spam|anti-?spam|removethis|remove-this)[._-]?([^@]*@)/, (all, before, after) => before + after.replace(/^[._-]/, '') || all);
+      if (email.startsWith('@')) continue;
       const domain = email.split('@')[1];
       const ownDomain = site === domain || site.endsWith(`.${domain}`) || domain.endsWith(`.${site}`);
       if (markup && !(ownDomain && roleEmail.test(email))) continue;
@@ -369,7 +478,7 @@ export function readContact(html, url) {
         if (!owner || hostKey(owner)!==site) continue;
         for(const address of [org.address || []].flat()){
           if(/^\d{5}$/.test(address?.postalCode) && typeof address.addressLocality==='string')
-            structuredOffices.push(folded(address.postalCode+' '+address.addressLocality));
+            structuredOffices.push(address.postalCode+' '+address.addressLocality);
         }
         for (const item of [org,...[org.contactPoint || []].flat()]) {
           if (typeof item?.email === 'string') collectEmails(item.email.replace(/^mailto:/i,''),true,true);
@@ -388,6 +497,7 @@ export function readContact(html, url) {
   }
   for (const [, raw] of html.matchAll(/"telephone"\s*:\s*"([^"\\]+)"/gi)) phones.push(raw);
   for (const [, raw] of text.matchAll(phoneLabel)) phones.push(raw);
+  for (const [, raw] of text.matchAll(shortPhoneLabel)) phones.push(raw);
   const baseTag=textHtml.match(/<base\b[^>]*>/i)?.[0];
   const base=baseTag && websiteUrl(attrs(baseTag).href || '',url);
   const linkBase=base && hostKey(base)===site ? base : url;
@@ -397,16 +507,37 @@ export function readContact(html, url) {
   // Address excerpts distinguish an office from a client city or register court.
   const offices=[...text.matchAll(/(?:(?<![\p{L}.-])[\p{L}.-]{1,64}(?:straße|strasse|str\.|platz|weg|gasse|allee|ring)|\b(?:am|zum|auf der)\s+[\p{L}-]+)\s+\d+[a-z]?(?:\s*[-/]\s*\d+[a-z]?)?\s*[,·|–-]?\s*(?:\d{1,2}\.\s*(?:stock|og|etage)\s+)?(?:D-)?(\d{5}\s+[\p{L}][^|,;<]{0,48})/giu)]
     .filter(m=>!/(?:versicher(?:er|ung)\w*|aufsichtsbehörde|registergericht|schlichtungsstelle|webseite erstellt von|datenschutzbeauftragt\w*)\b/i.test(text.slice(Math.max(0,m.index-135),m.index)))
-    .map(m=>folded(m[1]));
+    .map(m=>m[1].trim());
   return {
     name: plain(name).slice(0, 160),
     evidence: [url.hostname,...structured,text.slice(0,45_000),text.slice(-4000)].join(' '),
     identity: [name, ...descriptions, ...headings.slice(0, 3)].filter(Boolean).join('\n'),
     services: [...structured,...descriptions, ...headings, ...text.matchAll(/\b(?:wir sind|wir bieten|unsere agentur|als (?:[\wäöüß-]+\s+){0,2}[\wäöüß-]*agentur|wir entwickeln|we are|we develop|we offer|we provide|nabízíme|nabízím|nabízime|ponúkame|provádíme|poskytujeme|zajišťujeme|specializujeme se|jsme|entwickeln wir)\b[^.!?]{0,180}/giu)].map(String).join('\n'),
-    email: emailOptions[0] ?? ['', 0], emailOptions, offices:offices.concat(structuredOffices),
+    email: emailOptions[0] ?? ['', 0], emailOptions, offices:offices.map(folded).concat(structuredOffices.map(folded)),
+    officePlaces:offices.concat(structuredOffices),
     phone: phones.map(cleanPhone).find(Boolean) ?? '',
     contactLinks,
   };
+}
+
+const cityPrefixes = /^(?:bad|bergisch|sankt|st\.|schwäbisch|neu|alt|groß|gross|klein|hansestadt|lutherstadt|hann\.|markt|stadt|ostseebad|nordseebad|seebad|kurort)$/i;
+const cityStop = /^(?:deutschland|germany|telefon\w*|tel\.?|fon|fax|telefax|mobil\w*|kontakt\w*|handelsregister|registergericht|amtsgericht|vertreten|haus|büro|buro|standort|einzugsgebiet|neue|offizielle|auf|dieses|websites?|consumer|erreichbar|e-?mail|mail|web|internet|geschäftsführ\w*|inhaber\w*|ust\.?|steuer\w*|germany|de)$/i;
+// "23562 Lübeck Handelsregister: …" → "Lübeck"; "45468 Mülheim an der Ruhr" → "Mülheim an der Ruhr".
+export function officeCityName(place) {
+  const words = place.replace(/^(?:D-)?\d{5}\s+/, '').split(/\s+/);
+  const name = [];
+  for (let i = 0; i < words.length && name.length < 5; i++) {
+    const word = words[i].replace(/[,;:·|]+$/, '');
+    if (!word || cityStop.test(word)) break;
+    if (!name.length) { if (!/^\p{Lu}[\p{L}.\-]*$/u.test(word)) break; name.push(word); if (words[i].length !== word.length) break; continue; }
+    if (/^\([\p{L}. ]{2,20}\)$/u.test(word)) { name.push(word); break; }
+    if (/^(?:an|am|im|in|ob|bei|a\.|i\.|v\.|d\.)$/.test(word) && /^(?:der|dem|den|d\.)?$/.test(words[i + 1] ?? '') === false && /^\p{Lu}/u.test(words[i + 1] ?? '')) { name.push(word, words[++i].replace(/[,;:·|]+$/, '')); continue; }
+    if (/^(?:an|ob)$/.test(word) && /^(?:der|dem|den)$/.test(words[i + 1] ?? '') && /^\p{Lu}/u.test(words[i + 2] ?? '')) { name.push(word, words[i + 1], words[i + 2].replace(/[,;:·|]+$/, '')); i += 2; continue; }
+    if (name.length === 1 && cityPrefixes.test(name[0]) && /^\p{Lu}[\p{L}\-]*$/u.test(word)) { name.push(word); continue; }
+    break;
+  }
+  const result = name.join(' ').replace(/(\p{L}{3,})\.$/u, '$1');
+  return result.length >= 2 && !cityStop.test(result) ? result : '';
 }
 
 export function siteLocality(candidate) {
@@ -422,10 +553,22 @@ export function siteLocality(candidate) {
   return { locality, postalMatches, matches: text => (!address?.ambiguous && cityMatch.test(text)) || postalMatches(text) };
 }
 
+// Country-code domains that can belong to a business in the target country. Generic
+// "vanity" ccTLDs (.io, .co, .tv …) are treated like .com.
+const neighbourDomains = { DE:['de','at','ch'], AT:['at','de','ch'], CH:['ch','de','at','li'], CZ:['cz','sk'], SK:['sk','cz'],
+  PL:['pl'], HU:['hu'], GB:['uk'], US:['us'], FR:['fr'] };
+const genericCcTlds = new Set(['eu','io','co','me','tv','fm','ai','gg','ly','to','cc','ws','la','sh','ac','vc','am','so','is','im','ag','gl','in']);
+export function foreignDomain(url, country) {
+  const tld = url.hostname.toLowerCase().replace(/\.$/, '').split('.').at(-1);
+  const allowed = neighbourDomains[country];
+  return Boolean(allowed && tld.length === 2 && !genericCcTlds.has(tld) && !allowed.includes(tld));
+}
+
 export async function findSiteContact(candidate, { read = readPage, classify = classifyLeadTerm, parse = parseContactPage, cache } = {}) {
+  const reject = reason => { candidate.webOutcome = reason; return null; };
+  if (foreignDomain(candidate.url, candidate.country)) return reject('country');
   const {locality,matches,postalMatches} = siteLocality(candidate);
   const robots = new Map();
-  const reject = reason => { candidate.webOutcome = reason; return null; };
   const load=url=>read(url,robots,candidate,cache);
   const start = await load(candidate.url);
   const home = new URL('/', start?.url ?? candidate.url);
@@ -441,6 +584,7 @@ export async function findSiteContact(candidate, { read = readPage, classify = c
   let identity = '';
   let parseFailed = false;
   const offices=[];
+  const officePlaces=[];
   const aliases=[candidate.targetCity,...(cityAliasesByCountry[candidate.country]?.[candidate.targetCity] || [])];
   const branchNames=aliases.map(city=>folded(city).replace(/[^a-z0-9]/g,''));
   let branchMailbox=false;
@@ -468,6 +612,7 @@ export async function findSiteContact(candidate, { read = readPage, classify = c
     name ||= details.name;
     if(page.url.pathname==='/' || contactPage.test(path)){
       offices.push(...(details.offices || []));
+      if(contactPage.test(path) || page.url.pathname==='/') officePlaces.push(...(details.officePlaces || []));
       const pageEvidence=folded(details.evidence);
       postalOnContactPage ||= candidate.catalogAddress?.ambiguous ? postalMatches(pageEvidence) : postalCity.test(pageEvidence);
     }
@@ -519,14 +664,26 @@ export async function findSiteContact(candidate, { read = readPage, classify = c
   const official = [...pages.values()][0]?.url ?? home;
   const category = classify(candidate.type, candidate.searchTerm, services);
   if (!category) return reject('category');
-  const city = matches(evidence) ? candidate.targetCity : '';
-  if (germanAgency && candidate.job && !confirmedLocality()) return reject('city');
-  if (germanAgency && offices.length && !confirmedLocality()) return reject('city');
   const localDomain = hostKey(official).endsWith(`.${candidate.country.toLowerCase()}`);
+  // A German agency whose imprint names another town is still a valid lead: keep it with its
+  // own office city instead of discarding it because the search was for a neighbouring town.
+  let relocated = '';
+  if (germanAgency && !confirmedLocality() && (candidate.job || offices.length)) {
+    const germanEvidence = localDomain || /^\+49|^0[1-9]/.test(phone?.value || '') ||
+      officePlaces.some(place => /deutschland|germany/i.test(place)) || /\bdeutschland\b/.test(evidence);
+    const counts = new Map();
+    for (const place of officePlaces) {
+      const name = officeCityName(place);
+      if (name) counts.set(name, (counts.get(name) || 0) + 1);
+    }
+    relocated = germanEvidence ? [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] || '' : '';
+    if (!relocated) return reject('city');
+  }
+  const city = relocated || (matches(evidence) ? candidate.targetCity : '');
   if (!city && (candidate.job || !localDomain)) return reject('city');
-  if (germanAgency && !localDomain && !phone?.value.startsWith('+49') && !postalMatches(evidence) &&
+  if (germanAgency && !relocated && !localDomain && !phone?.value.startsWith('+49') && !postalMatches(evidence) &&
       !new RegExp(`\\b\\d{5}\\s+(?:${locality})(?![a-z])`).test(evidence)) return reject('country');
   candidate.webOutcome = email ? 'email' : 'phoneOnly';
   if (germanAgency && phone?.value.startsWith('0')) phone.value = `+49${phone.value.replace(/\D/g, '').slice(1)}`;
-  return { ...candidate, city, category, website: official.origin, company: name || candidate.title.slice(0, 160) || hostKey(official), email, phone };
+  return { ...candidate, city, foundFor: relocated ? candidate.targetCity : undefined, category, website: official.origin, company: name || candidate.title.slice(0, 160) || hostKey(official), email, phone };
 }

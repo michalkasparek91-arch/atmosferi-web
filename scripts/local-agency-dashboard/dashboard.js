@@ -180,7 +180,8 @@ function renderScope(config, selected) {
   scope = config;
   const picker = select('edit-country');
   picker.replaceChildren(...Object.entries(scope.markets).map(([code, market]) => new Option(market.name, code)));
-  picker.value = selected || scope.active[0];
+  const requested=new URLSearchParams(location.search).get('country');
+  picker.value = selected || (Object.hasOwn(scope.markets,requested)?requested:scope.active[0]);
   picker.disabled = false;
   select('save-scope').disabled = true;
   select('reset-scope').hidden = true;

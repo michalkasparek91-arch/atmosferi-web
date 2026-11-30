@@ -148,6 +148,7 @@ function notes(lead) {
     lead.category?.needsReview && 'Zařazení: Specializace k ověření',
     `Cílová země: ${lead.countryName} (${lead.country})`,
     !lead.city && `Hledáno pro město: ${lead.targetCity}`,
+    lead.foundFor && `Sídlo mimo hledané město · nalezeno při hledání pro: ${lead.foundFor}`,
     lead.email && `Zdroj e-mailu: ${lead.email.source}`,
     lead.phone && `Zdroj telefonu: ${lead.phone.source}`,
     lead.placeId && `Overture Maps Places ${lead.release}, GERS ${lead.placeId} (${lead.datasets}).`,

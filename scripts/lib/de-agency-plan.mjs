@@ -238,6 +238,37 @@ export function updateScope(db, data) {
   });
 }
 
+// Replace only the set of countries the Atmosferi collector works on. Each country keeps its own
+// stored cities and keywords; a country turned on for the first time starts with the market defaults.
+export function setActiveCountries(db, countries) {
+  if (!Array.isArray(countries) || !countries.length || !countries.every(code => Object.hasOwn(markets, code)))
+    invalid('Vyber alespoň jednu podporovanou zemi.');
+  const active = [...new Set(countries)];
+  return changes(db, () => {
+    const kinds = control(db).kinds;
+    for (const code of active) {
+      const planned = countryConfig(db, code);
+      if (!kinds.some(kind => planned.keywords[kind]?.length || (kind === 'marketing' && planned.overture)))
+        invalid('Pro zemi ' + markets[code][1] + ' chybí výraz ve vybraných oborech.');
+    }
+    for (const code of active) {
+      if (code !== 'DE' && !readSetting(db, 'scope_' + code)) {
+        const defaults = countryConfig(db, code);
+        materialize(db, code, defaults);
+        writeSetting(db, 'scope_' + code, defaults);
+      }
+    }
+    db.exec('delete from plan_countries');
+    const add = db.prepare('insert into plan_countries values (?)');
+    for (const code of active) add.run(code);
+    writeSetting(db, 'scope_revision', (readSetting(db, 'scope_revision') || 0) + 1);
+    return scopeConfig(db).active;
+  });
+}
+
+export function readProjectSetting(db, key, fallback = null) { return readSetting(db, key) ?? fallback; }
+export function writeProjectSetting(db, key, value) { writeSetting(db, key, value); }
+
 export function currentMunicipality(db, kinds = control(db).kinds, timestamp = now()) {
   const ags = readSetting(db, 'current_municipality');
   if (!ags) return null;

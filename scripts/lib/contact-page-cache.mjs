@@ -5,9 +5,11 @@ import { deflateRawSync, inflateRawSync } from 'node:zlib';
 // when extraction changes so new rules can recover previously missed contacts.
 export function openContactCache(file) {
   const db=new DatabaseSync(file);
-  db.exec('pragma busy_timeout=150; pragma journal_mode=WAL; create table if not exists pages_v1(url text primary key, expires integer, data blob); create index if not exists pages_v1_expiry on pages_v1(expires)');
-  const get=db.prepare('select data from pages_v1 where url=? and expires>?');
-  const put=db.prepare('insert or replace into pages_v1 values(?,?,?)');
+  // v2: Cloudflare/Joomla/script e-mail decoding and more phone labels.
+  db.exec('pragma busy_timeout=150; pragma journal_mode=WAL; create table if not exists pages_v2(url text primary key, expires integer, data blob); create index if not exists pages_v2_expiry on pages_v2(expires)');
+  try { db.exec('drop table if exists pages_v1'); } catch { /* Another collector still reads it; drop next time. */ }
+  const get=db.prepare('select data from pages_v2 where url=? and expires>?');
+  const put=db.prepare('insert or replace into pages_v2 values(?,?,?)');
   let writes=0;
   return {
     get(url) {
@@ -26,8 +28,8 @@ export function openContactCache(file) {
       if(bytes.length>16384) return;
       put.run(url.href,Date.now()+Math.min(ttl,12*3600000),bytes);
       if(++writes%64===1) {
-        db.prepare('delete from pages_v1 where expires<=?').run(Date.now());
-        db.exec('delete from pages_v1 where rowid in (select rowid from pages_v1 order by expires desc limit -1 offset 4096)');
+        db.prepare('delete from pages_v2 where expires<=?').run(Date.now());
+        db.exec('delete from pages_v2 where rowid in (select rowid from pages_v2 order by expires desc limit -1 offset 4096)');
       }
     },
     close:()=>db.close(),
