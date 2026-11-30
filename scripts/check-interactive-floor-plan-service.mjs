@@ -55,3 +55,9 @@ assert(fs.readFileSync('sitemap.xml','utf8').includes('<loc>'+url+'</loc>'),'ser
 assert(!fs.readFileSync('guides.html','utf8').includes('href="'+filename+'"'),'keep service page distinct from Article guide directory');
 
 console.log('Interactive floor plan service SEO checks OK: canonical, schema, indexability, links, CTA and honest concept disclaimer.');
+
+const scope=html.match(/<section[^>]*id="cost-scope">([\s\S]*?)<\/section>/)?.[1]||'';
+for(const marker of ['Clickable 2D floor plan','Multi-building apartment finder','3D property selector with integrations','not fixed-price packages','recurring hosting or maintenance','Example acceptance criteria']) assert(scope.includes(marker),'Scope comparison: '+marker);
+assert(scope.includes('href="start.html?from=web"'),'Quote CTA in scope section');
+assert(fs.readFileSync('property-development-websites-and-visualisations.html','utf8').includes('href="'+filename+'"'),'Development landing links standalone selector service');
+assert(fs.readFileSync('interactive-floor-plans-property-development-website.html','utf8').includes('href="start.html?from=web">Request a floor plan or development website proposal'),'Guide closing CTA retains website preset');
