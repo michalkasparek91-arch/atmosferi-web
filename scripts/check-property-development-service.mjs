@@ -34,13 +34,15 @@ for (const [, ref] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
   const local = ref.replace(/^\//, '').split(/[?#]/)[0];
   assert(fs.existsSync(local), 'broken local link or asset ' + local);
 }
-assert(prices.includes('<strong>€3,000</strong>') &&
-  prices.includes('<strong>€8,900</strong>') &&
-  prices.includes('<strong>€400</strong>'), 'public Portfolio, Launch and CGI prices');
-assert(html.includes('Launch package from €8,900'), 'developer service must show the published Launch price');
-assert(html.includes('portfolio websites start from <strong>€3,000</strong>'),
-  'portfolio price must not be presented as a complete developer website');
-assert(html.includes('visualisations start from <strong>€400</strong>'), 'separately priced still CGI');
+assert(prices.includes('<strong>€2,400</strong>') &&
+  prices.includes('<strong>€400</strong>'), 'public compact portfolio and CGI starting prices');
+assert(prices.includes('<strong class="p-card__quote">Tailored quote</strong>'),
+  'developer websites must show a flexible offer instead of a fixed high entry price');
+assert(html.includes('<strong>€2,400 for a compact architecture website</strong>'),
+  'portfolio offer must be clearly distinguished from development websites');
+assert(html.includes('<strong>quoted individually according to scope</strong>'),
+  'development web projects need tailored quotes');
+assert(html.includes('start from <strong>€400</strong>'), 'separately priced still CGI');
 assert(html.includes('complex CRM integrations are quoted separately'),
   'complex integrations are never assumed in the Launch starting price');
 assert(html.includes('fictional residential website concept'), 'demo clearly identified as a concept');
