@@ -105,6 +105,21 @@ assert.equal(czechRoute.searchParams.get('via'),'guide_development',
   'Czech commercial service must keep article origin on the enquiry form');
 assert.equal(czechRoute.searchParams.get('lang'),'cs','Czech enquiry keeps language');
 assert.equal(czechRoute.searchParams.get('from'),'web','Czech enquiry keeps website project type');
+const germanCost = 'architekturvisualisierung-kosten.html';
+assert.equal(all.get(germanCost),'visualisation','German rendering cost guide has the correct topic');
+const germanCostHtml=read(germanCost);
+assert(germanCostHtml.includes('<html lang="de">') && germanCostHtml.includes('400 € netto pro Bild'),'German guide language and stated studio starting price');
+assert(germanCostHtml.includes('href="start.html?lang=de&amp;from=viz"'),'German guide has correct CTA');
+assert(read('sitemap.xml').includes('<loc>'+host+'/'+germanCost+'</loc>'),'German cost guide included in sitemap');
+for (const service of ['architekturvisualisierung-fuer-architekten.html','projektwebsite-bautraeger-3d-visualisierung.html']) {
+  assert(read(service).includes('href="'+germanCost+'"'),'reciprocal German cost guide link from '+service);
+  assert(germanCostHtml.includes('href="'+service+'"'),'German cost guide links back to '+service);
+}
+const germanSchemas=[...germanCostHtml.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
+const germanEnquiry=simulate('/'+germanCost,['site'],germanSchemas,['start.html?lang=de&from=viz'])[0];
+assert.equal(new URL(germanEnquiry,host).searchParams.get('via'),'guide_visualisation');
+assert.equal(new URL(germanEnquiry,host).searchParams.get('lang'),'de');
+assert.equal(new URL(germanEnquiry,host).searchParams.get('from'),'viz');
 assert(all.get('architecture-project-case-study-website-template.html')==='digital');
 assert(all.get('architectural-rendering-feedback-revision-checklist.html')==='visualisation');
 assert(all.get('architectural-rendering-glazing-reflection-transparency-review.html')==='technical');
