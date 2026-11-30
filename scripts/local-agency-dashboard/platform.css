@@ -219,3 +219,7 @@ main{padding-top:4px}
 .country-toolbar .ghost-link{font-size:12.5px;margin-right:6px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(max-width:900px){.topbar .updated{display:none}.summary .kpi-note{width:auto}.summary .kpis{gap:8px 20px}.topbar{flex-wrap:wrap;gap:10px 16px}.topbar .projects{margin-right:0}.topbar .power-wrap{margin-left:auto}.topbar .status{max-width:60vw}.summary .recheck{margin-left:0;width:100%}}
+
+.connect-bar>div:first-child{display:grid;gap:2px;line-height:1.45}
+.key-form{display:flex;gap:8px;align-items:center}.key-form[hidden]{display:none}
+.key-form input{font:inherit;font-size:12.5px;width:300px;padding:6px 10px;border:1px solid #ccd9d2;border-radius:8px;background:#fff}

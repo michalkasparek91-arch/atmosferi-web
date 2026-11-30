@@ -13,7 +13,7 @@ import {initLeadIndex,refreshLeadIndex,leadList} from './lib/lead-index.mjs';
 import {atmosferiCountryCsv,zrobeeSearchCsvRows} from './lib/country-export.mjs';
 import {openZrobeeCatalog,enrichCatalogBatch,catalogCoverage,catalogPlaces,catalogCsv,gapServices,catalogCountries} from './lib/zrobee-catalog.mjs';
 import {createGapProfiles,zrobeeRepo} from './lib/zrobee-scrapers.mjs';
-import {adminConnection,syncAdmin,markPlacesInAdmin,adminCoverage} from './lib/zrobee-admin.mjs';
+import {adminConfigured,resolveAdminConnection,keyFromCli,storeAdminKey,syncAdmin,markPlacesInAdmin,adminCoverage} from './lib/zrobee-admin.mjs';
 import {importCountries,importDue,runImport,importState,setImportSettings} from './lib/zrobee-import.mjs';
 import {readProjectSetting} from './lib/de-agency-plan.mjs';
 import {feedBingMaps} from './lib/catalog-sources.mjs';
@@ -73,7 +73,7 @@ function zrobeeCoverage(country,catalog){
   const cached=coverageCache.get(country);
   if(cached && cached.until>Date.now()) return cached.data;
   const data=catalogCoverage(zrobeeDb,country,catalog.categories,zrobeeSearchCounts(country),adminCoverage(zrobeeDb,country,catalog.categories));
-  data.admin.connected=Boolean(adminConnection(zrobeeRepo));
+  data.admin.connected=adminConfigured(zrobeeRepo);
   if(importCountries.includes(country)){data.import=importState(zrobeeDb,country,data.admin.connected);data.import.busy=importBusy===country;}
   coverageCache.set(country,{data,until:Date.now()+60000});
   return data;
@@ -325,6 +325,15 @@ const server = createServer(async (req, res) => {
       void libraryTick();
       return json({...result,services:services.length});
     }
+    if(req.method==='POST' && url.pathname==='/api/zrobee/admin-connect') {
+      // Connect the Zrobee admin once: the key the Supabase CLI already has, or one pasted here.
+      const body=await input(req);
+      const key=body.key?String(body.key):await keyFromCli();
+      if(!key)return json({error:'Klíč se nepodařilo získat automaticky. Vlož service_role (secret) klíč ze Supabase.',needKey:true},409);
+      try{await storeAdminKey(key);}catch(error){return json({error:error.message,needKey:true},400);}
+      coverageCache.clear();setTimeout(()=>void adminTick(),500);
+      return json({ok:true});
+    }
     if(req.method==='POST' && url.pathname==='/api/zrobee/import') {
       const {country,action}=await input(req);
       if(!importCountries.includes(country))return json({error:'Import do adminu je zatím jen pro Rakousko.'},400);
@@ -473,7 +482,7 @@ async function adminTick(){
   if(adminBusy)return;
   adminBusy=true;
   try{
-    const connection=adminConnection(zrobeeRepo);
+    const connection=await resolveAdminConnection(zrobeeRepo);
     if(!connection)return;
     const {zrobee}=projectSettings(db,zrobeeCountries());
     for(const country of zrobee.countries.filter(c=>catalogCountries.includes(c))){
@@ -498,7 +507,7 @@ server.once('listening',()=>setTimeout(()=>void adminTick(),20000));
 let importBusy=null;
 function importBlocked(country){
   if(importBusy||adminBusy)return 'Import nebo synchronizace s adminem právě běží, zkus to za chvíli.';
-  if(!adminConnection(zrobeeRepo))return 'Chybí připojení k adminu Zrobee.';
+  if(!adminConfigured(zrobeeRepo))return 'Chybí připojení k adminu Zrobee.';
   const sync=zrobeeDb.prepare('select status from admin_sync where country=?').get(country);
   if(sync?.status!=='ready')return 'Čeká se, až panel načte, co admin už má.';
   return null;
@@ -506,9 +515,9 @@ function importBlocked(country){
 async function importTick(country,trigger='night'){
   const blocked=importBlocked(country);
   if(blocked)return {error:blocked};
-  const connection=adminConnection(zrobeeRepo);
   importBusy=country;
   try{
+    const connection=await resolveAdminConnection(zrobeeRepo);
     const result=await runImport(zrobeeDb,country,connection,{trigger});
     console.log(JSON.stringify({source:'Import do adminu Zrobee',country,trigger,...result}));
     return result;

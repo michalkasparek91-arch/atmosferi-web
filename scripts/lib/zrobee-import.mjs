@@ -1,3 +1,4 @@
+import { authHeaders } from './zrobee-admin.mjs';
 // Nightly import of catalogue businesses with an e-mail into the Zrobee admin (Austria).
 // Server side: public.commit_katalog_firem_at (zrobee migration 20261130190000). Acquisition is
 // switched on there by the admin's own trigger for public sources.
@@ -55,7 +56,7 @@ export function importRow(p) {
 async function callRpc({ url, key }, rows, fetcher) {
   const response = await fetcher(`${url}/rest/v1/rpc/commit_katalog_firem_at`, {
     method: 'POST', redirect: 'error', signal: AbortSignal.timeout(90000),
-    headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', Accept: 'application/json' },
+    headers: { ...authHeaders(key), 'Content-Type': 'application/json' },
     body: JSON.stringify({ p_rows: rows }) });
   const text = await response.text();
   if (!response.ok) {

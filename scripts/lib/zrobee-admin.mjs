@@ -1,5 +1,14 @@
-import { readFileSync } from 'node:fs';
+import { execFile } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
+
+const exec = promisify(execFile);
+// The Zrobee production project; a stored key is only ever sent here.
+export const zrobeeProject = 'https://uminqrrkflgldlfeaypn.supabase.co';
+const projectRef = 'uminqrrkflgldlfeaypn';
+const keyFile = () => process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, 'Atmosferi', 'zrobee-admin', 'key.xml') : null;
+const validKey = key => /^(eyJ[\w-]+\.[\w-]+\.[\w-]+|sb_secret_[\w-]{20,})$/.test(key || '');
 
 // What the Zrobee admin already holds per country, mirrored read-only into zrobee-catalog.sqlite.
 // The admin's own country (akvizice_kontakty.zeme) decides which contacts belong to a market.
@@ -31,18 +40,69 @@ export function adminConnection(repo) {
   try { text = readFileSync(join(repo, '.env'), 'utf8'); } catch { return null; }
   const env = {};
   for (const line of text.split(/\r?\n/)) {
-    const m = /^\s*(?:export\s+)?([A-Z0-9_]+)\s*=\s*(.*)\s*$/.exec(line);
-    if (m) env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, '$2');
+    const m = /^\s*(?:export\s+)?([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(line);
+    if (m) env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, '$2').trim();
   }
-  const url = env.SUPABASE_URL, key = env.SUPABASE_SERVICE_ROLE_KEY;
+  const url = env.SUPABASE_URL || env.VITE_SUPABASE_URL, key = env.SUPABASE_SERVICE_ROLE_KEY;
   if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(url || '') || !key) return null;
   return { url: url.replace(/\/$/, ''), key };
+}
+
+// Where the admin key can come from, without asking: the Zrobee repository's .env, or a key this
+// computer stored once (Windows DPAPI, readable only by this user account).
+export function adminConfigured(repo) {
+  if (adminConnection(repo)) return true;
+  const file = keyFile();
+  return Boolean(file && existsSync(file));
+}
+
+let stored = null;
+export async function resolveAdminConnection(repo) {
+  const fromEnv = adminConnection(repo);
+  if (fromEnv) return fromEnv;
+  const file = keyFile();
+  if (!file || !existsSync(file)) return null;
+  if (stored && stored.until > Date.now()) return stored.connection;
+  const { stdout } = await exec('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command',
+    "$ErrorActionPreference='Stop'; [Net.NetworkCredential]::new('',(Import-Clixml -LiteralPath $env:ZROBEE_KEY_FILE)).Password"],
+    { windowsHide: true, timeout: 15000, env: { ...process.env, ZROBEE_KEY_FILE: file } });
+  const key = stdout.trim();
+  if (!validKey(key)) throw new Error('Uložený klíč adminu Zrobee je neplatný, připoj admin znovu.');
+  stored = { until: Date.now() + 15 * 60000, connection: { url: zrobeeProject, key } };
+  return stored.connection;
+}
+
+// The key the Supabase CLI already has access to (the repo is linked to the project), if any.
+export async function keyFromCli() {
+  try {
+    const { stdout } = await exec('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command',
+      `supabase projects api-keys --project-ref ${projectRef} -o json`], { windowsHide: true, timeout: 60000, maxBuffer: 1 << 20 });
+    const keys = JSON.parse(stdout.slice(stdout.indexOf('[')));
+    const pick = keys.find(k => k.name === 'service_role' && validKey(k.api_key)) || keys.find(k => /secret/i.test(k.type || k.name) && validKey(k.api_key));
+    return pick?.api_key || null;
+  } catch { return null; }
+}
+
+// Check the key against the admin, then keep it encrypted for this Windows user.
+export async function storeAdminKey(key, fetcher = fetch) {
+  key = String(key || '').trim();
+  if (!validKey(key)) throw new Error('Tohle nevypadá jako service_role (secret) klíč Zrobee.');
+  await restClient({ url: zrobeeProject, key }, fetcher)('akvizice_kontakty', { select: 'lead_id', limit: '1' });
+  const file = keyFile();
+  if (!file) throw new Error('Klíč jde uložit jen ve Windows.');
+  const child = execFile('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command',
+    "$ErrorActionPreference='Stop'; $k=[Console]::In.ReadLine(); New-Item -ItemType Directory -Force -Path (Split-Path $env:ZROBEE_KEY_FILE) | Out-Null; ConvertTo-SecureString $k -AsPlainText -Force | Export-Clixml -LiteralPath $env:ZROBEE_KEY_FILE"],
+    { windowsHide: true, timeout: 15000, env: { ...process.env, ZROBEE_KEY_FILE: file } });
+  const done = new Promise((resolve, reject) => child.on('exit', code => code === 0 ? resolve() : reject(new Error('Klíč se nepodařilo uložit.'))).on('error', reject));
+  child.stdin.end(key + '\n');
+  await done;
+  stored = { until: Date.now() + 15 * 60000, connection: { url: zrobeeProject, key } };
 }
 
 function restClient({ url, key }, fetcher = fetch) {
   return async (table, params) => {
     const response = await fetcher(`${url}/rest/v1/${table}?${new URLSearchParams(params)}`, {
-      headers: { apikey: key, Authorization: 'Bearer ' + key, Accept: 'application/json' }, redirect: 'error',
+      headers: authHeaders(key), redirect: 'error',
       signal: AbortSignal.timeout(30000) });
     if (!response.ok) {
       const body = await response.text().catch(() => '');
@@ -51,6 +111,9 @@ function restClient({ url, key }, fetcher = fetch) {
     return response.json();
   };
 }
+
+// New sb_secret_ keys go in apikey only; legacy JWT keys also as the bearer token.
+export const authHeaders = key => ({ apikey: key, ...(key.startsWith('eyJ') ? { Authorization: 'Bearer ' + key } : {}), Accept: 'application/json' });
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function write(db, apply) {

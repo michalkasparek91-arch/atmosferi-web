@@ -193,6 +193,7 @@ function coverageTable(c){
     const leads=node('td',null,'num'),col=node('span',null,'split');col.append(leadsButton(g.contacts,go),node('small',fmt(g.admin.emails)+' v adminu','muted'));leads.append(col);
     tr.append(name,progress,firms,leads);table.tBodies[0].append(tr);
   }
+  const connect=connectBar(c);if(connect)wrap.append(connect);
   wrap.append(coverageLegend(),table);
   return wrap;
 }
@@ -216,6 +217,26 @@ function searchPanel(c){
   for(const p of c.profiles)wrap.append(profileTable(p,c.name));
   if(!c.profiles.length)wrap.append(node('p','Zatím žádné hledání. Katalog pokrývá většinu oborů, hledání doplní jen mezery.','muted empty'));
   return wrap;
+}
+// One-time connection to the Zrobee admin: the Supabase CLI key if it has one, otherwise a pasted key.
+function connectBar(c){
+  if(!c.coverage||c.coverage.admin?.connected)return null;
+  const bar=node('div',null,'gap-bar connect-bar'),text=node('div',null,'small');
+  text.append(node('b','Připojit admin Zrobee'),node('span','Panel pak ukáže, které firmy už v adminu jsou (zeleně), a bude do něj každou noc nahrávat nové.','muted'));
+  const actions=node('div',null,'import-actions'),go=node('button','Připojit','primary small-btn');go.type='button';
+  const form=node('form',null,'key-form');form.hidden=true;
+  const field=node('input');field.type='password';field.placeholder='service_role (secret) klíč ze Supabase';field.autocomplete='off';field.setAttribute('aria-label','Klíč adminu Zrobee');
+  const save=node('button','Uložit','primary small-btn');form.append(field,save);
+  const send=async key=>{
+    const res=await fetch('/api/zrobee/admin-connect',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(key?{key}:{})});
+    const r=await res.json();if(res.ok){await refresh(true);return;}
+    if(r.needKey){go.hidden=true;form.hidden=false;field.focus();}
+    throw Error(r.error);
+  };
+  go.onclick=async()=>{go.disabled=true;go.textContent='Připojuji…';try{await send();}catch(e){showError(e);}finally{go.disabled=false;go.textContent='Připojit';}};
+  form.onsubmit=async e=>{e.preventDefault();save.disabled=true;try{await send(field.value);field.value='';}catch(err){showError(err);}finally{save.disabled=false;}};
+  actions.append(go,form);bar.append(text,actions);
+  return bar;
 }
 // Nightly import into the Zrobee admin: what it does, what waits, how the last run went, and a manual run.
 function importBar(c){
@@ -270,7 +291,7 @@ function zrobeeSources(c){
   }
   const terms=c.profiles.flatMap(p=>p.terms);
   row('Vyhledávání',fmt(c.profiles.length)+' profilů · '+fmt(terms.filter(t=>t.done).length)+' / '+fmt(terms.length)+' termínů',fmt(terms.reduce((n,t)=>n+t.pages,0))+' stránek',fmt(c.leads)+' kontaktů');
-  const bar=importBar(c);if(!bar)return table;
+  const bar=connectBar(c)||importBar(c);if(!bar)return table;
   const wrap=node('div');wrap.append(bar,table);return wrap;
 }
 function renderZrobee(view){
