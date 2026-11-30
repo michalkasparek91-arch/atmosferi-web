@@ -68,11 +68,16 @@ function initializePlan(db) {
       title TEXT NOT NULL, placeId TEXT NOT NULL, datasets TEXT NOT NULL, eligible INTEGER NOT NULL DEFAULT 1, address TEXT
     );
     CREATE INDEX IF NOT EXISTS overture_city ON overture_sites(ags,id);
+    CREATE TABLE IF NOT EXISTS import_batch_terms(batch text primary key,ags text,kind text,term text,submitted integer);
   `);
   if (db.prepare("select count(*) n from settings where key in ('import_metrics_since','paused','kinds')").get().n!==3)
     db.exec(`insert or ignore into settings values ('import_metrics_since', cast(unixepoch()*1000 as text)),
       ('paused','false'),('kinds','["marketing"]')`);
   initWebChecks(db);
+  if (!db.prepare('pragma table_info(run_history)').all().some(col => col.name === 'fallback_reason')) changes(db, () => {
+    if (!db.prepare('pragma table_info(run_history)').all().some(col => col.name === 'fallback_reason'))
+      db.exec('alter table run_history add column fallback_reason text');
+  });
   if (!db.prepare('pragma table_info(run_history)').all().some(col => col.name === 'engine')) changes(db, () => {
     if (!db.prepare('pragma table_info(run_history)').all().some(col => col.name === 'engine'))
       db.exec('alter table run_history add column engine text');
@@ -348,18 +353,31 @@ export function claimJobs(db, limit, { catalogOnly = false, catalogSiteLimit = 4
       for (const job of jobs) mark.run(timestamp, job.ags, job.kind, job.term);
       return jobs;
     }
-    const nextCity = current?.ags ?? db.prepare(`select m.ags from municipalities m join scoped_jobs j using (ags)
+    // Keep the current municipality pinned for its retry, but use idle time for other due work.
+    const nextCity = current?.ready ? current.ags : db.prepare(`select m.ags from municipalities m join scoped_jobs j using (ags)
       where m.active=1 and m.enabled=1 and j.due<=? and j.kind in (${eligible})
       order by m.priority desc, j.force desc, (m.country<=?), m.country, (j.status='done'), (j.started is null), m.population desc, m.ags limit 1`)
       .get(timestamp, ...state.kinds, readSetting(db, 'last_country') || '')?.ags;
     if (!nextCity) return [];
-    const pending = db.prepare(`select j.*, m.name, m.district, m.land,
+    const pending = db.prepare(`with yields as (
+      select h.kind,h.term,(sum(h.contacts)+1.0)/(sum(h.fetched)+50) as rate
+      from run_history h join municipalities src on src.ags=h.ags
+      where h.finished>=? and src.country=(select country from municipalities where ags=?)
+      group by h.kind,h.term
+    ), confirmations as (
+      select b.kind,b.term,(sum(r.inserted)+1.0)/(sum(b.submitted)+2) as conversion
+      from import_receipts r join import_batch_terms b using(batch) join municipalities src on src.ags=b.ags
+      where r.confirmed>=? and src.country=(select country from municipalities where ags=?)
+      group by b.kind,b.term
+    ) select j.*, m.name, m.district, m.land,
       p.engine as previous_engine, p.cursor as previous_cursor, p.pages as previous_pages, p.seen as previous_hosts,
       exists(select 1 from municipalities d where d.name=m.name and d.country=m.country and d.active=1 and d.ags<>m.ags) as ambiguous
       from scoped_jobs j join municipalities m using (ags) left join search_progress p using (ags, kind, term)
+      left join yields y on y.kind=j.kind and y.term=j.term
+      left join confirmations c on c.kind=j.kind and c.term=j.term
       where j.ags=? and j.due<=? and j.kind in (${eligible})
-      order by j.force desc, (j.status='done'), (j.status='retry'), (j.term=?) desc, coalesce(p.pages,0), j.sequence limit ?`)
-      .all(nextCity, timestamp, ...state.kinds, overtureJob, limit);
+      order by j.force desc, (j.status='done'), (j.status='retry'), (j.term=?) desc, coalesce(p.pages,0), coalesce(y.rate,0.02)*coalesce(c.conversion,0.5) desc,j.sequence limit ?`)
+      .all(timestamp-7*24*hour,nextCity,timestamp-7*24*hour,nextCity,nextCity, timestamp, ...state.kinds, overtureJob, limit);
     if (!current && pending.length) {
       writeSetting(db, 'current_municipality', nextCity);
       writeSetting(db, 'last_country', pending[0].country);
@@ -398,10 +416,10 @@ export function finishJobs(db, jobs, visits, timing) {
       }
       const status = error ? 'retry' : page.cursor ? 'pending' : 'done';
       const due = status === 'pending' ? 0 : timestamp + (error ? retry : 30 * 24 * hour);
-      db.prepare('insert into run_history(ags,kind,term,finished,status,pages,fetched,contacts,error,engine) values (?,?,?,?,?,?,?,?,?,?)')
+      db.prepare('insert into run_history(ags,kind,term,finished,status,pages,fetched,contacts,error,engine,fallback_reason) values (?,?,?,?,?,?,?,?,?,?,?)')
         .run(entry.ags, entry.kind, entry.term, timestamp, status,
           page ? Math.max(0, page.number - (entry.previous_engine === page.engine && entry.previous_cursor ? entry.previous_pages : 0)) : 0,
-          entry.batchFetched || 0, entry.batchContacts || 0, error, page?.engine ?? entry.attemptedEngine ?? null);
+          entry.batchFetched || 0, entry.batchContacts || 0, error, page?.engine ?? entry.attemptedEngine ?? null,entry.fallbackReason ?? null);
       finish.run(status, due, timestamp, fails, entry.matches?.size ?? entry.matches, entry.fetched, entry.contacts,
         error, status === 'done' ? 0 : entry.force, entry.ags, entry.kind, entry.term);
     }

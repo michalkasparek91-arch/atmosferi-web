@@ -48,10 +48,10 @@ function integer(value, name, max) {
   return Number(value);
 }
 
-export async function search(query, country, language, engine, cursor, { pageable, widen = false }) {
+export async function search(query, country, language, engine, cursor, { widen = false }) {
   if (engine === 'seznam') {
     const url = new URL(cursor ?? 'https://search.seznam.cz/');
-    if (!cursor) url.search = new URLSearchParams(pageable ? { q: query } : { q: query, count: '20' });
+    if (!cursor) url.search = new URLSearchParams({ q: query, count: '20' });
     if (url.origin !== 'https://search.seznam.cz' || url.pathname !== '/' || url.username || url.password || url.searchParams.get('q') !== query) {
       throw new Error('Neplatný odkaz na stránku Seznamu.');
     }
@@ -117,17 +117,21 @@ async function searchForCollector(query, position, auto, options) {
   const firstBing = auto && query.engine === 'bing' && !position.cursor;
   const request = () => search(query.query, query.country, query.language, query.engine, position.cursor, options);
   if (!firstBing) return request();
+  let fallbackReason='Bing · čekání po předchozí chybě';
   if (Date.now() >= bingRetryAt) {
     try {
       const page = await request();
       if (page.results.some(result => candidateWebsite(result.url))) return page;
+      fallbackReason=page.results.length?'Bing · výsledky bez použitelného webu':'Bing · prázdná stránka výsledků';
       console.log('Bing · bez použitelných webů pro ' + query.query);
     } catch (error) {
       bingRetryAt = Date.now() + 5 * 60000;
+      fallbackReason='Bing · '+error.message;
       console.warn('Bing · další pokus za pět minut:', error.message);
     }
   }
   query.engine = process.env.SERPER_API_KEY ? 'serper' : 'seznam';
+  if(query.job) query.job.fallbackReason=fallbackReason;
   console.log('Záložní zdroj: ' + query.engine + ' · ' + query.query);
   return request();
 }
@@ -430,7 +434,7 @@ export async function collect(values, background = null, crawlSite = findSiteCon
       const lead = await pending;
       reusedPages += site.reusedPages || 0;
       if (inFlight.get(host) === pending) inFlight.delete(host);
-      background?.visit(site.job, host, lead, site.webOutcome, site.webEmailFound);
+      background?.visit(site.job, host, lead, site.webOutcome, site.webEmailFound, site.url.href,site);
       if (!lead) continue;
       const id = sourceId(lead);
       if (lead.email && emails.has(lead.email.value)) continue;
@@ -450,8 +454,9 @@ export async function collect(values, background = null, crawlSite = findSiteCon
   console.log(`Kontaktů: ${contacts.length}, s e-mailem: ${withEmail}, s telefonem: ${withPhone}.`);
   if (failures) console.warn(`Selhalo ${failures} z ${requests} požadavků na vyhledávač.`);
   if (background) {
-    await background.save(contacts.filter((lead) => lead.email).map((lead) => adminRow(lead, engine)),
-      {sites:sites.length, searchMs:Math.round(crawlStarted-started), webMs, reusedPages});
+    const eligible=contacts.filter(lead=>lead.email);
+    await background.save(eligible.map(lead=>adminRow(lead,engine)),
+      {sites:sites.length, searchMs:Math.round(crawlStarted-started), webMs, reusedPages},eligible.map(lead=>lead.job));
   }
   if (values['write-admin'] && withEmail) {
     const inserted = await saveToAdmin(contacts, engine);

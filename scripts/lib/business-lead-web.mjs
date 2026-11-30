@@ -115,12 +115,23 @@ export function seznamNextPage(html, currentUrl) {
     let next;
     try { next = new URL(href, current); } catch { continue; }
     const offset = Number(next.searchParams.get('from'));
+    // Seznam can split a compound word and lowercase the query in its next link.
+    // Keep the original spelling and quotes on every stored cursor.
+    const normalizeQuery=value=>value?.normalize('NFC').toLowerCase().replace(/\s+/g,'');
+    const original=current.searchParams.get('q');
+    if(original && normalizeQuery(next.searchParams.get('q'))===normalizeQuery(original))
+      next.searchParams.set('q',original);
     if (next.origin === 'https://search.seznam.cz' && next.pathname === '/' && !next.username && !next.password &&
         next.searchParams.get('q') === current.searchParams.get('q') && Number.isSafeInteger(offset) && offset > start) {
       return next.href;
     }
   }
   if (hasNext) throw new Error('Seznam nabídl neplatný odkaz na další stránku.');
+  if (start===0 && current.origin==='https://search.seznam.cz' && /<button\b[^>]*\bdata-e-b-ae=["']other-results["']/i.test(html)) {
+    current.searchParams.set('from','10');
+    current.searchParams.set('count','10');
+    return current.href;
+  }
   return null;
 }
 
@@ -164,7 +175,12 @@ async function requestWebsite(url) {
         const charset = (headers['content-type'] ?? '').match(/charset\s*=\s*["']?([\w-]+)/i)?.[1] ?? 'utf-8';
         let decoder;
         try { decoder = new TextDecoder(charset); } catch { decoder = new TextDecoder(); }
-        return decoder.decode(Buffer.concat(chunks));
+        const bytes=Buffer.concat(chunks);
+        const text=decoder.decode(bytes);
+        if(decoder.encoding==='utf-8' && text.slice(0,-1).includes('\uFFFD') && !/[\u0100-\u017f]/u.test(text) && /\.(cz|sk)$/i.test(url.hostname)){
+          return new TextDecoder('windows-1250').decode(bytes);
+        }
+        return text;
       }
       res.on('error', error=>{decoder?.destroy();reject(error);});
       stream.on('error', error=>{res.destroy();reject(error);});
@@ -341,6 +357,7 @@ export function readContact(html, url) {
   }
   const phones = [];
   const structured = [];
+  const structuredOffices=[];
   for (const [,tag,json] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
     if (attrs(tag).type?.toLowerCase() !== 'application/ld+json') continue;
     try {
@@ -350,6 +367,10 @@ export function readContact(html, url) {
         if(typeof (org.url || org['@id'])!=='string') continue;
         const owner = websiteUrl(org.url || org['@id'],url);
         if (!owner || hostKey(owner)!==site) continue;
+        for(const address of [org.address || []].flat()){
+          if(/^\d{5}$/.test(address?.postalCode) && typeof address.addressLocality==='string')
+            structuredOffices.push(folded(address.postalCode+' '+address.addressLocality));
+        }
         for (const item of [org,...[org.contactPoint || []].flat()]) {
           if (typeof item?.email === 'string') collectEmails(item.email.replace(/^mailto:/i,''),true,true);
           if (typeof item?.telephone === 'string') phones.push(item.telephone);
@@ -382,7 +403,7 @@ export function readContact(html, url) {
     evidence: [url.hostname,...structured,text.slice(0,45_000),text.slice(-4000)].join(' '),
     identity: [name, ...descriptions, ...headings.slice(0, 3)].filter(Boolean).join('\n'),
     services: [...structured,...descriptions, ...headings, ...text.matchAll(/\b(?:wir sind|wir bieten|unsere agentur|als (?:[\wäöüß-]+\s+){0,2}[\wäöüß-]*agentur|wir entwickeln|we are|we develop|we offer|we provide|nabízíme|nabízím|nabízime|ponúkame|provádíme|poskytujeme|zajišťujeme|specializujeme se|jsme|entwickeln wir)\b[^.!?]{0,180}/giu)].map(String).join('\n'),
-    email: emailOptions[0] ?? ['', 0], emailOptions, offices,
+    email: emailOptions[0] ?? ['', 0], emailOptions, offices:offices.concat(structuredOffices),
     phone: phones.map(cleanPhone).find(Boolean) ?? '',
     contactLinks,
   };
@@ -425,6 +446,10 @@ export async function findSiteContact(candidate, { read = readPage, classify = c
   let branchMailbox=false;
   const officeCity=new RegExp('^\\d{5}\\s+(?:'+locality+')(?![a-z])');
   const localOffice=()=>offices.some(address=>officeCity.test(address));
+  const germanAgency = candidate.country === 'DE' && candidate.type === 'marketing';
+  const postalCity=new RegExp('\\b\\d{5}\\s+(?:'+locality+')(?![a-z])');
+  let postalOnContactPage=false;
+  const confirmedLocality=()=>localOffice() || branchMailbox || (!offices.length && postalOnContactPage);
   async function inspect(page) {
     const details = page.details || await parse(page.body, page.url);
     if (!details) {
@@ -441,7 +466,11 @@ export async function findSiteContact(candidate, { read = readPage, classify = c
     if (page.url.href === homepage?.url.href || page.url.pathname === '/' || offerPage ||
         contactPage.test(page.url.pathname) || companyPage.test(path)) services += `\n${details.services}`;
     name ||= details.name;
-    if(page.url.pathname==='/' || contactPage.test(path)) offices.push(...(details.offices || []));
+    if(page.url.pathname==='/' || contactPage.test(path)){
+      offices.push(...(details.offices || []));
+      const pageEvidence=folded(details.evidence);
+      postalOnContactPage ||= candidate.catalogAddress?.ambiguous ? postalMatches(pageEvidence) : postalCity.test(pageEvidence);
+    }
     for(const [value,base] of details.emailOptions || [details.email]) {
       if(!value) continue;
       const branch=branchNames.includes(value.split('@')[0]) && matches(folded(details.evidence));
@@ -468,7 +497,7 @@ export async function findSiteContact(candidate, { read = readPage, classify = c
   let readable = pages.size;
   for (let i=0; i<6; i++) {
     if (email?.score >= 12 && phone && (!candidate.job || matches(evidence)) &&
-        (candidate.country !== 'DE' || !offices.length || localOffice() || branchMailbox || postalMatches(evidence)) &&
+        (!germanAgency || confirmedLocality()) &&
         classify(candidate.type, candidate.searchTerm, services)) break;
     const discovered = [...targets.values()].filter(unchecked).sort((a,b)=>priority(a)-priority(b));
     const fallback = fallbackPaths.find(unchecked);
@@ -488,11 +517,11 @@ export async function findSiteContact(candidate, { read = readPage, classify = c
   if (!email && !phone) return reject(parseFailed ? 'parseError' : readable ? 'noContact' : candidate.readFailure || 'unreadable');
   if (nonCompanyIdentity.test(folded(identity))) return reject('identity');
   const official = [...pages.values()][0]?.url ?? home;
-  const germanAgency = candidate.country === 'DE' && candidate.type === 'marketing';
   const category = classify(candidate.type, candidate.searchTerm, services);
   if (!category) return reject('category');
   const city = matches(evidence) ? candidate.targetCity : '';
-  if (germanAgency && offices.length && !localOffice() && !branchMailbox && !postalMatches(evidence)) return reject('city');
+  if (germanAgency && candidate.job && !confirmedLocality()) return reject('city');
+  if (germanAgency && offices.length && !confirmedLocality()) return reject('city');
   const localDomain = hostKey(official).endsWith(`.${candidate.country.toLowerCase()}`);
   if (!city && (candidate.job || !localDomain)) return reject('city');
   if (germanAgency && !localDomain && !phone?.value.startsWith('+49') && !postalMatches(evidence) &&

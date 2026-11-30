@@ -133,7 +133,8 @@ function renderImports(data, exports) {
   const opened = new Set([...container.querySelectorAll('details[open]')].map((entry) => entry.dataset.batch));
   container.innerHTML = data.recent.map((batch) => `<details data-batch="${escape(batch.name)}" ${opened.has(batch.name) ? 'open' : ''}>
     <summary>${escape(stamp(batch.at))} · ${amount(batch.count)} kontaktů ${chip(batch.status, batch.status === 'pending' ? 'Čeká na import' : 'Zpracováno')}</summary>
-    <ul class="items">${batch.companies.map((entry) => `<li>${escape(entry.company)}<small>${escape([entry.category, entry.specialty, entry.city, entry.website].filter(Boolean).join(' · '))}</small></li>`).join('')}</ul>
+    ${batch.receipt ? `<p>Admin potvrdil ${amount(batch.receipt.inserted)} nových z ${amount(batch.count)} · ${escape(stamp(batch.receipt.confirmed))}</p>` : ''}
+    <ul class="items">${batch.companies.map((entry) => `<li>${escape(entry.company)}<small>${escape([entry.category, entry.specialty, entry.city, entry.website, entry.result].filter(Boolean).join(' · '))}</small></li>`).join('')}</ul>
     </details>`).join('') || '<p>Fronta je prázdná.</p>';
   select('exports').innerHTML = exports.map((name) => `<li><a href="/download/${encodeURIComponent(name)}" download>${escape(name)}</a></li>`).join('') || '<li>Zatím bez exportů.</li>';
 }
@@ -143,7 +144,7 @@ function renderHistory(data) {
   select('history-back').disabled = historyPages.length === 1;
   select('history-more').disabled = !historyNext;
   select('history').innerHTML = data.rows.map(row => `<li><strong>${escape(row.name)} · ${escape(row.country)}</strong> · ${escape(row.term)} ${chip(row.status, row.status === 'pending' ? 'Pokračuje další stranou' : undefined)}
-    <small>${stamp(row.finished)} · ${row.engine ? escape(({bing:'Bing',seznam:'Seznam',overture:'Overture Places',serper:'Serper'})[row.engine] || row.engine) + ' · ' : ''}stran v dávce ${amount(row.pages)} · zkontrolovaných webů ${amount(row.fetched)} · nalezených kontaktů ${amount(row.contacts)}</small>
+    <small>${stamp(row.finished)} · ${row.fallback_reason ? escape(row.fallback_reason)+' → ' : ''}${row.engine ? escape(({bing:'Bing',seznam:'Seznam',overture:'Overture Places',serper:'Serper'})[row.engine] || row.engine) + ' · ' : ''}stran v dávce ${amount(row.pages)} · zkontrolovaných webů ${amount(row.fetched)} · nalezených kontaktů ${amount(row.contacts)}</small>
     ${row.error ? '<small>' + escape(row.error) + '</small>' : ''}</li>`).join('') || '<li>První záznam se objeví po dokončení další dávky. Starší importy najdeš v části Import a export.</li>';
 }
 
@@ -298,6 +299,7 @@ async function refreshPower() {
     power.querySelector('span').textContent = data.paused ? 'Sběr vypnutý' : 'Sběr zapnutý';
     power.disabled = powerPending;
     workerState.textContent = [phaseText[data.phase], data.last && 'Poslední dávka ' + stamp(data.last)].filter(Boolean).join(' · ');
+    if(data.maps)workerState.textContent+=' · Bing Maps: '+amount(data.maps.places)+' firemních karet · '+amount(data.maps.successful)+' dotazů s výsledkem · '+amount(data.maps.errors)+' k opakování';
   } catch {
     if (version !== powerVersion) return;
     workerState.textContent = 'Panel je nedostupný · stav nelze ověřit';

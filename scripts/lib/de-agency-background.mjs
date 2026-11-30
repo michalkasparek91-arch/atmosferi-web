@@ -19,16 +19,21 @@ async function writeJson(path, data) {
   await rename(temporary, path);
 }
 
+let lastBatchTime=0;
 export async function queueBackgroundRows(rows) {
   await mkdir(pending, { recursive: true });
-  const runId = `${Date.now()}-${process.pid}`;
+  lastBatchTime=Math.max(Date.now(),lastBatchTime+1);
+  const runId = `${lastBatchTime}-${process.pid}`;
+  const batches=[];
   for (let index = 0; index < rows.length; index += importSize) {
     const number = String(index / importSize + 1).padStart(2, '0');
     const batch = `batch-${runId}-${number}.json`;
     const batchRows = rows.slice(index, index + importSize);
     await writeJson(join(pending, batch), batchRows);
+    batches.push(batch);
     console.log(`Fronta do adminu: ${batchRows.length} (${batch}).`);
   }
+  return batches;
 }
 
 export async function openBackgroundRun(searchBudget = backgroundSearchBudget, { catalogOnly = false, catalogSiteLimit = 40 } = {}) {
@@ -57,9 +62,9 @@ export async function openBackgroundRun(searchBudget = backgroundSearchBudget, {
     searchBudget: catalogOnly ? jobs.length : searchBudget,
     overturePage: (job, cursor, size) => overturePage(db, job.ags, cursor, size),
     visited: (job, host) => visitedWebsite(db, job, host),
-    visit(job, host, lead, outcome, foundEmail) {
+    visit(job, host, lead, outcome, foundEmail, url, site) {
       if (outcome) {
-        (job.webChecks ??= []).push({host,term:job.term,city:job.name,outcome,emailFound:foundEmail});
+        (job.webChecks ??= []).push({host,term:job.term,city:job.name,outcome,emailFound:foundEmail,url,replay:site && replayInput(site),evidenceUrl:lead?.email?.source || lead?.phone?.source});
         job.webOutcomes ??= {};
         job.webOutcomes[outcome] = (job.webOutcomes[outcome] || 0) + 1;
         if (foundEmail) job.rawEmails = (job.rawEmails || 0) + 1;
@@ -72,8 +77,18 @@ export async function openBackgroundRun(searchBudget = backgroundSearchBudget, {
       visits.push([scope, host, Boolean(lead?.email)]);
       if (lead) visits.push([scope, new URL(lead.website).hostname.replace(/^www\./, ''), Boolean(lead.email)]);
     },
-    async save(rows,timing) {
-      await queueBackgroundRows(rows);
+    async save(rows,timing,origins) {
+      const groups=new Map();
+      for(const [index,row] of rows.entries()){
+        const job=origins[index];
+        if(!groups.has(job)) groups.set(job,[]);
+        groups.get(job).push(row);
+      }
+      const link=db.prepare('insert into import_batch_terms(batch,ags,kind,term,submitted) values(?,?,?,?,?)');
+      for(const [job,group] of groups){
+        const batches=await queueBackgroundRows(group);
+        batches.forEach((batch,i)=>link.run(batch,job.ags,job.kind,job.term,Math.min(importSize,group.length-i*importSize)));
+      }
       finishJobs(db, jobs, visits, timing);
       db.close();
     },
@@ -172,3 +187,4 @@ if (import.meta.main) {
     process.exitCode = 1;
   }
 }
+import {replayInput} from './scraper-checks.mjs';

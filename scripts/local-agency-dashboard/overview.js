@@ -59,18 +59,61 @@ let data,days=[],point=-1,visibleGroups=5;
 const checkDetail=node('div');
 trend.append(checkDetail);
 let detailRequest=0;
-async function showChecks(day){
+async function showChecks(day,city='',outcome='',cursors=['']){
   const version=++detailRequest;
   checkDetail.textContent='Načítám kontroly…';
   try {
-    const response=await fetch('/api/daily-checks?'+new URLSearchParams({project,day}));
+    const response=await fetch('/api/daily-checks?'+new URLSearchParams({project,day,city,outcome,before:cursors.at(-1)}));
     if(!response.ok) throw Error();
     const checks=await response.json();
     if(version!==detailRequest)return;
     const reasons={email:'E-mail potvrzen',phoneOnly:'Pouze telefon',category:'Nepotvrzený obor',city:'Nepotvrzená obec',country:'Nepotvrzená země',identity:'Katalog nebo sdružení',robots:'Pravidla webu',access:'Přístup odmítnut',rateLimited:'Omezení zdroje',noContact:'Bez kontaktu',unreadable:'Nedostupný web',parseError:'Chyba zpracování'};
     const list=node('ul');
-    for(const c of checks)list.append(node('li',[c.host,c.city,c.term,reasons[c.outcome] || c.outcome].filter(Boolean).join(' · ')));
-    checkDetail.replaceChildren(node('strong',fullDate.format(localDate(day))),node('p',checks.length?'Posledních '+checks.length+' kontrol tohoto dne':'Pro tento den nejsou uložené podrobné kontroly.'),list);
+    for(const c of checks){
+      const item=node('li',[c.host,c.city,c.term,reasons[c.outcome] || c.outcome].filter(Boolean).join(' · '));
+      for(const [url,label] of [[c.url,'Nalezená stránka'],[c.evidence_url,'Zdroj kontaktu']]){
+        if(!/^https?:\/\//i.test(url || ''))continue;
+        const link=node('a',label);link.href=url;link.target='_blank';link.rel='noopener noreferrer';item.append(' · ',link);
+      }
+      if(c.repeatable && c.outcome!=='email'){
+        const button=node('button','Zopakovat kontrolu'),status=node('span');
+        status.setAttribute('aria-live','polite');
+        const describe=(r,inserted)=>{
+          const delivery=r.batch?(inserted==null?'Čeká na potvrzení adminu':inserted?'Admin přidal kontakt':'Admin potvrdil bez nového záznamu'):
+            r.destination==='profile'?'Uloženo v exportu profilu':r.destination==='missingProfile'?'Chybí původní cílový profil':'';
+          return [new Date(r.at).toLocaleString('cs-CZ'),reasons[r.outcome] || r.outcome,r.email,delivery].filter(Boolean).join(' · ');
+        };
+        if(c.result)status.textContent=describe(JSON.parse(c.result),c.inserted);
+        button.onclick=async()=>{
+          button.disabled=true;status.textContent=' Kontroluji web…';
+          try{
+            const res=await fetch('/api/recheck',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({project,id:c.id,at:c.at})});
+            const result=await res.json();
+            if(!res.ok)throw Error(result.error);
+            status.textContent=describe(result);
+          }catch(error){status.textContent=' '+error.message;}finally{button.disabled=false;}
+        };
+        item.append(' ',button,status);
+      }
+      list.append(item);
+    }
+    const form=node('form'),place=node('input'),reason=node('select'),submit=node('button','Filtrovat');
+    place.placeholder='Přesný název obce';place.setAttribute('aria-label','Obec');place.value=city;
+    reason.setAttribute('aria-label','Výsledek kontroly');
+    for(const [key,label] of Object.entries({'':'Všechny výsledky',...reasons})){
+      const option=node('option',label);option.value=key;reason.append(option);
+    }
+    reason.value=outcome;
+    form.append(place,reason,submit);
+    form.onsubmit=e=>{e.preventDefault();void showChecks(day,place.value.trim(),reason.value);};
+    const nav=node('div');
+    if(cursors.length>1){
+      const prev=node('button','Novější kontroly');prev.onclick=()=>void showChecks(day,city,outcome,cursors.slice(0,-1));nav.append(prev);
+    }
+    if(checks.length===100){
+      const last=checks.at(-1),next=node('button','Starší kontroly');next.onclick=()=>void showChecks(day,city,outcome,[...cursors,last.at+':'+last.id]);nav.append(next);
+    }
+    checkDetail.replaceChildren(node('strong',fullDate.format(localDate(day))),form,node('p',checks.length?'Strana '+cursors.length+' · '+checks.length+' kontrol':'Pro tento výběr nejsou další kontroly.'),list,nav);
   }catch{if(version===detailRequest)checkDetail.textContent='Detail kontrol se nepodařilo načíst.';}
 }
 function breakdown(){

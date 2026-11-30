@@ -6,7 +6,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { csvCell, search } from '../find-business-leads.mjs';
 import { findSiteContact, hostKey, websiteUrl } from './business-lead-web.mjs';
 import { markets } from './business-lead-markets.mjs';
-import {initWebChecks,saveWebChecks,recentWebChecks} from './scraper-checks.mjs';
+import {initWebChecks,saveWebChecks,recentWebChecks,replayInput,phraseClassifier} from './scraper-checks.mjs';
 
 const repo = resolve(process.env.ZROBEE_REPO || fileURLToPath(new URL('../../../zrobee/',import.meta.url)));
 const locales = {CZ:'cs-CZ', SK:'sk-SK', AT:'de-AT', HU:'hu-HU', US:'en-US'};
@@ -209,15 +209,12 @@ export async function runLibraryPage(db,catalog,{searchPage=search,crawl=findSit
   try {
     if (!cat) throw Error('Podkategorie už není v katalogu Zrobee.');
     const [language,,, ,contactPaths]=markets[cfg.country];
-    const page=await searchPage(job.term+' "'+cfg.city+'"',cfg.country,language,cfg.engine,job.cursor,{pageable:true});
+    const page=await searchPage(job.term+' "'+cfg.city+'"',cfg.country,language,cfg.engine,job.cursor,{pageable:true,widen:true});
     const signature=createHash('sha256').update(JSON.stringify(page.results.map(r=>r.url).sort())).digest('hex');
     const repeated=!!db.prepare('select 1 from scraper_pages where profile=? and service=? and signature=?').get(job.id,job.service,signature);
     const seen=new Set(), results=[], counts={}, checks=[];
     const phrases=[...new Set([cat.name,...cat.phrases,...Object.values(cat.labels)].filter(Boolean).map(fold))];
-    const classify=(_kind,term,evidence)=>{
-      const text=fold(evidence);
-      return phrases.some(p=>text.includes(p)) ? {term} : null;
-    };
+    const classify=phraseClassifier(phrases);
     const candidates=[];
     for (const result of repeated?[]:page.results){
       const url=websiteUrl(result.url); if(!url) continue;
@@ -232,7 +229,7 @@ export async function runLibraryPage(db,catalog,{searchPage=search,crawl=findSit
       for(const candidate of queue) {
         const lead=await crawl(candidate,{classify});
         const reason=candidate.webOutcome || (lead?.email?'email':lead?'phoneOnly':'noContact');
-        checks.push({host:hostKey(candidate.url),term:job.term,city:cfg.city,outcome:reason,emailFound:candidate.webEmailFound});
+        checks.push({host:hostKey(candidate.url),term:job.term,city:cfg.city,outcome:reason,emailFound:candidate.webEmailFound,url:candidate.url.href,replay:{...replayInput(candidate,phrases),profile:job.id,service:job.service},evidenceUrl:lead?.email?.source || lead?.phone?.source});
         counts[reason]=(counts[reason] || 0)+1;
         if(candidate.webEmailFound) counts.foundEmail=(counts.foundEmail || 0)+1;
         if(lead) results.push(lead);
@@ -244,15 +241,13 @@ export async function runLibraryPage(db,catalog,{searchPage=search,crawl=findSit
       saveWebChecks(db,'zrobee',checks);
       const add=db.prepare('insert or ignore into scraper_seen values(?,?,?)');
       for(const host of seen) add.run(job.id,job.service,host);
-      const put=db.prepare(`insert into scraper_results values(?,?,?,?,?,?,?,?,?) on conflict(profile,service,host) do update set
-        company=excluded.company,email=coalesce(excluded.email,email),phone=coalesce(excluded.phone,phone),evidence=case when excluded.email is not null then excluded.evidence else evidence end`);
-      for(const lead of results) put.run(job.id,job.service,hostKey(new URL(lead.website)),lead.company,lead.email?.value??null,
-        lead.phone?.value??null,lead.website,lead.city,lead.email?.source || lead.phone?.source || lead.website);
+      for(const lead of results) saveProfileLead(db,job.id,job.service,lead);
       db.prepare('insert or ignore into scraper_pages values(?,?,?)').run(job.id,job.service,signature);
       db.prepare('update scraper_tasks set done=?,cursor=?,pages=pages+1 where profile=? and service=?').run(Number(!cursor),cursor??null,job.id,job.service);
       db.prepare('update scraper_profiles set next_at=?,message=null,enabled=enabled and exists(select 1 from scraper_tasks where profile=? and done=0) where id=?')
-        .run(Date.now()+900000,job.id,job.id);
-      const run=record(db,job.id,'page',cat.name+' · strana '+(job.pages+1)+' · webů '+seen.size+' · kontaktů '+results.length);
+        .run(Date.now()+30000,job.id,job.id);
+      const progress=page.sourceLimit?'Dosažen limit zdroje':repeated?'Zdroj zopakoval stránku':cursor?'Pokračování uloženo':'Zdroj nenabídl další stránku';
+      const run=record(db,job.id,'page',cat.name+' · strana '+(job.pages+1)+' · výsledků '+page.results.length+' · nových webů '+seen.size+' · kontaktů '+results.length+' · '+progress);
       const counter=db.prepare('insert into scraper_web_counts values(?,?,?)');
       for(const [reason,n] of Object.entries(counts)) counter.run(run,reason,n);
     });
@@ -260,6 +255,13 @@ export async function runLibraryPage(db,catalog,{searchPage=search,crawl=findSit
     db.prepare('update scraper_profiles set message=?,next_at=? where id=?').run(error.message.slice(0,220),Date.now()+900000,job.id);
     record(db,job.id,'failed',error.message.slice(0,220));
   }
+}
+
+export function saveProfileLead(db,profile,service,lead) {
+  db.prepare(`insert into scraper_results values(?,?,?,?,?,?,?,?,?) on conflict(profile,service,host) do update set
+    company=excluded.company,email=coalesce(excluded.email,email),phone=coalesce(excluded.phone,phone),evidence=case when excluded.email is not null then excluded.evidence else evidence end`)
+    .run(profile,service,hostKey(new URL(lead.website)),lead.company,lead.email?.value??null,
+      lead.phone?.value??null,lead.website,lead.city,lead.email?.source || lead.phone?.source || lead.website);
 }
 
 export function profileCsv(db,id,catalog) {

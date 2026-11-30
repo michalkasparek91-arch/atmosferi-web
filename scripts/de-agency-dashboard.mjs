@@ -8,6 +8,13 @@ import { join } from 'node:path';
 import { collectorStatus, history, openPlan, scopeConfig, snapshot, states, updateControl, updateMunicipality, updateScope, workDir } from './lib/de-agency-plan.mjs';
 import { zrobeeCatalog, initLibrary, saveProfile, changeProfile, libraryState, profileCsv, runLibraryPage } from './lib/zrobee-scrapers.mjs';
 import {scraperAnalytics} from './lib/scraper-analytics.mjs';
+import {initMaps,collectMapPage} from './bing-map-collector.mjs';
+import {repeatCheck} from './lib/scraper-checks.mjs';
+import {adminRow} from './find-business-leads.mjs';
+import {queueBackgroundRows} from './lib/de-agency-background.mjs';
+import {markets} from './lib/business-lead-markets.mjs';
+import {saveProfileLead} from './lib/zrobee-scrapers.mjs';
+const repeating=new Set();
 
 const port = 4317;
 const host = `127.0.0.1:${port}`;
@@ -25,6 +32,7 @@ async function openDashboard() {
   }
 }
 const db = await openDashboard();
+initMaps(db);
 const analyticsCache=new Map();
 let catalog, nextPageBusy=false;
 function loadLibrary() {
@@ -66,9 +74,11 @@ async function importActivity(page) {
   const recent = await Promise.all(pairs.slice(page * 12, (page + 1) * 12).map(async ([name, status]) => {
     try {
       const rows = JSON.parse(await readFile(join(folders[status], name), 'utf8'));
-      return { name, status, at: Number(name.split('-')[1]), count: rows.length,
+      const receipt=db.prepare('select inserted,confirmed from import_receipts where batch=?').get(name);
+      const result=receipt?.inserted===rows.length?'Přidáno do adminu':receipt?.inserted===0?'Bez nového záznamu':receipt?'Potvrzeno pouze za dávku':null;
+      return { name, status, receipt, at: Number(name.split('-')[1]), count: rows.length,
         companies: rows.map(({ company_name, city, website, notes }) => ({ company: company_name, city, website,
-          category: notes?.match(/^Obor: ([^\r\n]+)/m)?.[1], specialty: notes?.match(/^Specializace: ([^\r\n]+)/m)?.[1] })) };
+          result,category: notes?.match(/^Obor: ([^\r\n]+)/m)?.[1], specialty: notes?.match(/^Specializace: ([^\r\n]+)/m)?.[1] })) };
     } catch (error) { if (error.code === 'ENOENT') return null; throw error; }
   }));
   return { pending: pending.length, imported: imported.length, recent: recent.filter(Boolean) };
@@ -117,14 +127,30 @@ const server = createServer(async (req, res) => {
         return json({categories:categories.map(({id,name,category})=>({id,name,category})),native,countries,envReady,denoReady});
       }
       if (url.pathname === '/api/profiles') return json(libraryState(db));
-      if (url.pathname === '/api/collector') return json(collectorStatus(db));
+      if (url.pathname === '/api/collector') {
+        const maps=db.prepare('select count(*) queries,sum(found>0) successful,sum(error is not null) errors from bing_map_queries').get();
+        maps.places=db.prepare('select count(*) n from bing_map_places').get().n;
+        return json({...collectorStatus(db),maps});
+      }
       if (url.pathname === '/api/daily-checks') {
         const project=url.searchParams.get('project'),day=url.searchParams.get('day');
         if (!['atmosferi','zrobee'].includes(project) || !/^\d{4}-\d{2}-\d{2}$/.test(day || '')) return json({error:'Neplatný výběr.'},400);
         const start=new Date(day+'T00:00:00'),end=new Date(start);
         end.setDate(end.getDate()+1);
         if (!Number.isFinite(+start)) return json({error:'Neplatné datum.'},400);
-        return json(db.prepare('select host,city,term,outcome,email_found from web_checks where project=? and at>=? and at<? order by at desc,rowid desc limit 100').all(project,+start,+end));
+        const params=[project,+start,+end], filters=['project=?','at>=?','at<?'];
+        for(const column of ['city','outcome']){
+          const value=url.searchParams.get(column);
+          if(value){filters.push(column+'=?');params.push(value);}
+        }
+        const cursor=url.searchParams.get('before');
+        if(cursor){
+          if(!/^\d{1,15}:\d{1,15}$/.test(cursor)) return json({error:'Neplatná pozice.'},400);
+          filters.push('(at,rowid)<(?,?)');
+          params.push(...cursor.split(':').map(Number));
+        }
+        const page='select host,city,term,outcome,email_found,at,rowid as id from web_checks where '+filters.join(' and ')+' order by at desc,rowid desc limit 100';
+        return json(db.prepare("select p.*,s.url,s.evidence_url,r.check_id as repeatable,r.result,i.inserted from ("+page+") p left join web_check_sources s on s.check_id=p.id left join web_check_replays r on r.check_id=p.id left join import_receipts i on i.batch=json_extract(r.result,'$.batch') order by p.at desc,p.id desc").all(...params));
       }
       const csv=url.pathname.match(/^\/profiles\/(\d+)\.csv$/);
       if(csv) return res.writeHead(200,{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="zrobee-'+csv[1]+'.csv"'}).end(profileCsv(db,Number(csv[1]),loadLibrary()));
@@ -156,6 +182,25 @@ const server = createServer(async (req, res) => {
         const content = await readFile(join(workDir, '..', name));
         return res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="${name}"` }).end(content);
       }
+    }
+    if(req.method==='POST' && url.pathname==='/api/recheck') {
+      const {project,id,at}=await input(req);
+      if(!['atmosferi','zrobee'].includes(project)||!Number.isSafeInteger(id)||!Number.isSafeInteger(at))return json({error:'Neplatná kontrola.'},400);
+      if(repeating.has(id)||repeating.size>=4)return json({error:'Kontrola právě probíhá nebo jsou obsazena všechna místa. Zkus to později.'},409);
+      repeating.add(id);
+      try{
+        const result=await repeatCheck(db,{project,id,at},undefined,async(project,lead,site)=>{
+          if(project==='atmosferi'){
+            lead.countryName ??= markets[lead.country]?.[1] || lead.country;
+            const [batch]=await queueBackgroundRows([adminRow(lead,'recheck')]);
+            return {batch};
+          }
+          if(!site.profile || !db.prepare('select 1 from scraper_tasks where profile=? and service=? limit 1').get(site.profile,site.service))return {destination:'missingProfile'};
+          saveProfileLead(db,site.profile,site.service,lead);
+          return {destination:'profile'};
+        });
+        return json(result);
+      }finally{repeating.delete(id);}
     }
     if(req.method==='PATCH' && url.pathname==='/api/profiles') {
       const body=await input(req);
@@ -202,5 +247,13 @@ function checkCatalogs() {
   refreshWorker.on('close', () => { refreshWorker = null; });
 }
 server.once('listening',checkCatalogs);
+let mapBusy=false;
+async function mapTick(){
+  if(mapBusy)return;
+  mapBusy=true;
+  try{await collectMapPage(db);}catch(e){console.error('Bing Maps:',e.message);}finally{mapBusy=false;}
+}
+server.once('listening',mapTick);
+setInterval(mapTick,30000).unref();
 setInterval(()=>void libraryTick(),30000).unref();
 setInterval(checkCatalogs,5*60000).unref();
