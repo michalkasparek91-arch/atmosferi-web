@@ -160,6 +160,14 @@
     function picked(group) {
       return Array.from(form.querySelectorAll('[data-group="' + group + '"] [aria-pressed="true"]')).map(function (b) { return b.getAttribute("data-value"); });
     }
+    // The existing submission API accepts only web/viz. The full selected list
+    // remains in details.needs so the CRM can represent mixed/unspecified leads.
+    function publicInquiryMode(needs) {
+      if (needs.indexOf("Website") !== -1) return "web";
+      if (needs.indexOf("Visualisation") !== -1 ||
+          needs.indexOf("Film or 360° tour") !== -1) return "viz";
+      return "web"; // Transport fallback only, never infer a web project in reports.
+    }
     function say(text, kind) { status.textContent = text; status.className = "s-status" + (kind ? " is-" + kind : ""); }
 
     form.addEventListener("submit", async function (e) {
@@ -176,7 +184,7 @@
       try {
         await AtmosferiInquiry.send({
           source: "brief-builder",
-          mode: needs.indexOf("Website") === -1 && needs.length ? "viz" : "web",
+          mode: publicInquiryMode(needs),
           name: String(data.get("name") || "").trim(),
           email: email,
           message: (needs.length ? "Need: " + needs.join(", ") + "\n\n" : "") +

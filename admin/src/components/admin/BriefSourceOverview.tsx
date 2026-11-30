@@ -3,9 +3,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { briefOverview } from "@/lib/briefOverview.mjs";
 
 type Lead = {
-  created_at: string; sales_stage: string; mode: string;
+  created_at: string; sales_stage: string; mode: string; source: string;
   guide_origin: string | null; pricing_package: string | null;
-  language: string | null; won_amount_eur: number | null;
+  language: string | null; won_amount_eur: number | null; selected_needs: string[] | null;
 };
 type Period = "30" | "90" | "all";
 type Row = { key: string; label: string; submissions: number; proposals: number; won: number; valuedWins: number; wonCents: number };

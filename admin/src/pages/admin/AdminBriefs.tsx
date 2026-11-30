@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { Inbox, RefreshCw, Mail } from "lucide-react";
 import { BriefFinancialSummary, BriefFinancialEditor } from "@/components/admin/BriefFinancials";
 import { BriefSourceOverview } from "@/components/admin/BriefSourceOverview";
+import { briefService, serviceLabels } from "@/lib/briefOverview.mjs";
 
 type Stage = "new" | "contacted" | "proposal" | "won" | "lost" | "test";
 type Brief = {
@@ -20,6 +21,7 @@ type Brief = {
   next_action_on: string | null;
   quoted_amount_eur: number | null;
   won_amount_eur: number | null;
+  selected_needs: string[] | null;
 };
 const labels: Record<Stage, string> = {
   new: "Nová", contacted: "Kontaktováno", proposal: "Nabídka odeslána",
@@ -52,7 +54,7 @@ export default function AdminBriefs() {
     queryFn: async (): Promise<Brief[]> => {
       // security_invoker view respects owner-only RLS and excludes IP hashes.
       const { data, error } = await client.from("atmosferi_brief_pipeline")
-        .select("id,created_at,name,email,mode,summary,source,status,sales_stage,sales_notes,sales_updated_at,pricing_package,guide_origin,language,next_action_on,quoted_amount_eur,won_amount_eur")
+        .select("id,created_at,name,email,mode,summary,source,status,sales_stage,sales_notes,sales_updated_at,pricing_package,guide_origin,language,next_action_on,quoted_amount_eur,won_amount_eur,selected_needs")
         .order("created_at", { ascending: false }).limit(300);
       if (error) throw error;
       return (data || []) as Brief[];
@@ -142,7 +144,7 @@ export default function AdminBriefs() {
                 <div className="min-w-0">
                   <div className="font-semibold text-lg break-words">{brief.name || "Bez jména"}</div>
                   <a className="text-sm underline break-all" href={"mailto:" + brief.email}>{brief.email}</a>
-                  <p className="text-xs text-muted-foreground mt-1">{date(brief.created_at)} · {brief.mode === "viz" ? "Vizualizace" : "Web"} · {brief.source}</p>
+                  <p className="text-xs text-muted-foreground mt-1">{date(brief.created_at)} · {serviceLabels[briefService(brief)] || "Neurčeno"} · {brief.source}</p>
                 </div>
                 <select aria-label={"Stav od " + (brief.name || brief.email)} className="h-10 max-w-full rounded-md border border-input bg-background px-3 text-sm"
                   value={brief.sales_stage} disabled={mutation.isPending}
@@ -155,6 +157,7 @@ export default function AdminBriefs() {
                 {brief.pricing_package && <span>Balíček: {brief.pricing_package}</span>}
                 {brief.guide_origin && <span>SEO zdroj: {brief.guide_origin}</span>}
                 {brief.language && <span>Jazyk: {brief.language}</span>}
+                {Array.isArray(brief.selected_needs) && brief.selected_needs.length > 0 && <span>Zvolená služba: {brief.selected_needs.join(", ")}</span>}
                 {brief.next_action_on && <span>Další kontakt: {brief.next_action_on}</span>}
                 {brief.quoted_amount_eur !== null && <span>Nabídka: {new Intl.NumberFormat("cs-CZ", { style: "currency", currency: "EUR" }).format(Number(brief.quoted_amount_eur))}</span>}
                 {brief.won_amount_eur !== null && <span>Zakázka: {new Intl.NumberFormat("cs-CZ", { style: "currency", currency: "EUR" }).format(Number(brief.won_amount_eur))}</span>}
