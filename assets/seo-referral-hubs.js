@@ -14,7 +14,7 @@
     'architektonicke-vizualizace-pro-architekty.html',
     'architekturvisualisierung-fuer-architekten.html', 'arkitekturvisualisering-for-arkitekter.html', 'visualisation-architecturale-pour-architectes.html',
     'property-development-websites-and-visualisations.html',
-    'projektwebsite-bautraeger-3d-visualisierung.html', 'web-pro-developersky-projekt.html',
+    'projektwebsite-bautraeger-3d-visualisierung.html', 'web-pro-developersky-projekt.html', 'site-web-programme-immobilier.html', 'nettsider-for-boligprosjekter.html',
     'interactive-floor-plan-design-real-estate.html'
   ]);
 
