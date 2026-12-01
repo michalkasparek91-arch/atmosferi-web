@@ -33,7 +33,8 @@ test('a run sends batches, records every answer and links new contacts at once',
   const db = catalog(t);
   const sent = [];
   const fetcher = async (url, options) => {
-    assert.match(url, /\/rest\/v1\/rpc\/commit_katalog_firem_at$/);
+    assert.match(url, /\/rest\/v1\/rpc\/commit_katalog_firem$/);
+    assert.equal(JSON.parse(options.body).p_zeme, 'AT');
     const rows = JSON.parse(options.body).p_rows;
     sent.push(rows.length);
     return new Response(JSON.stringify(rows.map((r, i) => r.name === 'B' ? { lead_index: i + 1, lead_id: null, status: 'skipped', error_message: 'Email belongs to a contact in another market' }
@@ -66,6 +67,20 @@ test('a slow admin stops the run after that batch; there is a pause between batc
   assert.deepEqual(waits, [1500]);
   assert.ok(result.reasons['Admin odpovídal pomalu, zbytek příště']);
   assert.equal(importCandidates(db, 'AT', 10).length, 1, 'the rest waits for the next run');
+});
+
+test('Austria falls back to the older admin function until the multi-market one is deployed', async t => {
+  const db = catalog(t);
+  const called = [];
+  const fetcher = async (url, options) => {
+    called.push(url.split('/').at(-1));
+    if (url.endsWith('/commit_katalog_firem')) return new Response(JSON.stringify({ code: 'PGRST202' }), { status: 404 });
+    const rows = JSON.parse(options.body).p_rows;
+    return new Response(JSON.stringify(rows.map((r, i) => ({ lead_index: i + 1, lead_id: 'x' + i, status: 'inserted', error_message: null }))), { status: 200 });
+  };
+  const result = await runImport(db, 'AT', { url: 'https://abc.supabase.co', key: 'k' }, { fetcher });
+  assert.equal(result.inserted, 3);
+  assert.deepEqual(called, ['commit_katalog_firem', 'commit_katalog_firem_at']);
 });
 
 test('a missing admin migration is reported plainly and nothing is marked as sent', async t => {

@@ -310,9 +310,42 @@ export function createGapProfiles(db,catalog,{country,services,cities=largestCit
   });
 }
 
+// Territory-driven gap search: plan = [{city, services}] from the map (geoGapPlan) — each town gets only
+// the subcategories missing in its own area. Bing Maps, local names of the subcategories.
+export function createPlanProfiles(db,catalog,{country,plan,engine='bingmaps'}) {
+  if(!Object.hasOwn(locales,country)) fail('Pro tuto zemi Zrobee nemá jazyk hledání.');
+  const byId=new Map(catalog.categories.map(c=>[c.id,c]));
+  return transaction(db,()=>{
+    let profiles=0,tasks=0;const services=new Set();
+    const upsert=db.prepare('insert into scraper_profiles(name,config,enabled,next_at) values(?,?,1,0) on conflict(config) do update set enabled=1,message=null');
+    const add=db.prepare('insert or ignore into scraper_tasks(profile,service,term) values(?,?,?)');
+    for(const {city,services:ids} of plan){
+      const chosen=ids.filter(id=>byId.has(id));
+      if(!chosen.length)continue;
+      const json=JSON.stringify({country,city,engine,group:'',service:'',keyword:'',gaps:true});
+      upsert.run('Mezery · '+city,json);
+      const {id}=db.prepare('select id from scraper_profiles where config=?').get(json);
+      for(const service of chosen){tasks+=Number(add.run(id,service,zrobeeLabel(byId.get(service),country)).changes);services.add(service);}
+      profiles++;
+    }
+    return {profiles,tasks,services:services.size};
+  });
+}
+
 // Bing Maps abroad: one map search per subcategory and city ("vodoinstalater Beograd Srbija").
 // Every card is a placed business; its website is read for an e-mail, the card's phone is kept either way.
-export async function runMapPage(db,catalog,{scan=scanMap,crawl=findSiteContact,countries=null,project='',cards=15}={}) {
+// Gentle on Bing: at most dailyCap map searches per country a day (all projects together), none at night.
+export function mapBudget(db,{dailyCap=250,quiet=[1,6],now=new Date()}={}){
+  const hour=now.getHours();
+  if(hour>=quiet[0]&&hour<quiet[1]) return {quiet:true,spent:{}};
+  const day=new Date(now);day.setHours(0,0,0,0);
+  const spent=Object.fromEntries(db.prepare(`select json_extract(p.config,'$.country') country,count(*) n from scraper_runs r join scraper_profiles p on p.id=r.profile
+    where r.at>=? and json_extract(p.config,'$.engine')='bingmaps' group by 1`).all(day.getTime()).map(r=>[r.country,r.n]));
+  return {quiet:false,spent,full:Object.keys(spent).filter(c=>spent[c]>=dailyCap)};
+}
+export async function runMapPage(db,catalog,{scan=scanMap,crawl=findSiteContact,countries=null,project='',cards=15,budget=mapBudget(db)}={}) {
+  if(budget.quiet) return;
+  if(budget.full?.length) countries=(countries||Object.keys(locales)).filter(c=>!budget.full.includes(c));
   const job=db.prepare(`select p.id,p.config,t.service,t.term,t.pages from scraper_profiles p join scraper_tasks t on t.profile=p.id
     where p.enabled=1 and p.next_at<=? and t.done=0 and json_extract(p.config,'$.engine')='bingmaps' and coalesce(json_extract(p.config,'$.project'),'')=?
     and (? is null or json_extract(p.config,'$.country') in (select value from json_each(?)))

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { zrobeeCatalog, zrobeeLabel, initLibrary, createGapProfiles, runMapPage, runLibraryPage } from './lib/zrobee-scrapers.mjs';
+import { zrobeeCatalog, zrobeeLabel, initLibrary, createGapProfiles, runMapPage, runLibraryPage, mapBudget } from './lib/zrobee-scrapers.mjs';
 
 const catalog = zrobeeCatalog();
 const plumber = catalog.categories.find(c => c.labels['en-US'] === 'Plumber');
@@ -31,7 +31,8 @@ test('gap search abroad runs on Bing Maps: cards are crawled, card phones kept, 
     { id: 'ypid:3', name: 'Tyst AB', website: 'https://tyst.se' },
   ]); return { status: 'stable', count: 3 }; };
   const crawl = async c => c.url.hostname === 'ror.se' ? { company: 'Rör AB', email: { value: 'info@ror.se', source: 'https://ror.se/kontakt' }, website: 'https://ror.se' } : null;
-  const done = await runMapPage(db, catalog, { scan, crawl });
+  const open = { quiet: false, spent: {}, full: [] };
+  const done = await runMapPage(db, catalog, { scan, crawl, budget: open });
   assert.equal(done.cards, 3);
   assert.equal(url.searchParams.get('q'), 'rörmokare Göteborg Sverige');
   assert.equal(url.searchParams.get('cc'), 'SE');
@@ -41,5 +42,18 @@ test('gap search abroad runs on Bing Maps: cards are crawled, card phones kept, 
     { host: 'tel:031555667' + '7', company: 'VVS Nord', email: null, phone: '031-555 66 77' },
   ]);
   assert.equal(db.prepare('select done from scraper_tasks').get().done, 1);
-  assert.equal(await runMapPage(db, catalog, { scan, crawl }), undefined, 'nothing left');
+  assert.equal(await runMapPage(db, catalog, { scan, crawl, budget: open }), undefined, 'nothing left');
+});
+
+test('Bing Maps budget: a quiet night and a daily cap per country', () => {
+  const db = new DatabaseSync(':memory:');
+  initLibrary(db);
+  const night = new Date(); night.setHours(3, 0, 0, 0);
+  assert.equal(mapBudget(db, { now: night }).quiet, true);
+  createGapProfiles(db, catalog, { country: 'SE', services: [plumber.id], cities: ['Malmö'], engine: 'bingmaps' });
+  const id = db.prepare('select id from scraper_profiles').get().id;
+  for (let i = 0; i < 3; i++) db.prepare('insert into scraper_runs(profile,at,status,detail) values(?,?,?,?)').run(id, Date.now(), 'page', 'x');
+  const day = new Date(); day.setHours(12, 0, 0, 0);
+  assert.deepEqual(mapBudget(db, { dailyCap: 3, now: day }).full, ['SE']);
+  assert.deepEqual(mapBudget(db, { dailyCap: 4, now: day }).full, []);
 });

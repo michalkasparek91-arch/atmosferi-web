@@ -1,9 +1,10 @@
 import { authHeaders } from './zrobee-admin.mjs';
 // Nightly import of catalogue businesses with an e-mail into the Zrobee admin (Austria).
-// Server side: public.commit_katalog_firem_at (zrobee migration 20261130190000). Acquisition is
+// Server side: public.commit_katalog_firem(země, řádky) (zrobee migrace 20261201030000; Rakousko i přes starší commit_katalog_firem_at). Acquisition is
 // switched on there by the admin's own trigger for public sources.
 
-export const importCountries = ['AT'];
+// Markets Zrobee runs natively for Overture (source overture_places_<země>); others need a Zrobee market first.
+export const importCountries = ['AT', 'RS'];
 const batchSize = 25;
 const defaults = { on: true, cap: 300, hour: 2 };
 
@@ -55,19 +56,22 @@ export function importRow(p) {
   };
 }
 
-async function callRpc({ url, key }, rows, fetcher) {
-  const response = await fetcher(`${url}/rest/v1/rpc/commit_katalog_firem_at`, {
-    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(90000),
-    headers: { ...authHeaders(key), 'Content-Type': 'application/json' },
-    body: JSON.stringify({ p_rows: rows }) });
-  const text = await response.text();
-  if (!response.ok) {
+async function callRpc({ url, key }, rows, fetcher, country = 'AT') {
+  // The multi-market function first; Austria still works through the older one until that migration is in.
+  const attempts = [['commit_katalog_firem', { p_zeme: country, p_rows: rows }], ...(country === 'AT' ? [['commit_katalog_firem_at', { p_rows: rows }]] : [])];
+  for (const [fn, payload] of attempts) {
+    const response = await fetcher(`${url}/rest/v1/rpc/${fn}`, {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(90000),
+      headers: { ...authHeaders(key), 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload) });
+    const text = await response.text();
+    if (response.ok) return JSON.parse(text);
     let body = {};
     try { body = JSON.parse(text); } catch { /* plain text */ }
-    if (response.status === 404 || body.code === 'PGRST202') throw Object.assign(new Error('V adminu ještě není nasazená migrace pro import (commit_katalog_firem_at).'), { missing: true });
+    if (response.status === 404 || body.code === 'PGRST202') continue;
     throw new Error(`Import do adminu HTTP ${response.status}${body.message ? ': ' + String(body.message).slice(0, 160) : ''}`);
   }
-  return JSON.parse(text);
+  throw Object.assign(new Error('V adminu ještě není nasazená migrace pro import (commit_katalog_firem, 20261201030000).'), { missing: true });
 }
 
 export function lastRun(db, country) {
@@ -101,7 +105,7 @@ export async function runImport(db, country, connection, { trigger = 'night', ca
       if (!places.length) break;
       const rows = places.map(importRow);
       const started = Date.now();
-      const results = await callRpc(connection, rows, fetcher);
+      const results = await callRpc(connection, rows, fetcher, country);
       const took = Date.now() - started;
       db.exec('begin');
       try {

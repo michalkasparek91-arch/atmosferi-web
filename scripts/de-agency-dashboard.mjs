@@ -18,7 +18,7 @@ import {platformState,projectSettings,zrobeeFallbackCountries,zrobeeLeads} from 
 import {initLeadIndex,refreshLeadIndex,leadList} from './lib/lead-index.mjs';
 import {mapCardsCsv,atmosferiCountryCsv,zrobeeSearchCsvRows} from './lib/country-export.mjs';
 import {openZrobeeCatalog,enrichCatalogBatch,catalogCoverage,catalogPlaces,catalogCsv,gapServices,catalogCountries,adminCountries} from './lib/zrobee-catalog.mjs';
-import {createGapProfiles,zrobeeRepo,largestCities,runMapPage} from './lib/zrobee-scrapers.mjs';
+import {createGapProfiles,createPlanProfiles,zrobeeRepo,largestCities,runMapPage} from './lib/zrobee-scrapers.mjs';
 import {adminConfigured,resolveAdminConnection,keyFromCli,storeAdminKey,syncAdmin,syncAdminAll,markPlacesInAdmin,adminCoverage} from './lib/zrobee-admin.mjs';
 import {importCountries,importDue,runImport,importState,setImportSettings} from './lib/zrobee-import.mjs';
 import {readProjectSetting} from './lib/de-agency-plan.mjs';
@@ -87,6 +87,7 @@ logStream.on('error',()=>{/* a log that cannot be written must not stop the pane
 const stamp=()=>new Date().toLocaleString('sv').replace(' ','T');
 // The last warnings and errors and the freezes are kept for the health view (Zdraví panelu).
 const recentProblems=[],freezes=[];
+let lastWorkBeat=Date.now();
 let healthQueues=null;
 for(const level of ['log','info','warn','error']){
   console[level]=(...args)=>{
@@ -104,6 +105,7 @@ const activity=[];
 const doing=name=>{activity.push([Date.now(),name]);if(activity.length>40)activity.shift();};
 setInterval(()=>{const lag=Date.now()-lastBeat-5000;
   if(lag>2000){freezes.push({at:Date.now(),ms:lag});if(freezes.length>200)freezes.shift();}
+  if(lag>60000)panelAlert('zamrznuti','Panel byl '+Math.round(lag/1000)+' s zablokovaný','Hlavní vlákno panelu neodpovídalo '+Math.round(lag/1000)+' s. Co běželo, je v dashboard-node.log.');
   if(lag>8000){const during=[...new Set(activity.filter(([t])=>t>=lastBeat-1000).map(([,n])=>n))];
     console.warn('Panel byl '+Math.round(lag/1000)+' s zablokovaný'+(during.length?' (běželo: '+during.join(', ')+')':'')+'.');}
   lastBeat=Date.now();},5000).unref();
@@ -312,6 +314,7 @@ function startWork(){
   workWorker=new Worker(new URL('./lib/work-worker.mjs',import.meta.url));
   workWorker.on('message',m=>{
     if(m.id&&workCalls.has(m.id)){const done=workCalls.get(m.id);workCalls.delete(m.id);done(m);return;}
+    if(m.beat){lastWorkBeat=Date.now();return;}
     if(m.log)console.log(m.log);
     if(m.error)console.error(m.error);
     if(m.state){if('nextPageBusy' in m.state)nextPageBusy=m.state.nextPageBusy;if('projectWebBusy' in m.state)projectWebBusy=m.state.projectWebBusy;}
@@ -321,6 +324,7 @@ function startWork(){
   workWorker.on('exit',code=>{workWorker=null;for(const done of workCalls.values())done({error:'Vlákno sběru skončilo.'});workCalls.clear();nextPageBusy=false;projectWebBusy=null;console.error('Vlákno sběru skončilo ('+code+'), znovu za 30 s.');setTimeout(startWork,30000).unref();});
 }
 const kick=(name,after=0)=>workWorker?.postMessage({kick:name,after});
+const countryLabelCs=code=>markets[code]?.[1]||code;
 function loadLibrary() {
   if(!catalog) {
     try { catalog=zrobeeCatalog(); }
@@ -452,6 +456,13 @@ const server = createServer(async (req, res) => {
         const categories=loadLibrary().categories.map(({id,category})=>({id,category}));
         if(service&&!categories.some(c=>c.id===service))return json({error:'Neznámá podkategorie.'},400);
         return json(await inCatalogWorker(service?'geoService':'geo',{country,categories,service}));
+      }
+      if(url.pathname==='/api/zrobee/import-preview'){
+        const country=url.searchParams.get('country')||'';
+        if(!importCountries.includes(country))return json({error:'Import do adminu zatím umí jen Rakousko a Srbsko (trhy, které Zrobee vede).'},400);
+        const byId=new Map(loadLibrary().categories.map(c=>[c.id,c.name]));
+        const rows=await inCatalogWorker('importPreview',{country,limit:10});
+        return json(rows.map(r=>({...r,obory:[...(r.anchor_ids||[]),...(r.web_ids||[])].map(id=>byId.get(id)).filter(Boolean)})));
       }
       if(url.pathname==='/api/zrobee/places'){
         const country=url.searchParams.get('country')||'';
@@ -628,9 +639,16 @@ const server = createServer(async (req, res) => {
       const entry=zrobeeCoverage(country);
       await entry.pending;
       if(!entry.data)return json({error:'Pokrytí se nepodařilo načíst.'},503);
+      // Search where the map is grey: every subcategory covering < 60 % of the territory is looked for (Bing Maps,
+      // local names) in the busiest towns of the country that still have none of it, three towns per subcategory.
+      const plan=await inCatalogWorker('gapPlan',{country,categories:catalog.categories.map(({id,name,category})=>({id,name,category})),threshold:60,perService:3});
+      if(plan.length){
+        const result=createPlanProfiles(db,catalog,{country,plan});
+        kick('map');
+        return json(result);
+      }
+      // No town names yet (no catalogue): subcategories with no firm at all, in the largest towns as before.
       const services=gapServices(entry.data);
-      // Austria and Germany: web search in the largest cities. Elsewhere: Bing Maps in the catalogue's largest towns,
-      // with the subcategory names in the local language (Serbian, Swedish, Norwegian; English as the fallback).
       const abroad=!largestCities[country];
       const result=createGapProfiles(db,catalog,{country,services,...(abroad?{cities:topCities(zrobeeDb,country,5),engine:'bingmaps'}:{})});
       if(abroad)kick('map');
@@ -648,7 +666,7 @@ const server = createServer(async (req, res) => {
     }
     if(req.method==='POST' && url.pathname==='/api/zrobee/import') {
       const {country,action}=await input(req);
-      if(!importCountries.includes(country))return json({error:'Import do adminu je zatím jen pro Rakousko.'},400);
+      if(!importCountries.includes(country))return json({error:'Import do adminu zatím umí jen Rakousko a Srbsko (trhy, které Zrobee vede).'},400);
       expireCoverage(country);
       if(action==='on'||action==='off')return json(setImportSettings(zrobeeDb,{on:action==='on'}));
       if(action!=='run')return json({error:'Neznámá akce.'},400);
@@ -802,6 +820,29 @@ async function adminTick(){
 }
 server.once('listening',()=>setTimeout(()=>void adminTick(),20000));
 server.once('listening',()=>setTimeout(startWork,3000));
+// E-mail upozornění (nejvýš jedno stejného druhu za 6 h): pád panelu, chyba importu, stojící sběr, dlouhé zamrznutí.
+function panelAlert(kind,predmet,text){
+  // Also callable from the freeze monitor while the panel is still starting: never throws.
+  try{
+    if(process.env.DASHBOARD_SMOKE||!adminConfigured(zrobeeRepo))return;
+    void inCatalogWorker('alert',{repo:zrobeeRepo,kind,predmet,text}).then(r=>{if(r?.sent)console.log('Upozornění odesláno: '+predmet);})
+      .catch(error=>console.error('Upozornění ('+kind+'):',error.message));
+  }catch{/* the catalogue thread is not up yet */}
+}
+
+server.once('listening',()=>setTimeout(()=>{
+  try{
+    const file=join(workDir,'last-exit.json'),last=JSON.parse(readFileSync(file,'utf8'));renameSync(file,file+'.reported');
+    // The supervisor writes this file only for a real crash, not for the restart command.
+    panelAlert('pad','Panel spadl a znovu naběhl','Panel skončil '+new Date(last.at).toLocaleString('cs-CZ')+' po '+Math.round(last.uptime/60000)+' min běhu.\n\nDůvod: '+last.reason+'\n\nHlídač ho spustil znovu, teď běží.');
+  }catch{/* no crash since the last start */}
+},60000));
+setInterval(()=>{
+  const {zrobee,atmosferi}=projectSettings(db,zrobeeCountries());
+  if(!(zrobee.on||atmosferi.on))return;
+  if(!workWorker)panelAlert('sber','Sběr stojí','Vlákno sběru neběží. Panel se ho pokouší znovu spustit každých 30 s; podrobnosti v Zdraví panelu a v dashboard-node.log.');
+  else if(Date.now()-lastWorkBeat>60*60000)panelAlert('sber','Sběr hodinu nic neudělal','Za poslední hodinu nedokončil sběr žádnou práci (hledání, mapy, weby). Podívej se do Zdraví panelu.');
+},10*60000).unref();
 // Daily housekeeping: collector logs older than 14 days go; once a week a copy of both databases
 // (consistent snapshots via VACUUM INTO in the catalogue thread) goes to lead-finder/backups, two kept.
 async function housekeeping(){
@@ -852,6 +893,7 @@ async function importTick(country,trigger='night'){
   try{
     const result=await inCatalogWorker('import',{repo:zrobeeRepo,country,trigger});
     console.log(JSON.stringify({source:'Import do adminu Zrobee',country,trigger,...result}));
+    if(result.error&&trigger==='night')panelAlert('import','Noční import do adminu selhal',countryLabelCs(country)+': '+result.error+'\n\nOdesláno '+result.sent+' firem, nových '+result.inserted+', doplněných '+result.merged+'.');
     return result;
   }finally{importBusy=null;expireCoverage(country);setTimeout(()=>void adminTick(),5000);}
 }

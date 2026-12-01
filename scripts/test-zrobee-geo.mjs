@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { openZrobeeCatalog } from './lib/zrobee-catalog.mjs';
-import { countryGrid, geoAggregate, geoService } from './lib/zrobee-geo.mjs';
+import { countryGrid, geoAggregate, geoService, geoGapPlan } from './lib/zrobee-geo.mjs';
 
 const categories = [{ id: 'plumber', category: 'Instalatér' }, { id: 'boiler', category: 'Instalatér' }, { id: 'hair', category: 'Krása' }];
 
@@ -30,4 +30,29 @@ test('territory: a category with firms only in Vienna covers Vienna, not Austria
   assert.equal(out.services.boiler.coverage, 60);
   const { cells } = geoService(geoAggregate(db, 'AT', categories), 'hair');
   assert.equal(cells.length, 2);
+});
+
+test('gap plan: a subcategory is searched in the busiest towns that still lack it', t => {
+  const db = openZrobeeCatalog(':memory:'); t.after(() => db.close());
+  const put = db.prepare('insert into places(place_id,country,service,name,city,lat,lon) values (?,?,?,?,?,?,?)');
+  let n = 0;
+  const add = (service, city, lat, lon, count) => { for (let i = 0; i < count; i++) put.run('p' + n++, 'AT', service, 'F', city, lat, lon); };
+  add('hair', 'WIEN', 48.21, 16.37, 10); add('plumber', 'WIEN', 48.21, 16.37, 1);
+  add('hair', 'Graz', 47.07, 15.44, 6); add('hair', 'Linz', 48.31, 14.29, 4); add('hair', 'Innsbruck', 47.26, 11.39, 2);
+  const a = geoAggregate(db, 'AT', categories);
+  const plan = geoGapPlan(db, a, categories, { threshold: 60, perService: 2 });
+  const where = id => plan.filter(p => p.services.includes(id)).map(p => p.city).sort();
+  assert.deepEqual(where('plumber'), ['Graz', 'Linz'], 'not Vienna, which has one');
+  assert.deepEqual(where('boiler'), ['Graz', 'Wien'], 'nowhere yet: the two busiest towns, names tidied');
+  assert.deepEqual(where('hair'), [], 'hairdressers cover the territory already');
+});
+
+test('firms found by search count in the square of their town', t => {
+  const db = openZrobeeCatalog(':memory:'); t.after(() => db.close());
+  const put = db.prepare('insert into places(place_id,country,service,name,city,lat,lon) values (?,?,?,?,?,?,?)');
+  for (let i = 0; i < 4; i++) put.run('g' + i, 'AT', 'hair', 'F', 'Graz', 47.07, 15.44);
+  for (let i = 0; i < 4; i++) put.run('w' + i, 'AT', 'hair', 'F', 'Wien', 48.21, 16.37);
+  const { out } = geoAggregate(db, 'AT', categories, [{ service: 'plumber', city: 'GRAZ', n: 2 }, { service: 'plumber', city: 'Nowhere', n: 5 }]);
+  assert.equal(out.services.plumber.coverage, 50, 'Graz is half of the businesses');
+  assert.equal(out.groups['Instalatér'].cells[0][1], 2);
 });

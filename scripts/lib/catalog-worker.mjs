@@ -6,10 +6,13 @@
 import { parentPort } from 'node:worker_threads';
 import { statSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import { join } from 'node:path';
+import { workDir } from './de-agency-plan.mjs';
 import { openZrobeeCatalog, catalogPlaces, catalogFile } from './zrobee-catalog.mjs';
 import { markPlacesInAdmin, resolveAdminConnection, storeAdminKey, syncAdminAll } from './zrobee-admin.mjs';
-import { runImport } from './zrobee-import.mjs';
-import { geoAggregate, geoService } from './zrobee-geo.mjs';
+import { runImport, importCandidates, importRow } from './zrobee-import.mjs';
+import { geoAggregate, geoService, geoGapPlan } from './zrobee-geo.mjs';
+import { sendAlert } from './panel-alerts.mjs';
 
 let db;
 const open = () => db ??= openZrobeeCatalog(undefined, { reader: true });
@@ -26,15 +29,30 @@ async function link(d, country, force) {
 
 // Territory view: one pass over a country's places and admin contacts, kept for 15 minutes.
 const geoCache = new Map();
+// Firms found by search in that country, per subcategory and town (plan.sqlite, read-only).
+let plan;
+function searchFinds(country) {
+  try {
+    plan ??= new DatabaseSync(join(workDir, 'plan.sqlite'), { readOnly: true });
+    return plan.prepare(`select r.service, r.city, count(*) n from scraper_results r join scraper_profiles p on p.id=r.profile
+      where json_extract(p.config,'$.country')=? and json_extract(p.config,'$.project') is null and r.city is not null group by r.service, r.city`).all(country);
+  } catch { return []; }
+}
 function geo(country, categories, fresh) {
   const cached = geoCache.get(country);
   if (cached && !fresh && Date.now() - cached.at < 15 * 60000) return cached.aggregate;
-  const aggregate = geoAggregate(open(), country, categories);
+  const aggregate = geoAggregate(open(), country, categories, searchFinds(country));
   geoCache.set(country, { at: Date.now(), aggregate });
   return aggregate;
 }
 
 const ops = {
+  async alert({ repo, kind, predmet, text }) {
+    const connection = await resolveAdminConnection(repo).catch(() => null);
+    return sendAlert(workDir, connection, kind, predmet, text);
+  },
+  // The next firms the night import would send, exactly as they would go (no request to the admin).
+  importPreview({ country, limit = 10 }) { return importCandidates(open(), country, limit).map(importRow); },
   // A consistent copy of a database file while the panel keeps working (read-only connection, VACUUM INTO).
   backup({ source, target }) {
     const d = new DatabaseSync(source, { readOnly: true });
@@ -43,6 +61,7 @@ const ops = {
   },
   places(args) { return catalogPlaces(open(), args); },
   geo({ country, categories, fresh }) { return geo(country, categories, fresh)?.out ?? null; },
+  gapPlan({ country, categories, threshold, perService }) { const a = geo(country, categories, true); return a ? geoGapPlan(open(), a, categories, { threshold, perService }) : []; },
   geoService({ country, categories, service }) { const a = geo(country, categories); return a ? geoService(a, service) : null; },
   storeKey({ key }) { return storeAdminKey(key); },
   // One request for all countries (a full re-read of one country at a time, monthly), then the links.
@@ -78,7 +97,7 @@ const ops = {
 
 // Writes and admin calls one at a time, in arrival order. Quick reads (a list of firms, the territory
 // map) do not queue behind a long admin sync: they run synchronously between its network waits.
-const immediate = new Set(['places', 'geo', 'geoService']);
+const immediate = new Set(['places', 'geo', 'geoService', 'importPreview']);
 let chain = Promise.resolve();
 parentPort.on('message', ({ id, op, args }) => {
   if (immediate.has(op)) {

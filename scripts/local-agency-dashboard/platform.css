@@ -294,3 +294,6 @@ dialog.wizard .dialog-foot .primary{margin-left:auto}
 .health-list dt{color:var(--muted)}.health-list dd{margin:0}
 .health-sub{font-size:13px;margin:18px 0 6px}
 .health-problems{margin:0;padding:0;list-style:none;font-size:12px;display:grid;gap:4px;max-height:220px;overflow:auto;word-break:break-word}
+
+/* import preview */
+dialog.preview{height:auto;max-height:86vh}dialog.preview .leads-table{padding:0 24px 24px;overflow:auto}

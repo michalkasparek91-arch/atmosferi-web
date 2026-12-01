@@ -212,7 +212,7 @@ async function fillGaps(c,btn){
   btn.disabled=true;
   try{const res=await fetch('/api/zrobee/gaps',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({country:c.code})});
     const r=await res.json();if(!res.ok)throw Error(r.error);
-    btn.textContent=r.services?'Hledání spuštěno: '+fmt(r.services)+' podkategorií × '+fmt(r.profiles)+' měst':'Všechny podkategorie jsou pokryté';await refresh(true);
+    btn.textContent=r.services?'Hledání spuštěno: '+fmt(r.services)+' podkategorií v '+fmt(r.profiles)+' městech':'Všechny podkategorie jsou pokryté';await refresh(true);
   }catch(e){showError(e);btn.disabled=false;}
 }
 function searchPanel(c){
@@ -221,7 +221,8 @@ function searchPanel(c){
     const gaps=c.coverage.total-c.coverage.covered,bar=node('div',null,'gap-bar');
     bar.append(node('span',gaps?fmt(gaps)+' podkategorií zatím nemá žádnou firmu z katalogu ani z webů.':'Všechny podkategorie mají aspoň jednu firmu.','muted small'));
     // Gaps are only meaningful once the catalogue is in; website checks keep shrinking them afterwards.
-    if(gaps&&c.coverage.totals.places){const b=node('button','Doplnit mezery hledáním','primary small-btn');b.type='button';b.onclick=()=>fillGaps(c,b);bar.append(b);}
+    // Also when every subcategory has some firm: the search goes where the territory map is still grey.
+    if(c.coverage.totals.places){const b=node('button','Doplnit mezery hledáním','primary small-btn');b.type='button';b.title='Hledá podkategorie pokrývající méně než 60 % území ve městech, kde zatím chybí (Bing Maps).';b.onclick=()=>fillGaps(c,b);bar.append(b);}
     else if(gaps&&!c.noCatalog)bar.append(node('span','Hledání mezer půjde spustit po načtení katalogu.','muted small'));
     wrap.append(bar);
   }
@@ -263,6 +264,22 @@ $('adminForm').onsubmit=e=>{
   void connectAdmin(key,$('adminSave'),'Ověřuji…');
 };
 // Nightly import into the Zrobee admin: what it does, what waits, how the last run went, and a manual run.
+// What the next import would send, row by row: name, e-mail and where it came from, place, subcategories.
+async function importPreview(c){
+  const dlg=$('previewDialog'),body=$('previewRows');
+  body.replaceChildren(node('tr',null));body.firstChild.append(node('td','Načítám…','muted'));
+  $('previewTitle').textContent='Náhled importu · '+countryLabel(c.code);dlg.showModal();
+  try{
+    const res=await fetch('/api/zrobee/import-preview?country='+c.code);const rows=await res.json();if(!res.ok)throw Error(rows.error);
+    body.replaceChildren(...rows.map(r=>{const tr=node('tr');
+      const firm=node('td');firm.append(node('b',r.name));if(r.website){firm.append(node('br'),node('span',r.website.replace(/^https?:\/\//,''),'muted small'));}
+      const mail=node('td');mail.append(node('span',r.email||''),node('br'),node('span',r.email_source==='katalog'?'z katalogu':r.email_source?'z webu':'','muted small'));
+      const place=node('td');place.append(node('span',[r.street,[r.postcode,r.city].filter(Boolean).join(' ')].filter(Boolean).join(', ')),node('br'),
+        node('span',r.lat!=null?r.lat.toFixed(4)+', '+r.lon.toFixed(4):'bez souřadnic',r.lat!=null?'muted small':'warn-text small'));
+      tr.append(firm,mail,place,node('td',(r.obory||[]).join(', '),'small'),node('td',r.lead_id?'doplní existující':'nová firma','muted small'));return tr;}));
+    if(!rows.length)body.replaceChildren(node('tr'));
+  }catch(e){body.replaceChildren(node('tr'));body.firstChild.append(node('td',e.message,'warn-text'));}
+}
 function importBar(c,im=c.coverage?.import,endpoint='/api/zrobee/import',title='Import do adminu Zrobee'){
   if(!im)return null;
   const bar=node('div',null,'gap-bar import-bar'),text=node('div',null,'small'),s=im.settings,last=im.last;
@@ -287,6 +304,7 @@ function importBar(c,im=c.coverage?.import,endpoint='/api/zrobee/import',title='
   const actions=node('div',null,'import-actions');
   const run=node('button',im.busy?'Nahrává se…':'Nahrát teď','primary small-btn');run.type='button';run.disabled=im.busy||!im.connected||!im.pending;
   run.onclick=()=>importAction(c,'run',run,endpoint);
+  if(endpoint==='/api/zrobee/import'&&im.pending){const look=node('button','Náhled','text-btn');look.type='button';look.onclick=()=>importPreview(c);actions.append(look);}
   const toggle=node('button',s.on?'Vypnout noční import':'Zapnout noční import','text-btn');toggle.type='button';toggle.onclick=()=>importAction(c,s.on?'off':'on',toggle,endpoint);
   actions.append(toggle,run);bar.append(text,actions);
   return bar;

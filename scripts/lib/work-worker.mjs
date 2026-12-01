@@ -44,7 +44,7 @@ function job(name, fn) {
   return async () => {
     if (busy[name]) return;
     busy[name] = true;
-    try { await fn(); }
+    try { await fn(); parentPort.postMessage({ beat: name }); }
     catch (e) { error(name + ':', e.message); }
     finally { busy[name] = false; }
   };
