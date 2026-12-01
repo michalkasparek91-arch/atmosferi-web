@@ -95,14 +95,15 @@ function pulseChart(hours){
 function stateTag(state,extra){const s=node('span',null,'state '+state);s.append(node('i'),node('span',(states[state]||state)+(extra?' · '+extra:'')));return s;}
 function countryShell(c,summaryParts,body){
   // Countries start folded: the overview shows each country's overall progress first.
-  const d=node('details',null,'country');d.open=opened.has(project+c.code);
-  d.ontoggle=()=>{d.open?opened.add(project+c.code):opened.delete(project+c.code);store.set('openedCountries',JSON.stringify([...opened]));};
+  const key=project+c.code,d=node('details',null,'country');d.open=opened.has(key);
+  const mount=()=>{if(typeof body==='function'){body=body();d.append(body);}};
+  d.ontoggle=()=>{if(!d.isConnected)return;if(d.open)mount();d.open?opened.add(key):opened.delete(key);store.set('openedCountries',JSON.stringify([...opened]));};
   const s=node('summary');
   const download=node('a',null,'download');download.href='/export/'+project.toLowerCase()+'/'+c.code+'.csv';download.setAttribute('download','');
   download.title='Stáhnout CSV se všemi kontakty země '+c.name;download.setAttribute('aria-label',download.title);download.append(node('span','CSV'));
   download.onclick=e=>e.stopPropagation();
   s.append(node('span',c.code,'code'),node('b',c.name,'cname'),...summaryParts,/^[A-Z]{2}$/.test(c.code)?download:node('span'),node('i',null,'chevron'));
-  d.append(s,body);return d;
+  d.append(s);if(typeof body!=='function')d.append(body);else if(d.open)mount();return d;
 }
 function leadsButton(count,onclick,label,suffix){
   const b=node('button',null,'leads-link'+(count?'':' none'));b.type='button';b.append(node('span',fmt(count)));
@@ -436,68 +437,98 @@ void loadHealth();setInterval(()=>{if(!document.hidden)void loadHealth();},60000
 /* ---------- territory: where in the country the contacts are ---------- */
 // The country in squares of ~30 km. Grey = businesses exist there, none in the chosen category yet;
 // orange = downloaded, not yet in the admin; green = in the admin. Darker = more firms.
-const geoData=new Map(),geoScope=new Map();
-async function loadGeo(code,service=''){
-  const key=code+'|'+service,hit=geoData.get(key);
-  if(hit&&Date.now()-hit.at<5*60000)return hit.data;
-  const res=await fetch('/api/zrobee/geo?country='+code+(service?'&service='+encodeURIComponent(service):''));
-  const data=await res.json();if(!res.ok)throw Error(data.error||'Území se nepodařilo načíst.');
-  geoData.set(key,{at:Date.now(),data});return data;
-}
+// One country response includes every filter. Switching a trade uses the same grid and DOM.
+const territoryPanels=new Map();
 const pctText=v=>(v>=10||v===0?Math.round(v):v.toFixed(1)).toString().replace('.',',')+' %';
-function geoMap(geo,scope){
-  const ns='http://www.w3.org/2000/svg',{cols,rows}=geo.grid,svg=document.createElementNS(ns,'svg');
-  svg.setAttribute('viewBox','0 0 '+cols+' '+rows);svg.setAttribute('class','geo-map');svg.setAttribute('role','img');
-  const cells=new Map((scope?.cells||[]).map(([i,d,a])=>[i,[d,a]]));
-  const top=Math.max(1,...geo.activity.map(([,n])=>n)),strength=n=>.6+.4*Math.min(1,Math.log1p(n)/Math.log1p(top/4));
-  for(const [i,weight] of geo.activity){
-    const x=i%cols,y=rows-1-Math.floor(i/cols),hit=cells.get(i),r=document.createElementNS(ns,'rect');
-    r.setAttribute('x',x+.08);r.setAttribute('y',y+.08);r.setAttribute('width',.84);r.setAttribute('height',.84);r.setAttribute('rx',.18);
-    if(hit&&hit[1]){r.setAttribute('class','admin');r.style.opacity=strength(hit[1]+hit[0]);}
-    else if(hit&&hit[0]){r.setAttribute('class','fresh');r.style.opacity=strength(hit[0]);}
-    else{r.setAttribute('class','empty');r.style.opacity=.25+.5*Math.min(1,Math.log1p(weight)/Math.log1p(top));}
-    const t=document.createElementNS(ns,'title');t.textContent=hit?fmt(hit[1])+' v adminu · '+fmt(hit[0])+' staženo':'Zatím žádná firma v tomto oboru · '+fmt(weight)+' firem celkem';
-    r.append(t);svg.append(r);
-  }
-  return svg;
-}
-function territoryPanel(c){
-  const wrap=node('div',null,'territory'),head=node('div',null,'territory-head'),pick=node('select'),stats=node('span',null,'muted small'),body=node('div',null,'territory-body');
-  pick.setAttribute('aria-label','Obor na mapě');
-  const groups=c.coverage.groups||[];
-  pick.append(new Option('Všechny obory',''));
-  for(const g of groups){const og=document.createElement('optgroup');og.label=g.name;og.append(new Option(g.name+' · celá kategorie','g:'+g.name));
-    for(const s of g.subcategories||[])og.append(new Option(s.name,'s:'+s.id));pick.append(og);}
-  pick.value=geoScope.get(c.code)||'';
+function territoryPanel(country){
+  const existing=territoryPanels.get(country);
+  if(existing){existing.refresh();return existing.wrap;}
+  const wrap=node('div',null,'territory'),head=node('div',null,'territory-head'),pick=node('select');
+  pick.setAttribute('aria-label','Obor na mapě');pick.disabled=true;
+  const stats=node('span',null,'muted small'),body=node('div',null,'territory-body');
   head.append(pick,stats);wrap.append(head,body);
-  body.append(node('p','Počítám, kde v zemi kontakty jsou…','muted empty'));
-  const draw=async()=>{
-    const value=pick.value;geoScope.set(c.code,value);
+  body.append(node('p','Načítám mapu pokrytí…','muted empty'));
+  let geo,tag,loaded=0,pending=false,top=1;
+  const cells=new Map(),buttons=new Map();
+  function draw(){
+    const key=pick.value;
+    const scope=key.startsWith('s:')?geo.services[key.slice(2)]:key.startsWith('g:')?geo.groups[key.slice(2)]:geo.all;
+    const hits=new Map((scope?.cells||[]).map(([id,firms,admin])=>[id,[firms,admin]]));
+    for(const [id,cell] of cells){
+      const [firms,admin]=hits.get(id)||[0,0];
+      if(cell.firms===firms && cell.admin===admin)continue;
+      cell.firms=firms;cell.admin=admin;
+      cell.rect.setAttribute('class',admin?'admin':firms?'fresh':'empty');
+      cell.rect.style.opacity=admin||firms? .6+.4*Math.min(1,Math.log1p(firms+admin)/Math.log1p(top/4)):
+        .25+.5*Math.min(1,Math.log1p(cell.weight)/Math.log1p(top));
+      cell.tip.textContent=admin||firms?fmt(admin)+' v adminu · '+fmt(firms)+' staženo':'V tomto oboru zatím žádná firma · '+fmt(cell.weight)+' firem celkem';
+    }
+    for(const [name,button] of buttons)button.setAttribute('aria-pressed',String(key==='g:'+name));
+    stats.textContent='Pokryté území '+pctText(scope?.coverage||0)+' · v adminu '+pctText(scope?.admin||0)+' · čtverec ≈ '+geo.grid.km+' km';
+    stats.title='Podíl území vážený počtem firem. Mapa vypočtena '+new Date(geo.at).toLocaleString('cs-CZ');
+  }
+  function display(next){
+    if(geo?.at===next.at)return;
+    const selected=pick.value;geo=next;
+    const groups=new Map();
+    for(const s of geo.categories){if(!groups.has(s.category))groups.set(s.category,[]);groups.get(s.category).push(s);}
+    pick.replaceChildren(new Option('Všechny obory',''));
+    for(const [name,items] of groups){
+      const group=document.createElement('optgroup');group.label=name;group.append(new Option(name+' · celá kategorie','g:'+name));
+      for(const s of items)group.append(new Option(s.name,'s:'+s.id));pick.append(group);
+    }
+    pick.value=selected;if(pick.selectedIndex<0)pick.selectedIndex=0;
+    cells.clear();buttons.clear();
+    pick.disabled=!geo.activity.length;
+    if(!geo.activity.length){stats.textContent='';body.replaceChildren(node('p','Zatím žádné firmy se souřadnicemi.','muted empty'));return;}
+    const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),{cols,rows}=geo.grid;
+    svg.setAttribute('viewBox','0 0 '+cols+' '+rows);svg.setAttribute('class','geo-map');svg.setAttribute('role','img');
+    svg.setAttribute('aria-label','Mapa pokrytí · '+countryLabel(country));
+    top=Math.max(1,...geo.activity.map(([,n])=>n));
+    for(const [id,weight] of geo.activity){
+      const rect=document.createElementNS(ns,'rect'),tip=document.createElementNS(ns,'title');
+      for(const [attr,v] of [['x',id%cols+.08],['y',rows-1-Math.floor(id/cols)+.08],['width',.84],['height',.84],['rx',.18]])rect.setAttribute(attr,v);
+      rect.append(tip);svg.append(rect);cells.set(id,{rect,tip,weight});
+    }
+    const mapBox=node('div',null,'geo-map-box'),legend=node('div',null,'legend geo-legend'),list=node('div',null,'geo-list');
+    legend.append(node('span','V adminu','key admin'),node('span','Staženo, zatím mimo admin','key all'),node('span','Firmy jsou, obor zatím ne','key empty'));
+    mapBox.append(svg,legend);
+    for(const name of [...groups.keys()].sort((a,b)=>(geo.groups[a]?.coverage||0)-(geo.groups[b]?.coverage||0))){
+      const v=geo.groups[name]||{coverage:0,admin:0},row=node('button',null,'geo-row');row.type='button';
+      row.append(node('span',name),dual(v.admin,v.coverage,100),node('span',pctText(v.coverage),'num'));
+      row.title=pctText(v.admin)+' území v adminu · '+pctText(v.coverage)+' i se staženými';
+      row.onclick=()=>{pick.value='g:'+name;draw();};buttons.set(name,row);list.append(row);
+    }
+    body.replaceChildren(mapBox,list);draw();
+  }
+  async function refresh(){
+    if(pending||Date.now()-loaded<60000)return;
+    pending=true;
     try{
-      const geo=await loadGeo(c.code);
-      const scope=value.startsWith('s:')?await loadGeo(c.code,value.slice(2)):value.startsWith('g:')?geo.groups[value.slice(2)]:geo.all;
-      if(!geo.activity.length){body.replaceChildren(node('p','Zatím žádné firmy se souřadnicemi. Mapa se naplní s katalogem a adminem.','muted empty'));stats.textContent='';return;}
-      stats.textContent='Pokryté území '+pctText(scope?.coverage||0)+' · v adminu '+pctText(scope?.admin||0)+' · čtverec ≈ '+geo.grid.km+' km';
-      stats.title='Podíl území vážený počtem firem v každém čtverci: obor jen ve Vídni pokryje jen podíl Vídně.';
-      const legend=node('div',null,'legend geo-legend');legend.append(node('span','V adminu','key admin'),node('span','Staženo, zatím mimo admin','key all'),node('span','Firmy jsou, obor zatím ne','key empty'));
-      const list=node('div',null,'geo-list');
-      // Categories with the least territory first: that is where to search next.
-      for(const g of [...groups].sort((a,b)=>(geo.groups[a.name]?.coverage||0)-(geo.groups[b.name]?.coverage||0))){
-        const v=geo.groups[g.name]||{coverage:0,admin:0},row=node('button',null,'geo-row');row.type='button';
-        if(value==='g:'+g.name)row.setAttribute('aria-pressed','true');
-        row.append(node('span',g.name),dual(v.admin,v.coverage,100),node('span',pctText(v.coverage),'num'));
-        row.title=pctText(v.admin)+' území v adminu · '+pctText(v.coverage)+' i se staženými';
-        row.onclick=()=>{pick.value='g:'+g.name;draw();};list.append(row);
+      const res=await fetch('/api/zrobee/territory?country='+encodeURIComponent(country),{headers:tag?{'If-None-Match':tag}:{},signal:AbortSignal.timeout(180000)});
+      if(res.status===304){loaded=Date.now();return;}
+      if(!res.ok)throw Error('Mapa se nepodařila načíst.');
+      display(await res.json());tag=res.headers.get('ETag');loaded=Date.now();
+    }catch{
+      if(!geo){
+        const retry=node('button','Načíst znovu','ghost');retry.type='button';retry.onclick=refresh;
+        body.replaceChildren(node('p','Mapa zatím není k dispozici.','muted'),retry);
       }
-      const mapBox=node('div',null,'geo-map-box');mapBox.append(geoMap(geo,scope),legend);
-      body.replaceChildren(mapBox,list);
-    }catch(e){body.replaceChildren(node('p',e.message,'muted empty'));}
-  };
-  pick.onchange=draw;void draw();
-  return wrap;
+    }finally{pending=false;}
+  }
+  pick.onchange=draw;
+  territoryPanels.set(country,{wrap,refresh});void refresh();return wrap;
 }
+const zrobeeRows=new Map();
 function renderZrobee(view){
   const blocks=view.countries.map(c=>{
+    const fingerprint=JSON.stringify(c);
+    const cached=zrobeeRows.get(c.code);
+    if(cached?.fingerprint===fingerprint){
+      const map=territoryPanels.get(c.code);
+      if(cached.row.open && map?.wrap.isConnected)map.refresh();
+      return cached.row;
+    }
     const cov=c.coverage;
     const progress=node('span',null,'progress');
     if(cov&&(cov.totals.places||cov.admin?.firms)){const t=node('span',null,'muted');
@@ -510,15 +541,20 @@ function renderZrobee(view){
     const contacts=(cov?(cov.admin?.emails||0)+(cov.totals.newEmails||0):0)+c.leads;
     const all=leadsButton(contacts,()=>cov?openPlaces(c,null):null,'Kontakty země','kontaktů');all.classList.add('summary-link');
     if(!cov && c.coverageStatus){all.replaceChildren(node('span','…'));all.disabled=true;all.setAttribute('aria-label','Čekám na počet kontaktů');}
+    const buildBody=()=>{
     const body=node('div',null,'country-body');
     const bar=node('div',null,'country-tools'),seg=node('div',null,'segmented'),panel=node('div');
-    const tabsFor=cov?[['coverage','Podkategorie'],['area','Území'],['search','Hledání'],['sources','Zdroje dat']]:[['search','Hledání'],['sources','Zdroje dat']];
+    const tabsFor=cov?[['coverage','Podkategorie'],['area','Území'],['search','Hledání'],['sources','Zdroje dat']]:[...(c.coverageStatus?[['area','Území']]:[]),['search','Hledání'],['sources','Zdroje dat']];
     const show=tab=>{tabs.set('z'+c.code,tab);for(const b of seg.children)b.setAttribute('aria-selected',String(b.dataset.tab===tab));
-      panel.replaceChildren(tab==='coverage'?coverageTable(c):tab==='area'?territoryPanel(c):tab==='sources'?zrobeeSources(c):searchPanel(c));};
+      panel.replaceChildren(tab==='coverage'?coverageTable(c):tab==='area'?territoryPanel(c.code):tab==='sources'?zrobeeSources(c):searchPanel(c));};
     for(const [tab,label] of tabsFor){const b=node('button',label);b.type='button';b.dataset.tab=tab;b.setAttribute('role','tab');b.onclick=()=>show(tab);seg.append(b);}
     const a=node('a','+ Vlastní profil hledání','ghost-link');a.href='/zrobee#new-profile';
     bar.append(seg,a);body.append(bar,panel);show(tabsFor.find(([key])=>key===tabs.get('z'+c.code))?.[0]||tabsFor[0][0]);
-    return countryShell(c,[stateTag(c.state),progress,all],body);
+    return body;
+    };
+    const row=countryShell(c,[stateTag(c.state),progress,all],buildBody);
+    zrobeeRows.set(c.code,{fingerprint,row});
+    return row;
   });
   if(view.natives.length){
     const body=node('div',null,'country-body');
@@ -540,7 +576,9 @@ function render(){
   picker.value=data.view.countries.some(c=>c.code===previous)?previous:'';
   const view={...data.view,countries:data.view.countries.filter(c=>!picker.value||c.code===picker.value)};
   const blocks=project==='Atmosferi'?renderAtmosferi(view):data.view.custom?renderCustom(view):renderZrobee(view);
-  $('countryList').replaceChildren(...(picker.value?blocks.slice(0,view.countries.length):blocks));
+  const list=$('countryList'),rows=picker.value?blocks.slice(0,view.countries.length):blocks;
+  for(const child of [...list.children])if(!rows.includes(child))child.remove();
+  for(const [index,row] of rows.entries())if(list.children[index]!==row)list.insertBefore(row,list.children[index]||null);
   if(!data.view.countries.length)$('countryList').append(node('p','Projekt zatím nesbírá v žádné zemi. Přidej první zemi tlačítkem vpravo nahoře.','muted empty'));
   // Search engines and catalogues live in each country's "Zdroje dat" tab, not in the footer.
   const foot=node('span');const links=node('span',null,'foot-links');
@@ -607,7 +645,7 @@ function selectProject(next){
   const url=new URL(location.href);url.searchParams.set('project',project);history.replaceState(null,'',url);
   loadingView();
   for(const b of $('projects').querySelectorAll('button[data-project]'))b.setAttribute('aria-selected',String(b.dataset.project===project));
-  void refresh(true);
+  request?.abort();request=null;void refresh();
 }
 $('projects').addEventListener('click',e=>{const b=e.target.closest('button[data-project]');if(b)selectProject(b.dataset.project);});
 $('projects').addEventListener('keydown',e=>{
@@ -745,7 +783,7 @@ $('leadsDialog').addEventListener('click',e=>{if(e.target===$('leadsDialog'))$('
 if(['#plan','#historie','#prehled'].includes(location.hash))location.replace('/atmosferi'+location.search+location.hash);
 else{
   for(const b of $('projects').querySelectorAll('button'))b.setAttribute('aria-selected',String(b.dataset.project===project));
-  queueMicrotask(()=>{loadingView();void refresh();});setInterval(()=>{const a=document.activeElement;if(!document.hidden&&!$('leadsDialog').open&&!(a?.matches?.('#countryList input')))void refresh();},20000);
+  queueMicrotask(()=>{loadingView();void refresh();});setInterval(()=>{const a=document.activeElement;if(!document.hidden&&!$('leadsDialog').open&&!(a?.matches?.('#countryList input, #countryList select')))void refresh();},20000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
 }
 

@@ -17,6 +17,7 @@ if(workerData?.indexes){
         (admin_lead is null),(admin_lead is null and coalesce(email,web_email) is not null),
         (phone is not null or web_phone is not null),(website is not null),(web_email is not null and email is null),
         (web_status is not null and web_status<>'running'));
+      create index if not exists places_map_points on places(country,service,lat,lon,admin_lead,city) where lat is not null;
       create index if not exists places_service_hits on places(country,web_services) where web_services is not null and admin_lead is null;
       create index if not exists places_web_emails on places(country) where web_email is not null;`);
   }finally{writer.close();}

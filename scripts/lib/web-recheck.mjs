@@ -16,7 +16,8 @@ export function initRecheck(db) {
       outcome text, email text, city text, attempts integer not null default 0, queued integer, finished integer);
     create index if not exists web_recheck_queue on web_recheck(project, status);`);
   // A dashboard restart interrupts running checks; they simply go back to the queue.
-  db.exec("update web_recheck set status='pending' where status='running'");
+  if (db.prepare("select 1 from web_recheck where status='running' limit 1").get())
+    db.exec("update web_recheck set status='pending' where status='running'");
   // The first release waited on database locks while websites were loading, so pages timed out.
   // Those "unreadable" results are not trustworthy: check them once more.
   if (!readProjectSetting(db, 'web_recheck_requeue_v1')) {

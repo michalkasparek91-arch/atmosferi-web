@@ -68,14 +68,38 @@ async function startCollector() {
     return false;
   }
 }
+function initializeProjectSettings(db){
+  // Zrobee for German-speaking markets: Austria and Germany are switched on once; the user can change it later.
+  if(!readProjectSetting(db,'zrobee_dach_setup')){
+    const current=projectSettings(db,zrobeeFallbackCountries).zrobee.countries;
+    writeProjectSetting(db,'zrobee_countries',[...new Set([...current,'AT','DE'])]);
+    writeProjectSetting(db,'zrobee_dach_setup',true);
+  }
+  // Zrobee abroad, first test markets: Serbia, Sweden and Norway (catalogue + websites; switch off in the country dialog).
+  if(!readProjectSetting(db,'zrobee_nordic_balkan_setup')){
+    const stored=readProjectSetting(db,'zrobee_countries');
+    writeProjectSetting(db,'zrobee_countries',[...new Set([...(Array.isArray(stored)?stored:['AT','DE']),'RS','SE','NO'])]);
+    writeProjectSetting(db,'zrobee_nordic_balkan_setup',true);
+  }
+}
 async function openDashboard() {
   for(let attempt=0;;attempt++) {
     let connection;
-    try { connection=openPlan();initLibrary(connection);return connection; }
+    try {
+      connection=openPlan();
+      initLibrary(connection);
+      initMaps(connection);
+      initRecheck(connection);
+      initLeadIndex(connection);
+      initProjects(connection);
+      initializeProjectSettings(connection);
+      return connection;
+    }
     catch(error) {
       connection?.close();
-      if(![5,6].includes(error.errcode) || attempt>=12) throw error;
-      await delay(1500);
+      if(![5,6].includes(error.errcode & 255))throw error;
+      if(attempt%12===0)console.warn('Start sběrače čeká na zápis do místní databáze.');
+      await delay(Math.min(5000,1000+attempt*500));
     }
   }
 }
@@ -123,9 +147,6 @@ const db = await openDashboard();
 // The collector writes plan.sqlite all the time: the panel waits at most 1.5 s for it instead of five,
 // a skipped write (lead index, history) is simply retried on the next run.
 db.exec('pragma busy_timeout=1500');
-initMaps(db);
-initRecheck(db);
-initLeadIndex(db);
 // Short waits on the panel's own connection: a catalogue load in another process must not freeze it for long.
 // Reader only: setting the schema up waits for write locks (the catalogue loader writes whole countries),
 // which on this thread froze the panel at every start. The catalogue thread does it right after start.
@@ -172,18 +193,6 @@ function readView(op,args,fallback){
     .finally(()=>setTimeout(()=>readShared.delete(key),2000));
   readShared.set(key,job);
   return job;
-}
-// Zrobee for German-speaking markets: Austria and Germany are switched on once; the user can change it later.
-if(!readProjectSetting(db,'zrobee_dach_setup')){
-  const current=projectSettings(db,zrobeeFallbackCountries).zrobee.countries;
-  writeProjectSetting(db,'zrobee_countries',[...new Set([...current,'AT','DE'])]);
-  writeProjectSetting(db,'zrobee_dach_setup',true);
-}
-// Zrobee abroad, first test markets: Serbia, Sweden and Norway (catalogue + websites; switch off in the country dialog).
-if(!readProjectSetting(db,'zrobee_nordic_balkan_setup')){
-  const stored=readProjectSetting(db,'zrobee_countries');
-  writeProjectSetting(db,'zrobee_countries',[...new Set([...(Array.isArray(stored)?stored:['AT','DE']),'RS','SE','NO'])]);
-  writeProjectSetting(db,'zrobee_nordic_balkan_setup',true);
 }
 const coverageCache=new Map();
 let coverageWorker,coverageId=0;
@@ -261,7 +270,6 @@ const indexLeads=(options)=>{
 };
 
 // ---------- projects from the wizard ----------
-initProjects(db);
 const projectDbs=new Map();
 function projectDb(p){if(!projectDbs.has(p.slug))projectDbs.set(p.slug,openProjectDb(p));return projectDbs.get(p.slug);}
 function projectProfiles(slug,country,p){

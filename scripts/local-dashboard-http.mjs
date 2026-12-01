@@ -1,3 +1,4 @@
+import {territoryCache} from './lib/territory-cache.mjs';
 import {createServer,request} from 'node:http';
 import {readFile,writeFile,rename} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -6,6 +7,8 @@ import {Worker,parentPort,workerData} from 'node:worker_threads';
 // Keep the public socket and assets responsive even during a blocking SQLite write in the collector.
 const {port,assets}=workerData;
 const host='127.0.0.1:'+port;
+const territory=territoryCache(workerData.workDir);
+const mapBounds=JSON.parse(await readFile(new URL('./country-bounds.json',import.meta.url),'utf8')).bounds;
 let backend,preview,pendingPreview;
 function initialZrobee(){
   if(preview && Date.now()-preview.at<15000)return Promise.resolve(preview);
@@ -113,6 +116,15 @@ const server=createServer(async(req,res)=>{
         const file=asset?'./local-agency-dashboard/'+asset[0]:'../admin/public/fonts/TTNormsProVariable.woff2';
         const bytes=await readFile(new URL(file,import.meta.url));
         res.writeHead(200,{'Content-Type':asset?.[1]||'font/woff2'}).end(bytes);return;
+      }
+      if(url.pathname==='/api/zrobee/territory'){
+        const country=url.searchParams.get('country');
+        if(!Object.hasOwn(mapBounds,country) || country==='US')return json(res,400,{error:'Neplatná země.'});
+        const {body,at}=await territory(country);
+        const tag='"'+country+'-'+at+'"';
+        res.setHeader('ETag',tag);
+        if(req.headers['if-none-match']===tag){res.writeHead(304).end();return;}
+        res.writeHead(200,{'Content-Type':'application/json; charset=utf-8'}).end(body);return;
       }
       if(url.pathname==='/api/health')return json(res,200,{panel:true,collectorReady:Boolean(backend)});
     }
