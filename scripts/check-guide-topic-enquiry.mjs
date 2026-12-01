@@ -206,3 +206,19 @@ const partnerSchemas=[...partnerHtml.matchAll(/<script type="application\/ld\+js
 const partnerEnquiry=new URL(simulate('/'+partnerGuide,['site'],partnerSchemas,['start.html'])[0],host);
 assert.equal(partnerEnquiry.searchParams.get('via'),'guide_digital');
 assert.equal(partnerEnquiry.searchParams.get('from'),null,'Do not force one service for a mixed brief');
+
+const competitionGuide='architecture-competition-rendering-submission-checklist.html';
+const competitionHtml=read(competitionGuide);
+assert.equal(all.get(competitionGuide),'visualisation');
+assert(competitionHtml.includes('href="studio.html#founder"')&&competitionHtml.includes('href="start.html?lang=en&amp;from=viz"'),'Competition guide has author and scoped CTA');
+for(const [lang,file] of Object.entries({"en":"architectural-visualisation-services-for-architects.html","cs":"architektonicke-vizualizace-pro-architekty.html","de":"architekturvisualisierung-fuer-architekten.html","nb":"arkitekturvisualisering-for-arkitekter.html","fr":"visualisation-architecturale-pour-architectes.html"})){
+ const html=read(file);
+ const block=html.match(/<section id="competition-renderings">([\s\S]*?)<\/section>/)?.[1]||'';
+ assert(block.includes('href="'+competitionGuide+'"'),'Competition guide link '+lang);
+ assert(block.includes('href="start.html?lang='+lang+'&amp;from=viz"'),'Localized competition CTA '+lang);
+ assert(competitionHtml.includes('href="'+file+'#competition-renderings"'),'Reciprocal service link '+lang);
+}
+const compSchemas=[...competitionHtml.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m=>m[1]);
+const compEnquiry=new URL(simulate('/'+competitionGuide,['site'],compSchemas,['start.html?lang=en&from=viz'])[0],host);
+assert.equal(compEnquiry.searchParams.get('via'),'guide_visualisation');
+assert.equal(compEnquiry.searchParams.get('from'),'viz');
