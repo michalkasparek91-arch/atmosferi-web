@@ -253,3 +253,19 @@ const interiorBuyingSchemas=[...interiorBuyingHtml.matchAll(/<script type="appli
 const interiorBuyingEnquiry=new URL(simulate('/'+interiorBuyingGuide,['site'],interiorBuyingSchemas,['start.html?lang=en&from=viz'])[0],host);
 assert.equal(interiorBuyingEnquiry.searchParams.get('via'),'guide_visualisation');
 assert.equal(interiorBuyingEnquiry.searchParams.get('from'),'viz');
+
+const villaGuide='architectural-cgi-for-luxury-villas.html', villaHtml=read(villaGuide);
+assert.equal(all.get(villaGuide),'visualisation');
+assert(villaHtml.includes('href="studio.html#founder"')&&villaHtml.includes('€400 per architectural still, excluding VAT'),'Author and starting price');
+assert(villaHtml.includes('href="index.html#visuals"'),'Current portfolio link');
+for(const [lang,file] of Object.entries({"en":"architectural-visualisation-services-for-architects.html","cs":"architektonicke-vizualizace-pro-architekty.html","de":"architekturvisualisierung-fuer-architekten.html","nb":"arkitekturvisualisering-for-arkitekter.html","fr":"visualisation-architecturale-pour-architectes.html"})){
+ const html=read(file), block=html.match(/<section id="premium-exteriors">([\s\S]*?)<\/section>/)?.[1]||'';
+ assert(block.includes('href="'+villaGuide+'" hreflang="en"'),'Localized guide link '+lang);
+ assert(villaHtml.includes('href="'+file+'#premium-exteriors"'),'Reciprocal villa service '+lang);
+}
+assert(read('sitemap.xml').includes('<loc>'+host+'/'+villaGuide+'</loc>'),'Villa guide sitemap');
+assert(read('architectural-cgi-for-interior-designers.html').includes('href="'+villaGuide+'"'),'Interior guide links villa guide');
+const villaSchemas=[...villaHtml.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m=>m[1]);
+const villaEnquiry=new URL(simulate('/'+villaGuide,['site'],villaSchemas,['start.html?lang=en&from=viz'])[0],host);
+assert.equal(villaEnquiry.searchParams.get('via'),'guide_visualisation');
+assert.equal(villaEnquiry.searchParams.get('from'),'viz');
