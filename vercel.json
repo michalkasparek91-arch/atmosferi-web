@@ -3,6 +3,21 @@
   "ignoreCommand": "node scripts/vercel-ignore-build.mjs",
   "redirects": [
     {
+      "source": "/demos/atmosferi-viz",
+      "destination": "/#visuals",
+      "permanent": true
+    },
+    {
+      "source": "/demos/atmosferi-viz/",
+      "destination": "/#visuals",
+      "permanent": true
+    },
+    {
+      "source": "/demos/atmosferi-viz/index.html",
+      "destination": "/#visuals",
+      "permanent": true
+    },
+    {
       "source": "/sluzby",
       "destination": "https://www.atmosferi.com/",
       "permanent": true

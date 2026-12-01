@@ -115,3 +115,19 @@ const stopped=renderCount;
 tick(4);
 assert(renderCount<=stopped+1,"Paused preview avoids wasted rendering");
 console.log("360° motion and homepage visuals regression tests passed.");
+
+// Homepage CMS and admin share the existing persisted keys, not a second gallery.
+const galleryFeed=fs.readFileSync('assets/home-gallery-controls.js','utf8');
+const galleryManager=fs.readFileSync('admin/src/pages/admin/AdminVisualizations.tsx','utf8');
+const galleryGenerator=fs.readFileSync('scripts/build-visualization-gallery.mjs','utf8');
+const inventory=JSON.parse(fs.readFileSync('admin/src/data/visualization-gallery.ts','utf8').replace(/^export default /,'').replace(/;\s*$/,''));
+const homeGallery=home.split('id="visualGallery"')[1].split('</div>')[0];
+const homeKeys=[...homeGallery.matchAll(/<button\b[^>]*data-full="([^"]+)"/g)].map(m=>'static:'+m[1].replace(/^demos\/atmosferi-viz\//,''));
+assert.deepEqual(inventory.map(x=>x.key),homeKeys,'Admin inventory must come from homepage in same order');
+assert(galleryGenerator.includes("path.join(root, 'index.html')"));
+assert(galleryManager.includes('href="/#visuals"'));
+assert(fs.readFileSync('assets/unified-home.js','utf8').includes('galleryGrid.addEventListener("click"'),'Dynamic images open via delegated lightbox');
+assert(JSON.parse(fs.readFileSync('vercel.json','utf8')).redirects.some(r=>r.source==='/demos/atmosferi-viz/index.html'&&r.destination==='/#visuals'));
+assert(!fs.readFileSync('sitemap.xml','utf8').includes('<loc>https://www.atmosferi.com/demos/atmosferi-viz/index.html</loc>'));
+assert(galleryFeed.includes('published=eq.true')&&galleryFeed.includes('cache: "no-store"'));
+console.log('Homepage gallery inventory and legacy redirect passed.');

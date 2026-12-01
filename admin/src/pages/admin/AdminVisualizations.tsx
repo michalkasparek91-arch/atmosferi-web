@@ -36,9 +36,13 @@ export default function AdminVisualizations() {
   const [pendingSave, setPendingSave] = useState<SavePayload | null>(null);
   const { data: projects = [], isPending, error } = useQuery<PortfolioProject[]>({
     queryKey: ["visualization-projects"], queryFn: async () => {
-      const { data, error } = await db.from("visualization_projects").select("*").order("created_at", { ascending: false });
-      if (error) throw error;
-      return data;
+      const rows: PortfolioProject[] = [];
+      for (let offset = 0; ; offset += 100) {
+        const { data, error } = await db.from("visualization_projects").select("*").order("created_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + 99);
+        if (error) throw error;
+        rows.push(...data);
+        if (data.length < 100) return rows;
+      }
     },
   });
   useEffect(() => () => { previews.current.forEach(URL.revokeObjectURL); }, []);
@@ -138,8 +142,8 @@ export default function AdminVisualizations() {
     finally { running.current = false; setBusy(false); }
   }
   return <div className="max-w-6xl mx-auto pb-12">
-    <AdminPageHeader icon={Images} title="Portfolio vizualizací" subtitle="Obrázky nahrajte jednou. Komprese a hlavní portfolio se propojí automaticky."
-      actions={<Button asChild variant="outline"><a href="/demos/atmosferi-viz/index.html#work" target="_blank" rel="noopener noreferrer"><ExternalLink className="w-4 h-4 mr-2" />Otevřít portfolio</a></Button>} />
+    <AdminPageHeader icon={Images} title="Portfolio vizualizací" subtitle="Správa hlavní galerie na úvodní stránce. Nahrané obrázky, pořadí a viditelnost se propisují automaticky."
+      actions={<Button asChild variant="outline"><a href="/#visuals" target="_blank" rel="noopener noreferrer"><ExternalLink className="w-4 h-4 mr-2" />Otevřít portfolio</a></Button>} />
     <VisualizationGalleryManager projects={projects} disabled={busy || !!pendingSave || isPending || !!error} />
     <div className="grid lg:grid-cols-[1fr_1.15fr] gap-6">
       <fieldset disabled={busy || !!pendingSave} className="space-y-5 rounded-xl border p-5 min-w-0">

@@ -69,7 +69,7 @@ export function VisualizationGalleryManager({ projects, disabled = false }: { pr
   return <section className="my-8 rounded-xl border p-5 space-y-4">
     <div className="flex flex-wrap justify-between gap-4 items-start">
       <div><h2 className="text-lg font-semibold">Obrázky na webu</h2>
-        <p className="text-sm text-muted-foreground mt-1">Původní galerie i publikované projekty. Pořadí změňte přetažením nebo šipkami. Odebrané obrázky můžete kdykoliv vrátit.</p>
+        <p className="text-sm text-muted-foreground mt-1">Galerie na homepage a publikované projekty. Pořadí změňte přetažením nebo šipkami. Odebrané obrázky můžete kdykoliv vrátit.</p>
         <p className="text-sm mt-2">{items.filter(i => !i.hidden).length} na webu · {items.filter(i => i.hidden).length} odebraných</p>
       </div>
       <div className="flex gap-2"><Button variant="outline" disabled={blocked || !draft} onClick={() => setDraft(null)}>Zahodit změny</Button><Button disabled={blocked || !draft} onClick={save}>{saving ? "Ukládám…" : "Uložit galerii"}</Button></div>

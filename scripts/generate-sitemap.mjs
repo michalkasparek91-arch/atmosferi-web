@@ -5,7 +5,7 @@ const escape=s=>s.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<
 // dynamic case shell, internal exports and fictional demo practice websites.
 const excluded=new Set(['case.html','email-templates.html','extracted_html.html','index-print.html']);
 const files=fs.readdirSync('.').filter(f=>f.endsWith('.html')&&!excluded.has(f));
-files.push('demos/atmosferi-viz/index.html');
+// Legacy visualisation page redirects to the homepage; its image and video assets remain available.
 const pages=[];
 for(const file of files){
  const html=fs.readFileSync(file,'utf8');

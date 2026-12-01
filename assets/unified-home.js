@@ -99,9 +99,10 @@
 
   /* The full architecture archive keeps its individual project series in
      one native, keyboard-accessible dialog. No duplicate gallery script. */
+  var galleryGrid = document.getElementById("visualGallery");
   var gallery = Array.from(document.querySelectorAll(".un-viz-item"));
   var lightbox = document.getElementById("visualLightbox");
-  if (gallery.length && lightbox && typeof lightbox.showModal === "function") {
+  if (galleryGrid && lightbox && typeof lightbox.showModal === "function") {
     var large = document.getElementById("visualLarge");
     var count = document.getElementById("visualCount");
     var title = document.getElementById("visualTitle");
@@ -151,10 +152,10 @@
       closeButton.focus({ preventScroll: true });
     }
 
-    gallery.forEach(function (imageButton) {
-      imageButton.addEventListener("click", function () {
-        openImage(imageButton);
-      });
+    // Delegation also covers CMS tiles created after the initial page load.
+    galleryGrid.addEventListener("click", function (event) {
+      var imageButton = event.target.closest(".un-viz-item");
+      if (imageButton && galleryGrid.contains(imageButton)) openImage(imageButton);
     });
     closeButton.addEventListener("click", function () { lightbox.close(); });
     previous.addEventListener("click", function () { showImage(activeIndex - 1); });
