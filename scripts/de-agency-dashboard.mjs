@@ -15,11 +15,12 @@ import { collectorStatus, history, openPlan, scopeConfig, setActiveCountries, sn
 import { zrobeeCatalog, initLibrary, saveProfile, changeProfile, libraryState, profileCsv, runLibraryPage } from './lib/zrobee-scrapers.mjs';
 import {scraperAnalytics} from './lib/scraper-analytics.mjs';
 import {platformState,projectSettings,zrobeeFallbackCountries,zrobeeLeads} from './lib/scraper-platform.mjs';
-import {initLeadIndex,refreshLeadIndex,leadList} from './lib/lead-index.mjs';
+import {initLeadIndex,leadList} from './lib/lead-index.mjs';
 import {mapCardsCsv,atmosferiCountryCsv,zrobeeSearchCsvRows} from './lib/country-export.mjs';
 import {openZrobeeCatalog,enrichCatalogBatch,catalogCoverage,catalogPlaces,catalogCsv,gapServices,catalogCountries,adminCountries} from './lib/zrobee-catalog.mjs';
 import {createGapProfiles,createPlanProfiles,zrobeeRepo,largestCities,runMapPage} from './lib/zrobee-scrapers.mjs';
-import {adminConfigured,resolveAdminConnection,keyFromCli,storeAdminKey,syncAdmin,syncAdminAll,markPlacesInAdmin,adminCoverage} from './lib/zrobee-admin.mjs';
+import {startFreezeWatch} from './lib/freeze-watch.mjs';
+import {adminConfigured,resolveAdminConnection,keyFromCli,storeAdminKey,syncAdmin,syncAdminAll,markPlacesInAdmin,adminCoverage,adminProgress} from './lib/zrobee-admin.mjs';
 import {importCountries,importDue,runImport,importState,setImportSettings} from './lib/zrobee-import.mjs';
 import {readProjectSetting} from './lib/de-agency-plan.mjs';
 import {feedBingMaps} from './lib/catalog-sources.mjs';
@@ -97,18 +98,27 @@ for(const level of ['log','info','warn','error']){
   };
 }
 const childLog=child=>{for(const stream of [child.stdout,child.stderr])stream?.on('data',chunk=>logStream.write(chunk));};
+// A forgotten .catch somewhere must not take the whole panel down (a nightly import once did): log it, keep running.
+process.on('unhandledRejection',error=>logStream.write(stamp()+' Nezachycená chyba: '+(error?.stack||error)+'\n'));
 process.on('uncaughtException',error=>{logStream.write(stamp()+' Pád panelu: '+(error.stack||error.message)+'\n');logStream.end(()=>process.exit(1));setTimeout(()=>process.exit(1),2000).unref();});
 // A blocked event loop shows up here instead of as a silently hanging page.
 let lastBeat=Date.now();
 // What the panel was doing when it froze: the jobs started shortly before or during the block.
 const activity=[];
 const doing=name=>{activity.push([Date.now(),name]);if(activity.length>40)activity.shift();};
-setInterval(()=>{const lag=Date.now()-lastBeat-5000;
-  if(lag>2000){freezes.push({at:Date.now(),ms:lag});if(freezes.length>200)freezes.shift();}
-  if(lag>60000)panelAlert('zamrznuti','Panel byl '+Math.round(lag/1000)+' s zablokovaný','Hlavní vlákno panelu neodpovídalo '+Math.round(lag/1000)+' s. Co běželo, je v dashboard-node.log.');
-  if(lag>8000){const during=[...new Set(activity.filter(([t])=>t>=lastBeat-1000).map(([,n])=>n))];
-    console.warn('Panel byl '+Math.round(lag/1000)+' s zablokovaný'+(during.length?' (běželo: '+during.join(', ')+')':'')+'.');}
-  lastBeat=Date.now();},5000).unref();
+// A gap the clock thread saw too is the computer sleeping, not the panel freezing (lib/freeze-watch.mjs);
+// a real freeze also leaves a CPU profile in profiles/ that shows where the panel was stuck.
+const freezeWatch=process.env.DASHBOARD_SMOKE?null:startFreezeWatch(workDir,{log:text=>console.log(text)});
+setInterval(()=>{const lag=Date.now()-lastBeat-5000,since=lastBeat;
+  lastBeat=Date.now();
+  if(lag<=2000)return;
+  const during=[...new Set(activity.filter(([t])=>t>=since-1000).map(([,n])=>n))];
+  void (freezeWatch?freezeWatch.classify(lag):Promise.resolve('freeze')).then(kind=>{
+    if(kind==='sleep'){if(lag>60000)console.log('Počítač spal '+Math.round(lag/60000)+' min, panel pokračuje.');return;}
+    freezes.push({at:Date.now(),ms:lag});if(freezes.length>200)freezes.shift();
+    if(lag>60000)panelAlert('zamrznuti','Panel byl '+Math.round(lag/1000)+' s zablokovaný','Hlavní vlákno panelu neodpovídalo '+Math.round(lag/1000)+' s. Co běželo, je v dashboard-node.log.');
+    if(lag>8000)console.warn('Panel byl '+Math.round(lag/1000)+' s zablokovaný'+(during.length?' (běželo: '+during.join(', ')+')':'')+'.');
+  });},5000).unref();
 const db = await openDashboard();
 // The collector writes plan.sqlite all the time: the panel waits at most 1.5 s for it instead of five,
 // a skipped write (lead index, history) is simply retried on the next run.
@@ -117,7 +127,9 @@ initMaps(db);
 initRecheck(db);
 initLeadIndex(db);
 // Short waits on the panel's own connection: a catalogue load in another process must not freeze it for long.
-const zrobeeDb = openZrobeeCatalog(undefined,{busy:1500,autocheckpoint:false});
+// Reader only: setting the schema up waits for write locks (the catalogue loader writes whole countries),
+// which on this thread froze the panel at every start. The catalogue thread does it right after start.
+const zrobeeDb = openZrobeeCatalog(undefined,{busy:1500,autocheckpoint:false,reader:true});
 // Long catalogue writes (admin links, log checkpoints) run in their own thread.
 let catalogWorker=null,catalogSeq=0;
 const catalogCalls=new Map();
@@ -136,6 +148,7 @@ let catalogWal=null;
 const catalogCheckpoint=()=>void inCatalogWorker('checkpoint').then(r=>{catalogWal=r?.wal??null;if(r?.busy)console.log('Katalog · zkrácení logu počká, někdo právě čte (log '+Math.round((r.wal||0)/1048576)+' MB).');})
   .catch(error=>console.error('Katalog · zkrácení logu:',error.message));
 setTimeout(catalogCheckpoint,30000).unref();
+if(!process.env.DASHBOARD_SMOKE)void inCatalogWorker('ready').catch(error=>console.error('Katalog (příprava):',error.message));
 setInterval(catalogCheckpoint,10*60000).unref();
 // Heavy read-only views of plan.sqlite (Atmosferi plan, history, project overview) in their own thread.
 // If the thread fails, the same view is computed here as before, so nothing is ever missing.
@@ -238,8 +251,11 @@ function zrobeeCoverage(country){
 }
 // The contact index is written in the collection thread; before that thread is up, here as before.
 const workCalls=new Map();let workSeq=0;
+// Before the collection thread is up (the first seconds after a start, or half a minute after it crashed)
+// the request waits for it: rebuilding the index here froze the whole panel for over a minute.
+let indexWaiting=null;
 const indexLeads=(options)=>{
-  if(!workWorker)return refreshLeadIndex(db,workDir,options).catch(error=>console.error('Index kontaktů:',error.message));
+  if(!workWorker){indexWaiting={...indexWaiting,...options,force:Boolean(indexWaiting?.force||options?.force)};return Promise.resolve();}
   return new Promise(resolve=>{const id=++workSeq;workCalls.set(id,resolve);workWorker.postMessage({call:'indexLeads',id,options});})
     .then(r=>{if(r?.error)console.error('Index kontaktů:',r.error);return r?.result;});
 };
@@ -319,6 +335,7 @@ function startWork(){
     if(m.error)console.error(m.error);
     if(m.state){if('nextPageBusy' in m.state)nextPageBusy=m.state.nextPageBusy;if('projectWebBusy' in m.state)projectWebBusy=m.state.projectWebBusy;}
   });
+  if(indexWaiting){const options=indexWaiting;indexWaiting=null;void indexLeads(options);}
   workWorker.on('error',error=>console.error('Sběr (vlákno):',error.message));
   // A crashed collection thread comes back in half a minute; the panel itself keeps running.
   workWorker.on('exit',code=>{workWorker=null;for(const done of workCalls.values())done({error:'Vlákno sběru skončilo.'});workCalls.clear();nextPageBusy=false;projectWebBusy=null;console.error('Vlákno sběru skončilo ('+code+'), znovu za 30 s.');setTimeout(startWork,30000).unref();});
@@ -416,17 +433,22 @@ const server = createServer(async (req, res) => {
           // One connection for the whole project: shown next to the project's settings, not under each country.
           let sync=[];
           try{sync=zrobeeDb.prepare("select country,at,status,detail from admin_sync where country<>'*' order by at desc").all();}catch{/* table appears with the first sync */}
-          state.view.admin={connected:adminConfigured(zrobeeRepo),sync};
+          state.view.admin={connected:adminConfigured(zrobeeRepo),sync,progress:adminProgress(zrobeeDb)};
         }
         return json(addProjectTabs(db,state,projectWebBusy));
+      }
+      // The admin pairing progress alone: polled every few seconds while the panel's copy of the admin fills.
+      if(url.pathname==='/api/zrobee/admin-progress'){
+        return json({connected:adminConfigured(zrobeeRepo),progress:adminProgress(zrobeeDb)});
       }
       // Health of the panel itself: freezes, threads, the catalogue's write-ahead log, queues, recent problems.
       if(url.pathname==='/api/health/detail'){
         const hour=Date.now()-3600000,lastHour=freezes.filter(f=>f.at>=hour);
         let pendingImports=null;
         if(!healthQueues||Date.now()-healthQueues.at>60000){
-          const q={at:Date.now(),websites:null,recheck:null};
-          try{q.websites=zrobeeDb.prepare("select count(*) n from places where web_status is null and website is not null").get().n;}catch{/* busy */}
+          const q={at:Date.now(),websites:healthQueues?.websites??null,recheck:null};
+          // Counted in the catalogue thread; the answer lands in the next look at the health dialog.
+          void inCatalogWorker('queue').then(r=>{q.websites=r.websites;}).catch(()=>{});
           try{q.recheck=db.prepare("select count(*) n from web_recheck where status='pending'").get().n;}catch{/* busy */}
           healthQueues=q;
         }
@@ -887,11 +909,12 @@ function importBlocked(country){
 async function importTick(country,trigger='night'){
   // Bring the mirror up to date right before sending, so nothing the admin already has goes again.
   await adminTick();
-  const blocked=importBlocked(country);
+  let blocked;
+  try{blocked=importBlocked(country);}catch(error){blocked='Katalog je právě zaneprázdněný ('+error.message+'), zkusí se znovu.';}
   if(blocked)return {error:blocked};
   importBusy=country;
   try{
-    const result=await inCatalogWorker('import',{repo:zrobeeRepo,country,trigger});
+    const result=await inCatalogWorker('import',{repo:zrobeeRepo,country,trigger}).catch(error=>({error:error.message,sent:0,inserted:0,merged:0}));
     console.log(JSON.stringify({source:'Import do adminu Zrobee',country,trigger,...result}));
     if(result.error&&trigger==='night')panelAlert('import','Noční import do adminu selhal',countryLabelCs(country)+': '+result.error+'\n\nOdesláno '+result.sent+' firem, nových '+result.inserted+', doplněných '+result.merged+'.');
     return result;
@@ -900,7 +923,10 @@ async function importTick(country,trigger='night'){
 setInterval(()=>{
   const {zrobee}=projectSettings(db,zrobeeCountries());
   if(!zrobee.on)return;
-  for(const country of importCountries)if(zrobee.countries.includes(country)&&importDue(zrobeeDb,country)){void importTick(country);break;}
+  for(const country of importCountries){
+    let due=false;try{due=importDue(zrobeeDb,country);}catch{/* catalogue busy: next round in 5 minutes */}
+    if(zrobee.countries.includes(country)&&due){void importTick(country).catch(error=>console.error('Import do adminu:',error.message));break;}
+  }
 },5*60000).unref();
 // Hourly is enough: the import refreshes the mirror right before it sends anything.
 setInterval(()=>void adminTick(),60*60000).unref();

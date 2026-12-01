@@ -25,6 +25,24 @@ export function initAdminMirror(db) {
   const adminColumns = new Set(db.prepare('pragma table_info(admin_leads)').all().map(c => c.name));
   if (!adminColumns.has('lat')) db.exec(`alter table admin_leads add column lat real; alter table admin_leads add column lon real;
     update admin_sync set full_at=null, full_running=0 where country<>'*'; delete from admin_sync where country='*';`);
+  // How many contacts the admin has in the country, read once at the start of each full pass (progress bar).
+  if (!new Set(db.prepare('pragma table_info(admin_sync)').all().map(c => c.name)).has('total')) db.exec('alter table admin_sync add column total integer');
+}
+
+// How far the panel's copy of the admin is: per country the contacts read in the running full pass
+// (or all, between passes) against the admin's own count. Cheap: index on admin_leads(country).
+export function adminProgress(db) {
+  let rows = [];
+  try {
+    rows = db.prepare(`select s.country,s.status,s.at,s.total,coalesce(s.full_running,0) running,s.full_at,s.detail,
+        (select count(*) from admin_leads a where a.country=s.country and (coalesce(s.full_running,0)=0 or a.pass=s.pass)) read
+      from admin_sync s where s.country<>'*' order by s.country`).all();
+  } catch { /* the mirror appears with the first sync */ }
+  const syncing = rows.filter(r => r.running || !r.full_at);
+  const known = rows.filter(r => Number.isFinite(r.total));
+  const total = known.reduce((n, r) => n + r.total, 0), read = known.reduce((n, r) => n + Math.min(r.read, r.total), 0);
+  return { countries: rows.map(r => ({ ...r, running: Boolean(r.running) })), syncing: syncing.length > 0,
+    read, total, share: !syncing.length ? 1 : total ? read / total : null };
 }
 
 // Keys a business is recognised by in both databases.
@@ -118,6 +136,17 @@ function restClient({ url, key }, fetcher = fetch, timeout = 30000) {
   };
 }
 
+// The admin's count of rows matching a filter (Content-Range of a one-row read). Null if it cannot tell.
+async function countRows({ url, key }, table, params, fetcher = fetch) {
+  try {
+    const response = await fetcher(`${url}/rest/v1/${table}?${new URLSearchParams({ ...params, limit: '1' })}`, {
+      headers: { ...authHeaders(key), Prefer: 'count=exact' }, redirect: 'error', signal: AbortSignal.timeout(30000) });
+    if (!response.ok) return null;
+    const total = Number((response.headers.get('content-range') || '').split('/')[1]);
+    return Number.isFinite(total) ? total : null;
+  } catch { return null; }
+}
+
 // New sb_secret_ keys go in apikey only; legacy JWT keys also as the bearer token.
 export const authHeaders = key => ({ apikey: key, ...(key.startsWith('eyJ') ? { Authorization: 'Bearer ' + key } : {}), Accept: 'application/json' });
 
@@ -140,13 +169,17 @@ export async function syncAdmin(db, country, connection, { fetcher = fetch, page
   const get = restClient(connection, fetcher);
   const state = db.prepare('select * from admin_sync where country=?').get(country) || {};
   let pass = state.pass || 0, fullRunning = Boolean(state.full_running), cursorAt = state.cursor_at || null, cursorId = state.cursor_id || null;
-  if (!fullRunning && (!state.full_at || now - state.full_at > fullEvery)) { pass++; fullRunning = true; cursorAt = cursorId = null; }
-  const save = (status, extra = {}) => db.prepare(`insert into admin_sync(country,cursor_at,cursor_id,at,pass,full_running,full_at,status,detail)
-      values(?,?,?,?,?,?,?,?,null) on conflict(country) do update set cursor_at=excluded.cursor_at,cursor_id=excluded.cursor_id,at=excluded.at,
-      pass=excluded.pass,full_running=excluded.full_running,full_at=excluded.full_at,status=excluded.status,detail=null`)
-    .run(country, cursorAt, cursorId, now, pass, Number(fullRunning), extra.fullAt ?? state.full_at ?? null, status);
+  let total = state.total ?? null;
+  if (!fullRunning && (!state.full_at || now - state.full_at > fullEvery)) { pass++; fullRunning = true; cursorAt = cursorId = null; total = null; }
+  // One count per full pass, for the progress bar next to the admin connection.
+  if (fullRunning && total == null) total = await countRows(connection, 'akvizice_kontakty', { select: 'lead_id', zeme: 'eq.' + country }, fetcher);
+  const save = (status, extra = {}) => db.prepare(`insert into admin_sync(country,cursor_at,cursor_id,at,pass,full_running,full_at,status,detail,total)
+      values(?,?,?,?,?,?,?,?,null,?) on conflict(country) do update set cursor_at=excluded.cursor_at,cursor_id=excluded.cursor_id,at=excluded.at,
+      pass=excluded.pass,full_running=excluded.full_running,full_at=excluded.full_at,status=excluded.status,detail=null,total=excluded.total`)
+    .run(country, cursorAt, cursorId, now, pass, Number(fullRunning), extra.fullAt ?? state.full_at ?? null, status, total);
   let pages = 0, changed = 0, finished = false;
   try {
+    if (fullRunning) await write(db, () => save('running'));
     while (pages < maxPages) {
       const params = { select: 'lead_id,aktualizovano_at', zeme: 'eq.' + country, order: 'aktualizovano_at.asc,lead_id.asc', limit: String(pageSize) };
       if (cursorAt) params.or = `(aktualizovano_at.gt."${cursorAt}",and(aktualizovano_at.eq."${cursorAt}",lead_id.gt.${cursorId}))`;

@@ -47,7 +47,7 @@ function renderHead(){
   else text=view.active?'Sbírá · '+view.active+' '+(view.active===1?'profil':view.active<5?'profily':'profilů'):'Zapnuto · žádný aktivní profil';
   const status=$('status');status.replaceChildren(node('i',null,'dot '+(!info.on?'off':/^Sbírá/.test(text)?'on':/neodpovídá|selhala/.test(text)?'warn':'idle')),node('span',text));
   $('kpis').replaceChildren(...view.kpis.map(([label,value,type])=>{
-    const e=node('div',null,'kpi');e.append(node('b',type==='pct'?(value==null?'—':pct(value)):fmt(value)),node('span',label));return e;}),node('span',view.kpiNote||'24 h','kpi-note'));
+    const e=node('div',null,'kpi');e.append(node('b',type==='pct'?(value==null?'—':pct(value)):fmt(value)),node('span',label));return e;}),...(view.pulse?[pulseChart(view.pulse)]:[]),node('span',view.kpiNote||'24 h','kpi-note'));
   const rc=info.recheck;
   $('recheck').hidden=!rc?.total;
   if(rc?.total){
@@ -55,6 +55,40 @@ function renderHead(){
     const left=rc.total-rc.done;
     $('recheckText').textContent=fmt(rc.done)+' / '+fmt(rc.total)+' · '+fmt(rc.emails)+' e-mailů'+(left&&!info.on?' · pozastaveno':left?'':' · hotovo');
   }
+}
+
+// How the collection runs: the last 24 hours hour by hour. One axis, one unit (websites):
+// a light bar = websites checked that hour, the dark part of it = those with a contact found.
+function pulseChart(hours){
+  const W=168,H=30,bw=5,gap=2,ns='http://www.w3.org/2000/svg';
+  const max=Math.max(1,...hours.map(h=>Math.max(h.checks,h.contacts)));
+  const svg=document.createElementNS(ns,'svg');
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('width',W);svg.setAttribute('height',H);svg.setAttribute('role','img');
+  const total=hours.reduce((n,h)=>n+h.checks,0),found=hours.reduce((n,h)=>n+h.contacts,0);
+  svg.setAttribute('aria-label',`Posledních 24 hodin: ${total} prověřených webů, ${found} kontaktů`);
+  const base=document.createElementNS(ns,'line');
+  Object.entries({x1:0,x2:W,y1:H-.5,y2:H-.5,class:'pulse-base'}).forEach(([k,v])=>base.setAttribute(k,v));svg.append(base);
+  const now=new Date();
+  hours.forEach((h,i)=>{
+    const x=i*(bw+gap),g=document.createElementNS(ns,'g');g.setAttribute('class','pulse-hour');
+    const from=new Date(now-(23-i)*3600000-3600000),to=new Date(now-(23-i)*3600000);
+    const t=document.createElementNS(ns,'title');
+    t.textContent=`${from.toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'})}–${to.toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'})} · ${fmt(h.checks)} webů · ${fmt(h.contacts)} kontaktů`;
+    const hit=document.createElementNS(ns,'rect');
+    Object.entries({x:x-1,y:0,width:bw+gap,height:H,class:'pulse-hit'}).forEach(([k,v])=>hit.setAttribute(k,v));
+    g.append(t,hit);
+    for(const [value,cls] of [[h.checks,'pulse-checks'],[h.contacts,'pulse-contacts']]){
+      if(!value)continue;
+      const height=Math.max(2,value/max*(H-2)),r=document.createElementNS(ns,'rect');
+      Object.entries({x,y:H-1-height,width:bw,height,rx:1.5,class:cls}).forEach(([k,v])=>r.setAttribute(k,v));g.append(r);
+    }
+    svg.append(g);
+  });
+  const box=node('div',null,'run-curve'),legend=node('span',null,'pulse-legend');
+  legend.append(node('i',null,'checks'),node('span','weby'),node('i',null,'contacts'),node('span','kontakty'));
+  box.title='Posledních 24 hodin po hodinách';
+  box.append(svg,legend);
+  return box;
 }
 
 /* ---------- countries ---------- */
@@ -234,11 +268,37 @@ function searchPanel(c){
 // opens a dialog for the secret key (or lets the panel try the Supabase CLI).
 function adminChip(){
   const chip=$('adminChip'),admin=project==='Zrobee'&&!data.view.custom?data.view.admin:null;
-  chip.hidden=!admin;if(!admin)return;
-  const errors=(admin.sync||[]).filter(x=>x.status==='error'),last=(admin.sync||[]).find(x=>x.status==='ready');
-  chip.className='admin-chip '+(!admin.connected?'off':errors.length?'warn':'on');
-  chip.textContent=!admin.connected?'Připojit admin':errors.length?'Admin · chyba synchronizace':'Admin připojen';
-  chip.title=!admin.connected?'Připojit admin Zrobee pro celý projekt':errors.length?errors.map(x=>x.country+': '+x.detail).join('\n'):last?'Synchronizováno '+ago(last.at):'Načítá se, co admin už má…';
+  chip.hidden=!admin;if(!admin){clearTimeout(adminPoll);return;}
+  drawAdminChip(admin.connected,admin.progress);
+}
+// While the panel pairs its copy with the admin, the button fills up like a progress bar
+// (contacts read / contacts the admin has) and asks only for this small number every few seconds.
+let adminPoll=0;
+function drawAdminChip(connected,p){
+  const chip=$('adminChip');
+  const rows=p?.countries||[],errors=rows.filter(x=>x.status==='error'),syncing=connected&&p?.syncing;
+  const share=syncing?(p.share==null?null:Math.max(0.02,Math.min(1,p.share))):1;
+  chip.className='admin-chip '+(!connected?'off':errors.length?'warn':syncing?'sync':'on')+(syncing&&share==null?' unknown':'');
+  chip.style.setProperty('--fill',((share??0)*100).toFixed(1)+'%');
+  chip.textContent=!connected?'Připojit admin':errors.length?'Admin · chyba synchronizace':syncing?'Páruji admin'+(share==null?'…':' · '+Math.floor(share*100)+' %'):'Admin připojen';
+  const last=rows.filter(x=>x.status==='ready').sort((a,b)=>b.at-a.at)[0];
+  chip.title=!connected?'Připojit admin Zrobee pro celý projekt'
+    :errors.length?errors.map(x=>x.country+': '+x.detail).join('\n')
+    :syncing?rows.map(x=>x.country+': '+fmt(x.read)+(Number.isFinite(x.total)?' / '+fmt(x.total):'')+(x.running||!x.full_at?' · načítá se':' · hotovo')).join('\n')
+    :last?'Synchronizováno '+ago(last.at):'Načítá se, co admin už má…';
+  clearTimeout(adminPoll);
+  if(syncing&&!errors.length)adminPoll=setTimeout(pollAdmin,5000);
+}
+async function pollAdmin(){
+  if(document.hidden||project!=='Zrobee'){adminPoll=setTimeout(pollAdmin,5000);return;}
+  try{
+    const r=await fetch('/api/zrobee/admin-progress',{signal:AbortSignal.timeout(8000)});
+    const a=await r.json();if(!r.ok)throw Error();
+    const was=data?.view?.admin?.progress?.syncing;
+    if(data?.view?.admin)Object.assign(data.view.admin,{connected:a.connected,progress:a.progress});
+    drawAdminChip(a.connected,a.progress);
+    if(was&&!a.progress?.syncing)void refresh(true); // paired: coverage now counts the whole admin
+  }catch{adminPoll=setTimeout(pollAdmin,10000);}
 }
 function openAdminDialog(){
   const admin=data?.view?.admin||{};

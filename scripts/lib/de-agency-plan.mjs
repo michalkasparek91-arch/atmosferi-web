@@ -102,15 +102,22 @@ function initializePlan(db) {
     add.run('DE', 'marketing', overtureJob);
     writeSetting(db, 'scope_ready', true);
   });
-  db.exec(`create temp view scoped_jobs as select j.*, j.rowid as sequence, m.country from jobs j
-    join municipalities m using(ags) join plan_countries c on c.country=m.country
-    join plan_terms t on t.country=m.country and t.kind=j.kind and t.term=j.term`);
+  scopedJobsView(db);
   const taxonomy = JSON.stringify(termsByKind);
   if (readSetting(db, 'taxonomy') !== taxonomy) changes(db, () => {
     const addTerm = db.prepare("insert or ignore into jobs (ags,kind,term) select ags,?,? from municipalities where active=1 and country='DE'");
     for (const [kind, terms] of Object.entries(termsByKind)) for (const term of terms) addTerm.run(kind, term);
     writeSetting(db, 'taxonomy', taxonomy);
   });
+  return db;
+}
+
+// The jobs of the active countries and terms. A temporary view lives only in the connection that made it,
+// so every connection reading the plan (also the read-only ones in the panel's threads) creates its own.
+export function scopedJobsView(db) {
+  db.exec(`create temp view if not exists scoped_jobs as select j.*, j.rowid as sequence, m.country from jobs j
+    join municipalities m using(ags) join plan_countries c on c.country=m.country
+    join plan_terms t on t.country=m.country and t.kind=j.kind and t.term=j.term`);
   return db;
 }
 

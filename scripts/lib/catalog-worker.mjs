@@ -15,7 +15,9 @@ import { geoAggregate, geoService, geoGapPlan } from './zrobee-geo.mjs';
 import { sendAlert } from './panel-alerts.mjs';
 
 let db;
-const open = () => db ??= openZrobeeCatalog(undefined, { reader: true });
+// This thread sets the catalogue's schema up (the panel's own connection only reads) and may wait long for
+// locks: the catalogue loader writes whole countries, and waiting here blocks nobody.
+const open = () => db ??= openZrobeeCatalog(undefined, { busy: 30000 });
 const placeRows = new Map();
 
 async function link(d, country, force) {
@@ -47,6 +49,10 @@ function geo(country, categories, fresh) {
 }
 
 const ops = {
+  // Right after the panel starts: open the catalogue and set its schema up here, not on the panel's thread.
+  ready() { open(); return true; },
+  // How many catalogue websites still wait for their first visit (panel health).
+  queue() { return { websites: open().prepare('select count(*) n from places where web_status is null and website is not null').get().n }; },
   async alert({ repo, kind, predmet, text }) {
     const connection = await resolveAdminConnection(repo).catch(() => null);
     return sendAlert(workDir, connection, kind, predmet, text);
@@ -85,11 +91,16 @@ const ops = {
   // Tries a few times: a reader holding an old snapshot blocks the final truncation, not the copying.
   async checkpoint() {
     let result;
-    for (let attempt = 0; attempt < 5; attempt++) {
-      result = open().prepare('pragma wal_checkpoint(TRUNCATE)').get();
-      if (!result.busy) break;
-      await new Promise(r => setTimeout(r, 15000));
-    }
+    const d = open();
+    // Short waits for readers here: the long lock wait of this connection would hold up the quick reads.
+    d.exec('pragma busy_timeout=2000');
+    try {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        result = d.prepare('pragma wal_checkpoint(TRUNCATE)').get();
+        if (!result.busy) break;
+        await new Promise(r => setTimeout(r, 15000));
+      }
+    } finally { d.exec('pragma busy_timeout=30000'); }
     let wal = 0; try { wal = statSync(catalogFile + '-wal').size; } catch { /* no log */ }
     return { ...result, wal };
   },

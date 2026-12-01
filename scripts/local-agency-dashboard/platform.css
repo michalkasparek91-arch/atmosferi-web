@@ -266,6 +266,12 @@ dialog.wizard .dialog-foot .primary{margin-left:auto}
 .admin-chip.on{color:#2f7d5b;border-color:#cfe5da;background:#f3faf6}
 .admin-chip.off{color:#b4571d;border-color:#f0d3bd;background:#fff8f2}
 .admin-chip.warn{color:#a23b2a;border-color:#f0c9c0;background:#fff5f3}
+.admin-chip.sync{color:#2f7d5b;border-color:#cfe5da;background:linear-gradient(90deg,#cfeadc var(--fill,0%),#fff var(--fill,0%));transition:background .6s}
+.admin-chip.sync::before{animation:admin-pulse 1.2s ease-in-out infinite}
+.admin-chip.sync.unknown{background:linear-gradient(90deg,#fff 0%,#e3f3ea 50%,#fff 100%) 0 0/200% 100%;animation:admin-wait 1.6s linear infinite}
+@keyframes admin-pulse{50%{opacity:.25}}
+@keyframes admin-wait{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.admin-chip.sync::before,.admin-chip.sync.unknown{animation:none}}
 .admin-help{margin:14px 0 12px;line-height:1.5}
 #adminDialog .field{display:grid;gap:6px;font-size:12.5px;font-weight:600}
 #adminDialog .field input{font:inherit;font-size:13px;padding:9px 11px;border:1px solid #ccd9d2;border-radius:9px}
@@ -297,3 +303,16 @@ dialog.wizard .dialog-foot .primary{margin-left:auto}
 
 /* import preview */
 dialog.preview{height:auto;max-height:86vh}dialog.preview .leads-table{padding:0 24px 24px;overflow:auto}
+
+/* 24-hour curve next to the numbers on top */
+.summary .run-curve{display:flex;align-items:center;gap:9px;align-self:center}
+.run-curve svg{display:block;flex:none}
+.pulse-base{stroke:#dfe6e2;stroke-width:1}
+.pulse-checks{fill:#6cc497}
+.pulse-contacts{fill:#0f6b42}
+.pulse-hit{fill:transparent}
+.pulse-hour:hover .pulse-checks{fill:#52b583}
+.pulse-hour:hover .pulse-hit{fill:rgba(15,107,66,.07)}
+.pulse-legend{display:grid;grid-template-columns:auto auto;align-items:center;gap:3px 5px;font-size:11px;color:var(--muted);line-height:1}
+.pulse-legend i{width:7px;height:7px;border-radius:2px;display:block}
+.pulse-legend i.checks{background:#6cc497}.pulse-legend i.contacts{background:#0f6b42}

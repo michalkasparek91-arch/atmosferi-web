@@ -6,9 +6,10 @@ import {platformState,zrobeeFallbackCountries} from './lib/scraper-platform.mjs'
 import {zrobeeCatalog} from './lib/zrobee-scrapers.mjs';
 import {adminCountries} from './lib/zrobee-catalog.mjs';
 import {addProjectTabs} from './lib/dashboard-project-tabs.mjs';
+import {scopedJobsView} from './lib/de-agency-plan.mjs';
 
 // A first-time visitor can read the last committed runs while the collector is busy starting or writing.
-const db=new DatabaseSync(join(workerData.workDir,'plan.sqlite'),{readOnly:true});
+const db=scopedJobsView(new DatabaseSync(join(workerData.workDir,'plan.sqlite'),{readOnly:true}));
 try {
   let catalog;
   try {catalog=zrobeeCatalog();} catch {/* Project settings still work without the adjacent checkout. */}

@@ -128,9 +128,18 @@ function atmosferiView(db,settings,now,since){
   const imported=db.prepare('select coalesce(sum(inserted),0) n from import_receipts where confirmed>=?').get(since).n;
   const checks=recent.reduce((n,x)=>n+x.checks,0),contacts=recent.reduce((n,x)=>n+x.contacts,0);
   const maps=db.prepare(`select (select count(*) from bing_map_places) cards,count(case when error is not null then 1 end) errors from bing_map_queries`).get();
-  return {phase:collector.phase,heartbeat:collector.heartbeat,last:collector.last,current,countries,
+  const pulse=hourly(db.prepare(`select cast((?-h.finished)/3600000 as integer) ago,sum(h.fetched) checks,sum(h.contacts) contacts
+    from run_history h where h.finished>=? group by ago`).all(now,since));
+  return {phase:collector.phase,heartbeat:collector.heartbeat,last:collector.last,current,countries,pulse,
     kpis:[['Nové v adminu',imported],['Prověřené weby',checks],['Nalezené kontakty',contacts],['Úspěšnost',checks?contacts/checks:null,'pct']],
     sources:[...sources].sort((a,b)=>b[1]-a[1]),maps};
+}
+
+// The last 24 hours hour by hour (oldest first): websites checked and contacts found, for the small curve on top.
+function hourly(rows){
+  const out=Array.from({length:24},()=>({checks:0,contacts:0}));
+  for(const r of rows){const i=23-Math.min(23,Math.max(0,r.ago));out[i].checks+=r.checks||0;out[i].contacts+=r.contacts||0;}
+  return out;
 }
 
 function zrobeeView(db,settings,now,since,catalog){
@@ -172,7 +181,11 @@ function zrobeeView(db,settings,now,since,catalog){
   const checks=traffic.reduce((n,x)=>n+x.checks,0),contacts=traffic.reduce((n,x)=>n+x.contacts,0);
   const sources=new Map();
   for(const t of traffic) sources.set(t.source,(sources.get(t.source)||0)+t.checks);
-  return {phase:!settings.on?'paused':active?'working':'idle',active,heartbeat:lastRun,countries,natives:list.filter(p=>p.native),
+  const pulse=hourly(db.prepare(`select cast((?-r.at)/3600000 as integer) ago,
+      sum(case when c.reason!='foundEmail' then c.n else 0 end) checks,sum(case when c.reason in ('email','phoneOnly') then c.n else 0 end) contacts
+    from scraper_runs r join scraper_profiles p on p.id=r.profile join scraper_web_counts c on c.run=r.id
+    where r.at>=? and json_extract(p.config,'$.project') is null group by ago`).all(now,since));
+  return {phase:!settings.on?'paused':active?'working':'idle',active,heartbeat:lastRun,countries,natives:list.filter(p=>p.native),pulse,
     kpis:[['Záznamy v exportech',db.prepare("select count(*) n from scraper_results r join scraper_profiles p on p.id=r.profile where json_extract(p.config,'$.project') is null").get().n],['Prověřené weby',checks],['Nalezené kontakty',contacts],['Úspěšnost',checks?contacts/checks:null,'pct']],
     sources:[...sources].sort((a,b)=>b[1]-a[1])};
 }

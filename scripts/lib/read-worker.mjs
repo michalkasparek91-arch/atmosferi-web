@@ -4,12 +4,12 @@
 import { parentPort } from 'node:worker_threads';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
-import { workDir, snapshot, states, history } from './de-agency-plan.mjs';
+import { workDir, snapshot, states, history, scopedJobsView } from './de-agency-plan.mjs';
 import { platformState, zrobeeFallbackCountries } from './scraper-platform.mjs';
 import { zrobeeCatalog } from './zrobee-scrapers.mjs';
 
 let db, catalog, catalogAt = 0;
-const open = () => db ??= (() => { const d = new DatabaseSync(join(workDir, 'plan.sqlite'), { readOnly: true }); d.exec('pragma busy_timeout=3000'); return d; })();
+const open = () => db ??= (() => { const d = new DatabaseSync(join(workDir, 'plan.sqlite'), { readOnly: true }); d.exec('pragma busy_timeout=3000'); return scopedJobsView(d); })();
 const library = () => {
   if (Date.now() - catalogAt > 10 * 60000) { try { catalog = zrobeeCatalog(); } catch { catalog = null; } catalogAt = Date.now(); }
   return catalog;

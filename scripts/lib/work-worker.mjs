@@ -31,7 +31,7 @@ async function openWithRetry(open) {
 }
 // Waiting for the collector's lock is fine here: nobody looks at this thread.
 const db = await openWithRetry(() => { const d = openPlan(); d.exec('pragma busy_timeout=8000'); initLibrary(d); initMaps(d); initRecheck(d); initLeadIndex(d); return d; });
-const zrobeeDb = await openWithRetry(() => openZrobeeCatalog(undefined, { busy: 8000, reader: true }));
+const zrobeeDb = await openWithRetry(() => openZrobeeCatalog(undefined, { busy: 30000, reader: true }));
 const projectDbs = new Map();
 const projectDb = p => { if (!projectDbs.has(p.slug)) projectDbs.set(p.slug, openProjectDb(p)); return projectDbs.get(p.slug); };
 let catalog, catalogAt = 0;
