@@ -23,6 +23,15 @@
     .principle__desc { grid-column: 2 / 3; }
     .stat-row { grid-template-columns: 1fr; gap: var(--space-5); }
   }
+  .founder-profile { display:grid; grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr); gap:clamp(24px,5vw,72px); align-items:center; }
+  .founder-profile img { display:block; width:100%; max-width:480px; height:auto; border-radius:12px; }
+  .founder-profile h2 { font-size:clamp(30px,4vw,56px); letter-spacing:-.04em; line-height:1.04; margin:12px 0 16px; }
+  .founder-profile p { font-size:var(--text-lg); line-height:var(--leading-body); margin:0 0 16px; }
+  .studio-evidence { border-top:1px solid var(--line); }
+  .studio-evidence p { max-width:68ch; margin:12px 0 20px; }
+  .studio-proof-links { display:flex; flex-wrap:wrap; gap:12px 24px; }
+  .studio-proof-links a { text-decoration:underline; text-underline-offset:4px; }
+  @media(max-width:860px){.founder-profile{grid-template-columns:1fr}.founder-profile img{max-width:320px}}
 </style>
 
 <!-- SEO / social -->
@@ -71,7 +80,7 @@
  ]
 }
 </script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"AboutPage","@id":"https://www.atmosferi.com/studio.html#webpage","url":"https://www.atmosferi.com/studio.html","name":"About Atmosferi","isPartOf":{"@id":"https://www.atmosferi.com/#website"},"about":{"@id":"https://www.atmosferi.com/#org"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"AboutPage","@id":"https://www.atmosferi.com/studio.html#webpage","url":"https://www.atmosferi.com/studio.html","name":"About Atmosferi","isPartOf":{"@id":"https://www.atmosferi.com/#website"},"about":{"@id":"https://www.atmosferi.com/#org"},"mainEntity":{"@id":"https://www.atmosferi.com/#founder"}},{"@type":"Person","@id":"https://www.atmosferi.com/#founder","name":"Michal Kašpárek","jobTitle":"Architect and founder of Atmosferi","url":"https://www.atmosferi.com/studio.html#founder","image":"https://www.atmosferi.com/img/michal-portrait.webp","worksFor":{"@id":"https://www.atmosferi.com/#org"}}]}</script>
 </head>
 <body>
 
@@ -112,6 +121,13 @@
   <img src="demos/atmosferi-viz/img/gal-plateau.webp" alt="Architectural visualisation of a timber and glass house at dusk with mountains behind" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover">
 </a>
 
+<section class="section wrap founder-profile" id="founder" aria-labelledby="founder-name">
+<img src="img/michal-portrait.webp" alt="Michal Kašpárek" width="900" height="972" loading="lazy" decoding="async">
+<div><span class="eyebrow">Meet the founder</span><h2 id="founder-name">Ing. arch. Michal Kašpárek</h2>
+<p><strong>Architect, visualisation specialist and web developer.</strong></p><p>I am Michal Kašpárek, an architect and the founder of Atmosferi. I have more than a decade of experience in architectural imagery. I also design and develop websites for architecture practices and residential projects.</p><p>You work directly with me to define the scope, review the design and coordinate the final deliverables.</p>
+<div class="studio-proof-links"><a href="architectural-visualisation-services-for-architects.html">Architectural visualisation ↗</a><a href="websites-for-architects.html">Website design for architecture ↗</a></div></div></section>
+<section class="section wrap studio-evidence" aria-labelledby="studio-evidence-title"><h2 id="studio-evidence-title">Explore the portfolio</h2><p>The five website concepts are fictional demonstrations, not commissioned client references. Explore the working websites and visualisation portfolio to assess design quality and architectural presentation.</p>
+<div class="studio-proof-links"><a href="work.html">Working website concepts ↗</a><a href="index.html#visuals">Visualisation portfolio ↗</a><a href="/guides">Practical guides by the studio ↗</a></div></section>
 <!-- Principles -->
 <section class="section wrap" data-screen-label="Studio / Principles">
   <div class="section__head">
@@ -198,6 +214,7 @@
 <script src="assets/site.js?v=20261101-header"></script>
 <script src="assets/site-atmosphere.js?v=20261119-2"></script>
 <script src="assets/i18n-dict.js"></script>
+<script src="assets/founder-i18n.js?v=20261201"></script>
 <script src="assets/i18n.js"></script>
 </body>
 </html>

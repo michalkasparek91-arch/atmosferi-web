@@ -24,3 +24,17 @@ const robots=read('robots.txt');
 assert(/User-agent: \*\s*Allow: \//i.test(robots)&&!/^\s*Disallow:/im.test(robots),'public crawling remains allowed');
 assert(robots.includes('Sitemap: '+root+'sitemap.xml'),'canonical sitemap advertised');
 console.log('Entity graph: business, website, founder and localized service providers consistent.');
+
+const studio=read('studio.html'), work=read('work.html');
+for(const page of ['index.html','studio.html','contact.html']){
+ const p=nodes(page).find(n=>n['@id']===founder);
+ assert(p&&p.url===root+'studio.html#founder',page+': stable public founder profile URL');
+}
+assert(studio.includes('id="founder"')&&studio.includes('Ing. arch. Michal Kašpárek')&&studio.includes('more than a decade of experience in architectural imagery'),'Visible founder profile');
+assert(studio.includes('fictional demonstrations, not commissioned client references'),'No fabricated web client references');
+assert(studio.includes('href="work.html"')&&studio.includes('href="index.html#visuals"'),'Portfolio evidence links');
+assert(work.includes('The studios and projects are fictional')&&work.includes('href="index.html#visuals"'),'Demo disclosure');
+assert(read('architecture-website-and-visualisation-partner-guide.html').includes('href="studio.html#founder"'),'Buying guide visibly links author profile');
+const profileDict={};new Function('window',read('assets/founder-i18n.js'))(profileDict);
+for(const lang of ['de','cs'])assert(profileDict.I18N_DICT[lang]['Meet the founder'],'Profile translation '+lang);
+console.log('Public founder profile and transparent portfolio evidence: passed.');
