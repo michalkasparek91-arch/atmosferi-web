@@ -24,7 +24,7 @@ assert(graph.some(item => item['@type'] === 'WebPage' && item.url === url), 'web
 assert(sitemap.includes('<loc>' + url + '</loc>'), 'sitemap includes page');
 assert.equal((sitemap.match(new RegExp('<loc>' + url.replaceAll('.', '\\.') + '<\\/loc>', 'g')) || []).length, 1, 'one sitemap URL');
 
-const requiredSections = ['scope', 'journey', 'visuals', 'data', 'workflow', 'pricing', 'faq', 'brief'];
+const requiredSections = ['scope', 'journey', 'visuals', 'data', 'workflow', 'pricing', 'packages', 'faq', 'brief'];
 for (const id of requiredSections) assert(html.includes('id="' + id + '"'), 'missing section ' + id);
 for (const [_, target] of html.matchAll(/href="#([^"]+)"/g)) {
   assert(html.includes('id="' + target + '"'), 'broken anchor #' + target);
@@ -54,3 +54,12 @@ for (const referring of [
   'property-development-website-enquiry-handoff.html',
 ]) assert(read(referring).includes('href="' + file + '"'), referring + ': missing commercial path');
 console.log('Property development SEO service passed: canonical, metadata, service schema, price parity, sitemap, assets, internal links and demo attribution.');
+
+const packages=html.match(/<section id="packages">([\s\S]*?)<\/section>/)?.[1]||'';
+for(const marker of ['Project presentation website','Website and architectural CGI','Interactive residential sales website','not fixed-price packages','recurring hosting, maintenance','acceptance criteria']) assert(packages.includes(marker),'project scope: '+marker);
+assert.equal((packages.match(/<th scope="col">/g)||[]).length,3,'scope table accessible column headers');
+assert(packages.includes('href="start.html?from=web&amp;offer=launch"'),'scope CTA selects existing Launch offer');
+assert(prices.includes('href="start.html?from=web&amp;offer=launch"'),'Launch offer matches pricing');
+const launchGuide=read('residential-development-website-content-checklist.html');
+assert(launchGuide.includes('href="'+file+'#packages"'),'launch guide links comparison');
+assert(launchGuide.includes('href="start.html?from=web&amp;offer=launch"'),'launch guide CTA selects existing Launch offer');
