@@ -28,6 +28,7 @@ for (const category of categories) {
 
 const types = node => [node?.['@type']].flat().filter(Boolean);
 const groupFor = file => {
+  if (file === 'architectural-cgi-for-interior-designers.html') return 'visualisation';
   if (/property-development|residential-development|interactive-floor-plans|apartment-|phased-development|public-consultation|developersk/.test(file)) return 'development';
   if (/website|webdesign|webu|weby-|nettside|portfolio|cms-|studio-contact|studio-careers|architekturbuero|architekturleistungen|website-briefing|prepare-architecture-projects/.test(file)) return 'digital';
   if (/rendering-review|rendering-accuracy|facade-|interior-|roof-|balcony-|stair-|staircase-|glazing-|lightwell|site-grading|underground-parking|accessible-parking|accessible-restroom|fire-appliance|permeable-paving|tactile-paving|solar-carport|tree-protection|rain-garden|rainwater-downpipes|bicycle-storage|protective-bollards|loading-bay|parcel-locker|construction-hoarding|acoustic-screen|wayfinding-signage|bird-safe|existing-proposed|flood-resilience|ev-charging|bin-store|brick-bond/.test(file)) return 'technical';

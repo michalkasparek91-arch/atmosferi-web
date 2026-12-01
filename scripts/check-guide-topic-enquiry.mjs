@@ -237,3 +237,19 @@ const outsourcingSchemas=[...outsourcingHtml.matchAll(/<script type="application
 const outsourcingEnquiry=new URL(simulate('/'+outsourcingGuide,['site'],outsourcingSchemas,['start.html?lang=en&from=viz'])[0],host);
 assert.equal(outsourcingEnquiry.searchParams.get('via'),'guide_visualisation');
 assert.equal(outsourcingEnquiry.searchParams.get('from'),'viz');
+
+const interiorBuyingGuide='architectural-cgi-for-interior-designers.html', interiorBuyingHtml=read(interiorBuyingGuide);
+assert.equal(all.get(interiorBuyingGuide),'visualisation');
+assert(interiorBuyingHtml.includes('href="studio.html#founder"')&&interiorBuyingHtml.includes('€400 per architectural still, excluding VAT'),'Author and starting price');
+for(const [lang,file] of Object.entries({"en":"architectural-visualisation-services-for-architects.html","cs":"architektonicke-vizualizace-pro-architekty.html","de":"architekturvisualisierung-fuer-architekten.html","nb":"arkitekturvisualisering-for-arkitekter.html","fr":"visualisation-architecturale-pour-architectes.html"})){
+ const html=read(file), block=html.match(/<section id="premium-interiors">([\s\S]*?)<\/section>/)?.[1]||'';
+ assert(block.includes('href="'+interiorBuyingGuide+'" hreflang="en"'),'Localized guide link '+lang);
+ assert(block.includes('href="start.html?lang='+lang+'&amp;from=viz"'),'Localized interiors CTA '+lang);
+ assert(interiorBuyingHtml.includes('href="'+file+'#premium-interiors"'),'Reciprocal interiors service '+lang);
+}
+assert(read('sitemap.xml').includes('<loc>'+host+'/'+interiorBuyingGuide+'</loc>'),'Interior buying guide sitemap');
+assert(read('interior-rendering-daylight-artificial-lighting-review.html').includes('href="'+interiorBuyingGuide+'"'),'Related technical guide links to buying guide');
+const interiorBuyingSchemas=[...interiorBuyingHtml.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m=>m[1]);
+const interiorBuyingEnquiry=new URL(simulate('/'+interiorBuyingGuide,['site'],interiorBuyingSchemas,['start.html?lang=en&from=viz'])[0],host);
+assert.equal(interiorBuyingEnquiry.searchParams.get('via'),'guide_visualisation');
+assert.equal(interiorBuyingEnquiry.searchParams.get('from'),'viz');

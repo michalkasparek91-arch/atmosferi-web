@@ -62,7 +62,7 @@ for(const [file,lang] of pages){
   const html=fs.readFileSync(file,'utf8');
   assert(html.includes('<html lang="'+lang+'">'),file+': source language mismatch');
   const expected='start.html?lang='+lang+'&amp;from=viz';
-  assert.equal(html.split('href="'+expected+'"').length-1,7,file+': all 7 commercial CTAs must preselect visualisations');
+  assert.equal(html.split('href="'+expected+'"').length-1,8,file+': all 8 commercial CTAs must preselect visualisations');
   assert(!html.includes('href="start.html?lang='+lang+'"'),file+': no old unprefilled CTAs');
   for(const [,value] of html.matchAll(/href="(start\.html[^"]+)"/g)){
     const dest=new URL(value.replaceAll('&amp;','&'),host+'/');
@@ -72,7 +72,7 @@ for(const [file,lang] of pages){
   if(lang==='de')assert(html.includes('href="contact.html?lang=de"'),'Keep the full German contact page in navigation');
   await simulate(lang);
 }
-console.log('Visualisation enquiry CTAs passed: 35 links and 5 language-specific mock submissions.');
+console.log('Visualisation enquiry CTAs passed: 40 links and 5 language-specific mock submissions.');
 
 const nbFile='arkitekturvisualisering-for-arkitekter.html';
 const nbHtml=fs.readFileSync(nbFile,'utf8');
