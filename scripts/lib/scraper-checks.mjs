@@ -3,7 +3,7 @@ import {findSiteContact} from './business-lead-web.mjs';
 export function replayInput(site,phrases) {
   const {country,type,targetCity,searchTerm,title,contactPaths,catalogAddress}=site;
   return {country,type,targetCity,searchTerm,title,contactPaths,catalogAddress,job:Boolean(site.job),phrases,
-    countryName:site.countryName,engine:site.engine,placeId:site.placeId,release:site.release,datasets:site.datasets};
+    countryName:site.countryName,engine:site.engine,placeId:site.placeId,release:site.release,datasets:site.datasets,mapCard:site.mapCard};
 }
 
 export function phraseClassifier(phrases) {

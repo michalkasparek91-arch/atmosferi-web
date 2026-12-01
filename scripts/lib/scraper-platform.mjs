@@ -70,8 +70,10 @@ function atmosferiView(db,settings,now,since){
     from run_history h join municipalities m using(ags) where h.term<>'Overture Places' group by m.country,h.engine`).all(since,since);
   const stored=db.prepare(`select m.country,case when o.datasets in ('OpenStreetMap','Bing Maps') then o.datasets else 'Overture Places' end source,count(*) sites
     from overture_sites o join municipalities m using(ags) where o.eligible=1 group by 1,2`).all();
-  const cardCounts=db.prepare(`select m.country,count(distinct b.id) cards from bing_map_matches b
-    join municipalities m using(ags) group by m.country`).all();
+  const cardCounts=db.prepare(`with found as (select distinct m.country,b.id from bing_map_matches b join municipalities m using(ags))
+    select f.country,count(*) cards,count(json_extract(p.card,'$.phone')) phones,count(json_extract(p.card,'$.email')) emails,
+      count(json_extract(p.card,'$.description')) descriptions,count(json_extract(p.card,'$.category')) categories
+    from found f join bing_map_places p using(id) group by f.country`).all();
   const scans=db.prepare(`select m.country,count(case when s.area<>'' then 1 end) areas,
     count(case when s.area<>'' and s.status='stable' then 1 end) stableAreas,
     count(case when s.status='stable' then 1 end) stable,
@@ -104,7 +106,7 @@ function atmosferiView(db,settings,now,since){
     for(const name of catalogSources){
       const s=stored.find(x=>x.country===code && x.source===name);
       const cards=name==='Bing Maps'?cardCounts.find(r=>r.country===code)?.cards:undefined;
-      if(s||cards||byLeads(name).leads)sources.push({group:'catalog',name,cards,scans:name==='Bing Maps'?scans.find(x=>x.country===code):undefined,sites:s?.sites||0,...byLeads(name)});
+      if(s||cards||byLeads(name).leads)sources.push({group:'catalog',name,cards,fields:name==='Bing Maps'?cardCounts.find(r=>r.country===code):undefined,scans:name==='Bing Maps'?scans.find(x=>x.country===code):undefined,sites:s?.sites||0,...byLeads(name)});
     }
     for(const name of [...new Set(leads.filter(x=>x.country===code).map(x=>x.source))])
       if(!sources.some(s=>s.name===name))sources.push({group:'other',name,...byLeads(name)});

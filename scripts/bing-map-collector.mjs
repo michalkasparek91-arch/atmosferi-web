@@ -19,10 +19,19 @@ export function initMaps(db) {
   db.exec(`create table if not exists bing_map_queries(ags text,kind text,term text,due integer,checked integer,found integer,error text,primary key(ags,kind,term));
     create table if not exists bing_map_places(id text primary key,card text);
     create table if not exists bing_map_matches(ags text,kind text,term text,id text,primary key(ags,kind,term,id));
+    create index if not exists bing_map_matches_place on bing_map_matches(id,ags);
     create table if not exists bing_map_scans(ags text,kind text,term text,area text,status text not null default 'pending',
       due integer not null default 0, checked integer,first_page integer,found integer,passes integer,error text,
       primary key(ags,kind,term,area));
     create index if not exists bing_map_scans_due on bing_map_scans(due,area);`);
+  if (!db.prepare("select 1 from settings where key='bing_card_details_v1'").get()) {
+    db.exec('begin immediate');
+    try {
+      if (db.prepare("insert or ignore into settings values('bing_card_details_v1','true')").run().changes)
+        db.exec("update bing_map_scans set due=0 where status='stable'");
+      db.exec('commit');
+    } catch (error) { db.exec('rollback');throw error; }
+  }
 }
 
 export function postalArea(address, country, name) {

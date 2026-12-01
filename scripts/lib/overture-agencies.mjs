@@ -149,7 +149,13 @@ export function overturePage(db, ags, cursor, size = 20) {
   const {country} = db.prepare('select country from municipalities where ags=?').get(ags);
   const stored = db.prepare('select value from settings where key=?').get(releaseKey(country));
   const release = stored ? JSON.parse(stored.value) : null;
-  const results = rows.slice(0, size).map(({address,...row}) => ({ ...row, release, catalogAddress:address ? JSON.parse(address) : null }));
+  const page=rows.slice(0,size);
+  const hasMap=page.some(r=>r.placeId?.startsWith('bing:')) && db.prepare("select 1 from sqlite_master where type='table' and name='bing_map_places'").get();
+  const mapPlace=hasMap && db.prepare('select card from bing_map_places where id=?');
+  const results=page.map(({address,...row})=>{
+    const card=row.placeId?.startsWith('bing:') && mapPlace?.get?.(row.placeId.slice(5));
+    return {...row,release,catalogAddress:address?JSON.parse(address):null,...(card?{mapCard:JSON.parse(card.card)}:{})};
+  });
   return { results, nextCursor: rows.length > size ? String(results.at(-1).id) : null };
 }
 

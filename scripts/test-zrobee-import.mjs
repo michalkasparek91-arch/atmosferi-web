@@ -48,6 +48,26 @@ test('a run sends batches, records every answer and links new contacts at once',
   assert.deepEqual([state.pending, state.inserted, state.merged, state.last.reasons['Email belongs to a contact in another market']], [0, 1, 1, 1]);
 });
 
+test('a slow admin stops the run after that batch; there is a pause between batches', async t => {
+  const db = catalog(t);
+  const sent = [], waits = [];
+  let clock = 0;
+  const realNow = Date.now;
+  Date.now = () => realNow() + clock; t.after(() => { Date.now = realNow; });
+  // Batches of one: the first answers at once, the second takes 12 s, so the third is left for next time.
+  const fetcher = async (url, options) => {
+    const rows = JSON.parse(options.body).p_rows;
+    sent.push(rows.length);
+    if (sent.length === 2) clock += 12000;
+    return new Response(JSON.stringify(rows.map((r, i) => ({ lead_index: i + 1, lead_id: 'n' + sent.length, status: 'inserted', error_message: null }))), { status: 200 });
+  };
+  const result = await runImport(db, 'AT', { url: 'https://abc.supabase.co', key: 'k' }, { fetcher, cap: 3, batch: 1, wait: async ms => { waits.push(ms); } });
+  assert.deepEqual(sent, [1, 1]);
+  assert.deepEqual(waits, [1500]);
+  assert.ok(result.reasons['Admin odpovídal pomalu, zbytek příště']);
+  assert.equal(importCandidates(db, 'AT', 10).length, 1, 'the rest waits for the next run');
+});
+
 test('a missing admin migration is reported plainly and nothing is marked as sent', async t => {
   const db = catalog(t);
   const fetcher = async () => new Response(JSON.stringify({ code: 'PGRST202', message: 'Could not find the function' }), { status: 404 });

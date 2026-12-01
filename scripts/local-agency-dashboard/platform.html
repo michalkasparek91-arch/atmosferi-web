@@ -10,7 +10,7 @@
     <p class="status" id="status" aria-live="polite"></p>
     <label class="switch" title="Zapnout nebo vypnout sběr projektu"><input type="checkbox" id="power" role="switch" aria-label="Sběr projektu"><span class="track"><span class="knob"></span></span></label>
   </div>
-  <span class="updated" title="Poslední načtení přehledu"><i id="pulse" class="pulse" aria-hidden="true"></i><span id="updated" role="status">Připojuji…</span></span>
+  <span class="updated" title="Poslední načtení přehledu"><i id="pulse" class="pulse" aria-hidden="true"></i><span id="updated" role="status">Připojuji…</span></span><button type="button" class="health-chip" id="healthChip" hidden></button>
 </header>
 
 <main>
@@ -28,7 +28,7 @@
   <section class="countries">
     <div class="section-head">
       <h2>Země a vyhledávací termíny</h2>
-      <div class="country-toolbar"><a class="ghost-link" id="newRun" href="/atmosferi#plan">Nastavení sběru</a><label for="filterCountry" class="sr">Zobrazit</label><select id="filterCountry"><option value="">Všechny země</option></select><button class="add" id="editCountries" type="button" aria-label="Nastavit země projektu" title="Nastavit země projektu">+</button></div>
+      <div class="country-toolbar"><button type="button" class="admin-chip" id="adminChip" hidden></button><a class="ghost-link" id="newRun" href="/atmosferi#plan">Nastavení sběru</a><label for="filterCountry" class="sr">Zobrazit</label><select id="filterCountry"><option value="">Všechny země</option></select><button class="add" id="editCountries" type="button" aria-label="Nastavit země projektu" title="Nastavit země projektu">+</button></div>
     </div>
     <div id="countryList"></div>
   </section>
@@ -43,6 +43,25 @@
     <div class="country-grid" id="countryGrid"></div>
     <p class="error" id="countryError" role="alert" hidden></p>
     <div class="dialog-foot"><button value="cancel" class="ghost">Zrušit</button><button class="primary" id="saveCountries" value="save">Uložit</button></div>
+  </form>
+</dialog>
+
+<dialog id="adminDialog" aria-labelledby="adminTitle">
+  <form method="dialog" id="adminForm">
+    <div class="dialog-head"><div><h2 id="adminTitle">Admin Zrobee</h2><p class="muted" id="adminState"></p></div><button class="close" value="cancel" aria-label="Zavřít">×</button></div>
+    <p class="muted small admin-help">Platí pro celý projekt Zrobee. Vlož secret / service_role klíč z <a href="https://supabase.com/dashboard/project/uminqrrkflgldlfeaypn/settings/api-keys" target="_blank" rel="noopener">Supabase → Project Settings → API Keys</a>. Klíč zůstane šifrovaný jen v tomto PC. Panel pak ukáže, co už v adminu je, a v noci do něj nahraje nové firmy.</p>
+    <label class="field"><span>Klíč</span><input type="password" id="adminKey" placeholder="sb_secret_… nebo eyJ…" autocomplete="off"></label>
+    <p class="error" id="adminError" role="alert" hidden></p>
+    <div class="dialog-foot"><button type="button" class="text-btn" id="adminAuto">Zkusit automaticky</button><button value="cancel" class="ghost">Zrušit</button><button class="primary" id="adminSave" value="save">Uložit</button></div>
+  </form>
+</dialog>
+
+<dialog id="healthDialog" aria-labelledby="healthTitle">
+  <form method="dialog">
+    <div class="dialog-head"><div><h2 id="healthTitle">Zdraví panelu</h2><p class="muted" id="healthLead"></p></div><button class="close" value="cancel" aria-label="Zavřít">×</button></div>
+    <dl class="health-list" id="healthList"></dl>
+    <h3 class="health-sub">Poslední problémy</h3>
+    <ul class="health-problems" id="healthProblems"></ul>
   </form>
 </dialog>
 

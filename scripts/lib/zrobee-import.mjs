@@ -49,6 +49,8 @@ export function importRow(p) {
     place_id: p.place_id, name: p.name, email: p.email || p.web_email,
     email_source: p.email ? 'katalog' : /^https?:\/\/\S+$/.test(p.web_source || '') ? p.web_source : null,
     phone: p.phone || p.web_phone || null, website: p.website || null, city: p.city || null, postcode: p.postcode || null, street: p.street || null,
+    // The business's own map point from Overture: Zrobee matches professionals to jobs by distance.
+    lat: Number.isFinite(p.lat) ? p.lat : null, lon: Number.isFinite(p.lon) ? p.lon : null,
     category: p.category || null, anchor_ids: [p.service], web_ids: web.length <= 3 ? web : [], lead_id: p.admin_lead || null,
   };
 }
@@ -84,7 +86,10 @@ export function importDue(db, country, now = Date.now()) {
   return !last || localDay(last.started) !== localDay(now);
 }
 
-export async function runImport(db, country, connection, { trigger = 'night', cap = importSettings(db).cap, fetcher = fetch, now = () => Date.now() } = {}) {
+// Gentle on the admin database: a pause between batches, and the run stops early when one batch takes
+// longer than slowMs (the admin is busy; the rest goes tomorrow night or on the next manual run).
+export async function runImport(db, country, connection, { trigger = 'night', cap = importSettings(db).cap, fetcher = fetch, now = () => Date.now(),
+  pause = 1500, slowMs = 10000, wait = ms => new Promise(r => setTimeout(r, ms)), batch = batchSize } = {}) {
   const run = Number(db.prepare('insert into import_runs(country,started,trigger) values(?,?,?)').run(country, now(), trigger).lastInsertRowid);
   const totals = { sent: 0, inserted: 0, merged: 0, skipped: 0, failed: 0 }, reasons = {};
   let error = null;
@@ -92,10 +97,12 @@ export async function runImport(db, country, connection, { trigger = 'night', ca
     on conflict(place_id) do update set at=excluded.at,status=excluded.status,lead_id=coalesce(excluded.lead_id,imports.lead_id),email=excluded.email,detail=excluded.detail`);
   try {
     while (totals.sent < cap) {
-      const places = importCandidates(db, country, Math.min(batchSize, cap - totals.sent), now());
+      const places = importCandidates(db, country, Math.min(batch, cap - totals.sent), now());
       if (!places.length) break;
       const rows = places.map(importRow);
+      const started = Date.now();
       const results = await callRpc(connection, rows, fetcher);
+      const took = Date.now() - started;
       db.exec('begin');
       try {
         places.forEach((p, i) => {
@@ -110,6 +117,8 @@ export async function runImport(db, country, connection, { trigger = 'night', ca
         db.exec('commit');
       } catch (e) { db.exec('rollback'); throw e; }
       totals.sent += places.length;
+      if (took > slowMs) { reasons['Admin odpovídal pomalu, zbytek příště'] = 1; break; }
+      if (totals.sent < cap) await wait(pause);
     }
   } catch (e) { error = e.message; }
   db.prepare(`update import_runs set finished=?,sent=?,inserted=?,merged=?,skipped=?,failed=?,error=?,reasons=? where id=?`)

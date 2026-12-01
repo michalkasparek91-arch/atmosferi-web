@@ -9,7 +9,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Instalace ovládání Bing Maps selhala.' }
 $node = (Get-Command node.exe -ErrorAction Stop).Source
 $powershell = (Get-Command powershell.exe -ErrorAction Stop).Source
 $entry = Join-Path $PSScriptRoot 'find-business-leads.mjs'
-$dashboard = Join-Path $PSScriptRoot 'de-agency-dashboard.mjs'
+# The supervisor starts the panel again whenever it ends (crash, update), with a growing pause.
+$dashboard = Join-Path $PSScriptRoot 'run-lead-dashboard.mjs'
 $logFolder = Join-Path $repo 'artifacts\private\lead-finder\de-agencies'
 New-Item -ItemType Directory -Path $logFolder -Force | Out-Null
 

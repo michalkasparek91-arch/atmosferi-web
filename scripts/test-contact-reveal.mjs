@@ -6,6 +6,15 @@ import { classifyLeadTerm } from './lib/business-lead-taxonomy.mjs';
 const site = new URL('https://www.beispiel-agentur.de/impressum');
 const cf = email => { const key = 0x42; return key.toString(16) + [...Buffer.from(email)].map(b => (b ^ key).toString(16).padStart(2, '0')).join(''); };
 
+test('published role mailbox on a separate domain needs a business contact block',()=>{
+  const text='Spitzweg 7 · 97270 Kist · Tel.: 09306 3899276 · E-Mail: info@cjugu.eu';
+  const page=new URL('https://jugu-werbeagentur.de/kontakt/');
+  assert.equal(readContact('<p>'+text+'</p>',page).email[0],'info@cjugu.eu');
+  assert.equal(readContact('<p>'+text.replace('Tel.:','Fon:')+'</p>',page).email[0],'info@cjugu.eu');
+  assert.equal(readContact('<p>Datenschutzbeauftragter: '+text+'</p>',page).email[0],'');
+  assert.equal(readContact('<p>E-Mail: info@cjugu.eu</p>',page).email[0],'');
+});
+
 test('Cloudflare email protection is decoded', () => {
   const html = `<p>E-Mail: <a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="${cf('info@beispiel-agentur.de')}">[email&#160;protected]</a></p>`;
   assert.equal(readContact(html, site).email[0], 'info@beispiel-agentur.de');

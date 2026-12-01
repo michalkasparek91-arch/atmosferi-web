@@ -4,8 +4,8 @@ $url = 'http://127.0.0.1:4317/'
 
 function Test-LeadDashboard {
     try {
-        $scope = Invoke-RestMethod -Uri ($url + 'api/scope') -TimeoutSec 3
-        return ($null -ne $scope.markets.DE -and $scope.active.Count -gt 0)
+        $status = Invoke-RestMethod -Uri ($url + 'api/health') -TimeoutSec 3
+        return ($status.panel -eq $true)
     } catch { return $false }
 }
 

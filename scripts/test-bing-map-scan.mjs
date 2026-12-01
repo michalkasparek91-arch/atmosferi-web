@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {scanMap} from './map-browser/scan.mjs';
+import {findSiteContact,readContact} from './lib/business-lead-web.mjs';
+import {mapCardsCsv} from './lib/country-export.mjs';
+import {adminRow} from './find-business-leads.mjs';
 import {openPlan,updateControl} from './lib/de-agency-plan.mjs';
 import {collectMapPage,initMaps,postalArea} from './bing-map-collector.mjs';
 
@@ -14,6 +17,25 @@ test('a virtualized list retains previous cards and stops only after a quiet bot
   assert.deepEqual([result.status,result.first,result.count],['stable',2,4]);
   const cap=await scanMap(null,{sample:()=>({cards:[{id:'a'}],moved:true}),wait:async()=>{},save:()=>{},limit:2});
   assert.equal(cap.status,'limited');
+});
+
+test('website qualification keeps the public map contact and the origin of the description',async()=>{
+  const url=new URL('https://agency.de/');
+  const card={id:'ypid:1',website:url.href,name:'Agentur',phone:'+49 40 822138335',
+    email:'info@agency.de',category:'Werbeagentur',address:'Altweg 10, 20095 Hamburg'};
+  const site={url,mapCard:card,type:'marketing',country:'DE',countryName:'Německo',searchTerm:'Werbeagentur',
+    title:'Agentur',targetCity:'Hamburg',contactPaths:[],engine:'overture',placeId:'bing:ypid:1',datasets:'Bing Maps'};
+  const html='<title>Agentur</title><meta name="description" content="Wir gestalten Marken."><p>Altweg 10, 20095 Hamburg</p>';
+  const lead=await findSiteContact(site,{read:async u=>({url:u,body:html}),parse:readContact});
+  assert.equal(lead.email.value,card.email);
+  assert.equal(lead.phone.value,'+4940822138335');
+  assert.equal(lead.description,'Wir gestalten Marken.');
+  assert.equal(lead.descriptionSource,url.href);
+  assert.equal(lead.category.needsReview,true);
+  assert.equal(site.webEmailFound,false);
+  assert.match(adminRow(lead,'overture').notes,/Zdroj telefonu: https:\/\/www\.bing\.com\/maps/);
+  assert.match(adminRow(lead,'overture').notes,/Popis firmy: Wir gestalten Marken\./);
+  assert.equal(await findSiteContact({...site,mapCard:{...card,website:'https://another.de'}},{read:async u=>({url:u,body:html}),parse:readContact}),null);
 });
 
 test('saturated queries schedule only local postal areas, persist partial cards and obey pause',async t=>{
@@ -31,6 +53,9 @@ test('saturated queries schedule only local postal areas, persist partial cards 
   assert.equal(result.status,'error');
   assert.equal(db.prepare('select count(*) n from bing_map_places').get().n,21);
   assert.equal(db.prepare("select status from bing_map_scans where area='10115'").get().status,'error');
+  const csv=[...mapCardsCsv(db,'DE')].join('');
+  assert.equal(csv.trimEnd().split('\r\n').length,22);
+  assert.match(csv,/ypid:20/);
   updateControl(db,{paused:true});
   await collectMapPage(db,()=>assert.fail('paused map'));
   assert.equal(postalArea('12345 Berliner Straße','DE','Berlin'),'');

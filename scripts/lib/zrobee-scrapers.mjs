@@ -6,6 +6,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { csvCell, search } from '../find-business-leads.mjs';
 import { findSiteContact, hostKey, websiteUrl } from './business-lead-web.mjs';
 import { markets } from './business-lead-markets.mjs';
+import { scanMap } from '../map-browser/scan.mjs';
 import {initWebChecks,saveWebChecks,recentWebChecks,replayInput,phraseClassifier} from './scraper-checks.mjs';
 
 const repo = resolve(process.env.ZROBEE_REPO || fileURLToPath(new URL('../../../zrobee/',import.meta.url)));
@@ -23,9 +24,11 @@ export function zrobeeLabel(category,country) {
     let label=category.labels?.['de-DE'] || category.labels?.['de-AT'];
     if(label) { for(const [pattern,word] of germanWords) label=label.replace(pattern,word); return label; }
   }
-  const locale=locales[country];
-  // English markets share the US labels; German-speaking Switzerland the Austrian ones.
-  return category.labels?.[locale] || (locale?.startsWith('en-') && category.labels?.['en-US']) || (country==='CH' && category.labels?.['de-AT']) || category.name;
+  const locale=locales[country], labels=category.labels||{};
+  // German-speaking Switzerland uses the Austrian labels; Bosnia, Montenegro and Croatia the Serbian (Latin) ones.
+  // Elsewhere abroad English is the fallback: a Czech word never finds anything in a foreign search engine.
+  return labels[locale] || (country==='CH' && labels['de-AT']) || (['BA','ME','HR'].includes(country) && labels['sr-RS'])
+    || (['CZ','SK'].includes(country) ? category.name : labels['en-US'] || category.name);
 }
 const deno = process.env.ZROBEE_DENO || join(repo,'deno.exe');
 const direct = new Set(['worker','sk','hu','mindenuzlet','osm-services']);
@@ -59,7 +62,9 @@ export function zrobeeCatalog(root=repo) {
         native.some(s=>s.id===item.id) || ![item.preview,item.write].filter(Boolean).every(args=>Array.isArray(args) && args.every(a=>typeof a==='string'))) throw Error('Neplatná definice zdroje Zrobee.');
     native.push({...item,available:existsSync(join(root,'scripts',item.file))});
   }
-  return {categories:categories.map(c=>({...c,phrases:byName.get(c.name) || [c.name]})), native, countries:Object.keys(locales),
+  // Short local search terms (Serbian, Swedish, Norwegian) live next to this script, keyed by subcategory id.
+  const local=JSON.parse(readFileSync(new URL('../zrobee-local-terms.json',import.meta.url),'utf8'));
+  return {categories:categories.map(c=>({...c,labels:{...(local[c.id]||{}),...(c.labels||{})},phrases:byName.get(c.name) || [c.name]})), native, countries:Object.keys(locales),
     envReady:existsSync(join(root,'.env')),denoReady:existsSync(deno)};
 }
 
@@ -221,7 +226,7 @@ function startNative(db,profile,config,catalog) {
 export async function runLibraryPage(db,catalog,{searchPage=search,crawl=findSiteContact,countries=null,project=''}={}) {
   // countries: project-level allow list (null = every country). project: '' = Zrobee, else a wizard project's slug.
   const job=db.prepare(`select p.id,p.config,t.service,t.term,t.cursor,t.pages from scraper_profiles p join scraper_tasks t on t.profile=p.id
-    where p.enabled=1 and p.next_at<=? and t.done=0 and coalesce(json_extract(p.config,'$.project'),'')=?
+    where p.enabled=1 and p.next_at<=? and t.done=0 and coalesce(json_extract(p.config,'$.engine'),'')<>'bingmaps' and coalesce(json_extract(p.config,'$.project'),'')=?
     and (? is null or json_extract(p.config,'$.country') in (select value from json_each(?)))
     order by p.next_at,p.id,t.pages,t.service limit 1`).get(Date.now(),project,countries&&JSON.stringify(countries),countries&&JSON.stringify(countries));
   if(!job) return;
@@ -286,7 +291,7 @@ export const largestCities = {
 };
 export function createGapProfiles(db,catalog,{country,services,cities=largestCities[country]||[],engine='seznam'}) {
   if(!Object.hasOwn(locales,country)) fail('Pro tuto zemi Zrobee nemá jazyk hledání.');
-  if(!cities.length) fail('Hledání mezer zatím umí jen Rakousko a Německo (jinde Zrobee nemá názvy oborů v jazyce země). Tady stačí katalog a weby.');
+  if(!cities.length) fail('Katalog této země ještě nezná města. Počkej, až se načte, a zkus to znovu.');
   const byId=new Map(catalog.categories.map(c=>[c.id,c]));
   const chosen=services.filter(id=>byId.has(id));
   if(!chosen.length || !cities.length) return {profiles:0,tasks:0};
@@ -303,6 +308,71 @@ export function createGapProfiles(db,catalog,{country,services,cities=largestCit
     }
     return {profiles,tasks};
   });
+}
+
+// Bing Maps abroad: one map search per subcategory and city ("vodoinstalater Beograd Srbija").
+// Every card is a placed business; its website is read for an e-mail, the card's phone is kept either way.
+export async function runMapPage(db,catalog,{scan=scanMap,crawl=findSiteContact,countries=null,project='',cards=15}={}) {
+  const job=db.prepare(`select p.id,p.config,t.service,t.term,t.pages from scraper_profiles p join scraper_tasks t on t.profile=p.id
+    where p.enabled=1 and p.next_at<=? and t.done=0 and json_extract(p.config,'$.engine')='bingmaps' and coalesce(json_extract(p.config,'$.project'),'')=?
+    and (? is null or json_extract(p.config,'$.country') in (select value from json_each(?)))
+    order by p.next_at,p.id,t.service limit 1`).get(Date.now(),project,countries&&JSON.stringify(countries),countries&&JSON.stringify(countries));
+  if(!job) return;
+  const cfg=JSON.parse(job.config), cat=catalog.categories.find(c=>c.id===job.service);
+  try {
+    if (!cat) throw Error(project?'Obor už v projektu není.':'Podkategorie už není v katalogu Zrobee.');
+    const [language,,, ,contactPaths]=markets[cfg.country];
+    const url=new URL('https://www.bing.com/maps');
+    url.search=new URLSearchParams({q:[job.term,cfg.city,new Intl.DisplayNames([language],{type:'region'}).of(cfg.country)].join(' '),setlang:language,cc:cfg.country});
+    const found=[];
+    const scanned=await scan(url,{save:async c=>{found.push(...c);},limit:6});
+    const seen=new Set(), results=[], counts={}, checks=[], candidates=[];
+    const known=db.prepare('select 1 from scraper_seen where profile=? and service=? and host=?');
+    for(const card of found){
+      const site=card.website && websiteUrl(card.website);
+      const host=site?hostKey(site):card.phone?'tel:'+card.phone.replace(/\D/g,''):card.email?'mail:'+card.email.toLowerCase():null;
+      if(!host || seen.has(host) || known.get(job.id,job.service,host)) continue;
+      seen.add(host);
+      if(site && candidates.length<cards) candidates.push({card,url:site,title:card.name,country:cfg.country,type:'zrobee',targetCity:cfg.city,
+        searchTerm:job.term,contactPaths,job:true,trustCatalog:true});
+      else if(card.phone || card.email) results.push({company:card.name,email:card.email&&{value:card.email,source:'Bing Maps'},
+        phone:card.phone&&{value:card.phone,source:'Bing Maps'},website:site?.origin??null,city:cfg.city,host});
+    }
+    const queue=candidates.values();
+    async function verify() {
+      for(const candidate of queue) {
+        const lead=await crawl(candidate,{classify:()=>({term:''})});
+        const reason=candidate.webOutcome || (lead?.email?'email':lead?'phoneOnly':'noContact');
+        checks.push({host:hostKey(candidate.url),term:job.term,city:cfg.city,outcome:reason,emailFound:candidate.webEmailFound,url:candidate.url.href,
+          replay:{...replayInput(candidate,[]),profile:job.id,service:job.service},evidenceUrl:lead?.email?.source || lead?.phone?.source});
+        counts[reason]=(counts[reason] || 0)+1;
+        const phone=lead?.phone || (candidate.card.phone && {value:candidate.card.phone,source:'Bing Maps'});
+        const email=lead?.email || (candidate.card.email && {value:candidate.card.email,source:'Bing Maps'});
+        if(lead || phone || email) results.push({company:lead?.company || candidate.card.name,email,phone,website:lead?.website || candidate.url.origin,city:cfg.city,host:hostKey(candidate.url)});
+      }
+    }
+    await Promise.all(Array.from({length:Math.min(4,candidates.length)},verify));
+    transaction(db,()=>{
+      saveWebChecks(db,'zrobee',checks);
+      const add=db.prepare('insert or ignore into scraper_seen values(?,?,?)');
+      for(const host of seen) add.run(job.id,job.service,host);
+      const put=db.prepare(`insert into scraper_results values(?,?,?,?,?,?,?,?,?) on conflict(profile,service,host) do update set
+        company=excluded.company,email=coalesce(excluded.email,email),phone=coalesce(excluded.phone,phone)`);
+      for(const r of results) put.run(job.id,job.service,r.host,r.company,r.email?.value??null,r.phone?.value??null,r.website,r.city,
+        r.email?.source || r.phone?.source || r.website || 'Bing Maps');
+      db.prepare('update scraper_tasks set done=1,pages=pages+1 where profile=? and service=?').run(job.id,job.service);
+      db.prepare('update scraper_profiles set next_at=?,message=null,enabled=enabled and exists(select 1 from scraper_tasks where profile=? and done=0) where id=?')
+        .run(Date.now()+30000,job.id,job.id);
+      const run=record(db,job.id,'page',cat.name+' · Bing Maps · firem '+found.length+' · nových '+seen.size+' · kontaktů '+results.length+' · e-mailů '+results.filter(r=>r.email).length);
+      const counter=db.prepare('insert into scraper_web_counts values(?,?,?)');
+      for(const [reason,n] of Object.entries(counts)) counter.run(run,reason,n);
+    });
+    return {term:job.term,city:cfg.city,status:scanned?.status,cards:found.length,contacts:results.length};
+  } catch(error) {
+    db.prepare('update scraper_profiles set message=?,next_at=? where id=?').run(error.message.split('\n')[0].slice(0,220),Date.now()+900000,job.id);
+    record(db,job.id,'failed',error.message.split('\n')[0].slice(0,220));
+    return {error:error.message};
+  }
 }
 
 export function saveProfileLead(db,profile,service,lead) {

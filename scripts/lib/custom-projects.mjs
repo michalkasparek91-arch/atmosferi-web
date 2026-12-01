@@ -167,9 +167,11 @@ export function topCities(pdb, country, limit) {
 // One search profile per city, one task per trade term; created once the catalogue knows the cities.
 export function ensureSearchProfiles(db, project, pdb) {
   if (!project.search?.on) return 0;
-  const engine = process.env.SERPER_API_KEY ? 'serper' : 'seznam';
   let created = 0;
   for (const country of project.countries) {
+    // Without a Google (Serper) key: Seznam for Czechia, Slovakia and the German-speaking markets (as Zrobee does),
+    // Bing Maps elsewhere, where Seznam finds next to nothing.
+    const engine = process.env.SERPER_API_KEY ? 'serper' : ['CZ', 'SK', 'AT', 'DE'].includes(country) ? 'seznam' : 'bingmaps';
     const exists = db.prepare(`select 1 from scraper_profiles where json_extract(config,'$.project')=? and json_extract(config,'$.country')=?`).get(project.slug, country);
     if (exists) continue;
     const loaded = pdb.prepare('select 1 from loads where country=?').get(country);

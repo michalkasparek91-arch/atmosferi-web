@@ -1,9 +1,14 @@
+import {projectOption,projectPhase,addProjectTabs} from './lib/dashboard-project-tabs.mjs';
+import {Worker} from 'node:worker_threads';
+import {once} from 'node:events';
 import { createServer } from 'node:http';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
-import { readFile, readdir } from 'node:fs/promises';
+import { readFile, readdir, writeFile, rename } from 'node:fs/promises';
+import { readFileSync, statSync, renameSync } from 'node:fs';
+import { unlink, stat, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createWriteStream } from 'node:fs';
 import { collectorStatus, history, openPlan, scopeConfig, setActiveCountries, snapshot, states, updateControl, updateMunicipality, updateScope, workDir, writeProjectSetting } from './lib/de-agency-plan.mjs';
@@ -11,10 +16,10 @@ import { zrobeeCatalog, initLibrary, saveProfile, changeProfile, libraryState, p
 import {scraperAnalytics} from './lib/scraper-analytics.mjs';
 import {platformState,projectSettings,zrobeeFallbackCountries,zrobeeLeads} from './lib/scraper-platform.mjs';
 import {initLeadIndex,refreshLeadIndex,leadList} from './lib/lead-index.mjs';
-import {atmosferiCountryCsv,zrobeeSearchCsvRows} from './lib/country-export.mjs';
-import {openZrobeeCatalog,enrichCatalogBatch,catalogCoverage,catalogPlaces,catalogCsv,gapServices,catalogCountries} from './lib/zrobee-catalog.mjs';
-import {createGapProfiles,zrobeeRepo} from './lib/zrobee-scrapers.mjs';
-import {adminConfigured,resolveAdminConnection,keyFromCli,storeAdminKey,syncAdmin,markPlacesInAdmin,adminCoverage} from './lib/zrobee-admin.mjs';
+import {mapCardsCsv,atmosferiCountryCsv,zrobeeSearchCsvRows} from './lib/country-export.mjs';
+import {openZrobeeCatalog,enrichCatalogBatch,catalogCoverage,catalogPlaces,catalogCsv,gapServices,catalogCountries,adminCountries} from './lib/zrobee-catalog.mjs';
+import {createGapProfiles,zrobeeRepo,largestCities,runMapPage} from './lib/zrobee-scrapers.mjs';
+import {adminConfigured,resolveAdminConnection,keyFromCli,storeAdminKey,syncAdmin,syncAdminAll,markPlacesInAdmin,adminCoverage} from './lib/zrobee-admin.mjs';
 import {importCountries,importDue,runImport,importState,setImportSettings} from './lib/zrobee-import.mjs';
 import {readProjectSetting} from './lib/de-agency-plan.mjs';
 import {feedBingMaps} from './lib/catalog-sources.mjs';
@@ -26,11 +31,28 @@ import {markets} from './lib/business-lead-markets.mjs';
 import {saveProfileLead} from './lib/zrobee-scrapers.mjs';
 import {initRecheck,enqueueMisses,recheckBatch} from './lib/web-recheck.mjs';
 import {initProjects,listProjects,getProject,createProject,updateProject,deleteProject,searchCategories,adminSchema,guessColumns,openProjectDb,
-  projectCategories,projectCoverage,projectCsv,projectImportState,projectKey,projectKeyStored,runProjectImport,ensureSearchProfiles,projectCountries} from './lib/custom-projects.mjs';
+  projectCategories,projectCoverage,projectCsv,projectImportState,projectKey,projectKeyStored,runProjectImport,ensureSearchProfiles,projectCountries,topCities} from './lib/custom-projects.mjs';
 const repeating=new Set();
 
-const port = 4317;
+// DASHBOARD_PORT: a second instance for the start test; the real panel always runs on 4317.
+const port = Number(process.env.DASHBOARD_PORT) || 4317;
 const host = `127.0.0.1:${port}`;
+const assets = {
+  '/': ['platform.html', 'text/html; charset=utf-8'],
+  '/platform.js': ['platform.js', 'text/javascript; charset=utf-8'],
+  '/platform.css': ['platform.css', 'text/css; charset=utf-8'],
+  '/atmosferi': ['index.html', 'text/html; charset=utf-8'],
+  '/dashboard.css': ['dashboard.css', 'text/css; charset=utf-8'],
+  '/overview.js': ['overview.js', 'text/javascript; charset=utf-8'],
+  '/dashboard.js': ['dashboard.js', 'text/javascript; charset=utf-8'],
+  '/zrobee': ['zrobee.html', 'text/html; charset=utf-8'],
+  '/zrobee.js': ['zrobee.js', 'text/javascript; charset=utf-8'],
+  '/outcomes.js': ['outcomes.js', 'text/javascript; charset=utf-8'],
+};
+const gateway=new Worker(new URL('./local-dashboard-http.mjs',import.meta.url),{workerData:{port,assets,workDir}});
+await once(gateway,'message');
+gateway.on('error',error=>console.error('Obsluha panelu:',error.message));
+gateway.on('exit',()=>process.exit(1));
 const adminOrigin = 'https://www.atmosferi.com';
 const runTask = promisify(execFile);
 const collectorTask = 'Atmosferi - DE Marketing Agencies';
@@ -58,22 +80,84 @@ async function openDashboard() {
 }
 // The panel writes its own log. On Windows a console pipe is synchronous: if the task's log redirect stalls,
 // every console.log would freeze the panel. Child processes (catalogue loads) log into the same file.
+// Housekeeping at start: the panel's own log rolls over at 20 MB (one older copy kept).
+try{const own=join(workDir,'dashboard-node.log');if(statSync(own).size>20*1048576)renameSync(own,own+'.1');}catch{/* first start */}
 const logStream=createWriteStream(join(workDir,'dashboard-node.log'),{flags:'a'});
 logStream.on('error',()=>{/* a log that cannot be written must not stop the panel */});
 const stamp=()=>new Date().toLocaleString('sv').replace(' ','T');
+// The last warnings and errors and the freezes are kept for the health view (Zdraví panelu).
+const recentProblems=[],freezes=[];
+let healthQueues=null;
 for(const level of ['log','info','warn','error']){
-  console[level]=(...args)=>logStream.write(stamp()+' '+args.map(a=>typeof a==='string'?a:a instanceof Error?(a.stack||a.message):JSON.stringify(a)).join(' ')+'\n');
+  console[level]=(...args)=>{
+    const text=args.map(a=>typeof a==='string'?a:a instanceof Error?(a.stack||a.message):JSON.stringify(a)).join(' ');
+    if(level==='warn'||level==='error'){recentProblems.push({at:Date.now(),text:text.slice(0,300)});if(recentProblems.length>30)recentProblems.shift();}
+    logStream.write(stamp()+' '+text+'\n');
+  };
 }
 const childLog=child=>{for(const stream of [child.stdout,child.stderr])stream?.on('data',chunk=>logStream.write(chunk));};
 process.on('uncaughtException',error=>{logStream.write(stamp()+' Pád panelu: '+(error.stack||error.message)+'\n');logStream.end(()=>process.exit(1));setTimeout(()=>process.exit(1),2000).unref();});
 // A blocked event loop shows up here instead of as a silently hanging page.
 let lastBeat=Date.now();
-setInterval(()=>{const lag=Date.now()-lastBeat-5000;if(lag>8000)console.warn('Panel byl '+Math.round(lag/1000)+' s zablokovaný.');lastBeat=Date.now();},5000).unref();
+// What the panel was doing when it froze: the jobs started shortly before or during the block.
+const activity=[];
+const doing=name=>{activity.push([Date.now(),name]);if(activity.length>40)activity.shift();};
+setInterval(()=>{const lag=Date.now()-lastBeat-5000;
+  if(lag>2000){freezes.push({at:Date.now(),ms:lag});if(freezes.length>200)freezes.shift();}
+  if(lag>8000){const during=[...new Set(activity.filter(([t])=>t>=lastBeat-1000).map(([,n])=>n))];
+    console.warn('Panel byl '+Math.round(lag/1000)+' s zablokovaný'+(during.length?' (běželo: '+during.join(', ')+')':'')+'.');}
+  lastBeat=Date.now();},5000).unref();
 const db = await openDashboard();
+// The collector writes plan.sqlite all the time: the panel waits at most 1.5 s for it instead of five,
+// a skipped write (lead index, history) is simply retried on the next run.
+db.exec('pragma busy_timeout=1500');
 initMaps(db);
 initRecheck(db);
 initLeadIndex(db);
-const zrobeeDb = openZrobeeCatalog();
+// Short waits on the panel's own connection: a catalogue load in another process must not freeze it for long.
+const zrobeeDb = openZrobeeCatalog(undefined,{busy:1500,autocheckpoint:false});
+// Long catalogue writes (admin links, log checkpoints) run in their own thread.
+let catalogWorker=null,catalogSeq=0;
+const catalogCalls=new Map();
+function inCatalogWorker(op,args={}){
+  if(!catalogWorker){
+    catalogWorker=new Worker(new URL('./lib/catalog-worker.mjs',import.meta.url));
+    catalogWorker.unref();
+    catalogWorker.on('message',({id,result,error})=>{const call=catalogCalls.get(id);if(!call)return;catalogCalls.delete(id);error?call.reject(new Error(error)):call.resolve(result);});
+    catalogWorker.on('error',error=>console.error('Katalog (vlákno):',error.message));
+    catalogWorker.on('exit',()=>{catalogWorker=null;for(const call of catalogCalls.values())call.reject(new Error('Vlákno katalogu skončilo.'));catalogCalls.clear();});
+  }
+  return new Promise((resolve,reject)=>{const id=++catalogSeq;catalogCalls.set(id,{resolve,reject});catalogWorker.postMessage({id,op,args});});
+}
+// The panel's connection never folds the log itself (see openZrobeeCatalog); this thread does, soon after start and every 10 minutes.
+let catalogWal=null;
+const catalogCheckpoint=()=>void inCatalogWorker('checkpoint').then(r=>{catalogWal=r?.wal??null;if(r?.busy)console.log('Katalog · zkrácení logu počká, někdo právě čte (log '+Math.round((r.wal||0)/1048576)+' MB).');})
+  .catch(error=>console.error('Katalog · zkrácení logu:',error.message));
+setTimeout(catalogCheckpoint,30000).unref();
+setInterval(catalogCheckpoint,10*60000).unref();
+// Heavy read-only views of plan.sqlite (Atmosferi plan, history, project overview) in their own thread.
+// If the thread fails, the same view is computed here as before, so nothing is ever missing.
+let readWorker=null,readSeq=0;
+const readCalls=new Map(),readShared=new Map();
+function inReadWorker(op,args={}){
+  if(!readWorker){
+    readWorker=new Worker(new URL('./lib/read-worker.mjs',import.meta.url));
+    readWorker.unref();
+    readWorker.on('message',({id,result,error})=>{const call=readCalls.get(id);if(!call)return;readCalls.delete(id);error?call.reject(new Error(error)):call.resolve(result);});
+    readWorker.on('error',error=>console.error('Čtení přehledu (vlákno):',error.message));
+    readWorker.on('exit',()=>{readWorker=null;for(const call of readCalls.values())call.reject(new Error('Vlákno přehledu skončilo.'));readCalls.clear();});
+  }
+  return new Promise((resolve,reject)=>{const id=++readSeq;readCalls.set(id,{resolve,reject});readWorker.postMessage({id,op,args});});
+}
+// Same question asked several times at once (two tabs, quick refreshes): computed once, answered to all.
+function readView(op,args,fallback){
+  const key=op+JSON.stringify(args),hit=readShared.get(key);
+  if(hit)return hit;
+  const job=inReadWorker(op,args).catch(error=>{console.error('Čtení přehledu ('+op+'):',error.message);return fallback();})
+    .finally(()=>setTimeout(()=>readShared.delete(key),2000));
+  readShared.set(key,job);
+  return job;
+}
 // Zrobee for German-speaking markets: Austria and Germany are switched on once; the user can change it later.
 if(!readProjectSetting(db,'zrobee_dach_setup')){
   const current=projectSettings(db,zrobeeFallbackCountries).zrobee.countries;
@@ -87,36 +171,81 @@ if(!readProjectSetting(db,'zrobee_nordic_balkan_setup')){
   writeProjectSetting(db,'zrobee_nordic_balkan_setup',true);
 }
 const coverageCache=new Map();
-function zrobeeSearchCounts(country){
-  return new Map(db.prepare(`select r.service,count(*) n from scraper_results r join scraper_profiles p on p.id=r.profile
-    where json_extract(p.config,'$.country')=? and json_extract(p.config,'$.project') is null group by r.service`).all(country).map(r=>[r.service,r.n]));
+let coverageWorker,coverageId=0;
+function prepareCatalogIndexes() {
+  if(process.env.DASHBOARD_SMOKE)return; // start test: no background work
+  const worker=new Worker(new URL('./zrobee-coverage-worker.mjs',import.meta.url),{workerData:{indexes:true}});
+  worker.on('error',error=>{
+    console.error('Indexy pro přehled Zrobee:',error.message);
+    if([5,6].includes(error.errcode))setTimeout(prepareCatalogIndexes,60000).unref();
+  });
 }
-function zrobeeCoverage(country,catalog){
-  const cached=coverageCache.get(country);
-  if(cached && cached.until>Date.now()) return cached.data;
-  const data=catalogCoverage(zrobeeDb,country,catalog.categories,zrobeeSearchCounts(country),adminCoverage(zrobeeDb,country,catalog.categories));
-  data.admin.connected=adminConfigured(zrobeeRepo);
-  if(importCountries.includes(country)){data.import=importState(zrobeeDb,country,data.admin.connected);data.import.busy=importBusy===country;}
-  coverageCache.set(country,{data,until:Date.now()+60000});
-  return data;
+function expireCoverage(country) {
+  const entries=country?[coverageCache.get(country)]:coverageCache.values();
+  for(const entry of entries)if(entry)entry.until=0;
 }
-const indexLeads=(options)=>refreshLeadIndex(db,workDir,options).catch(error=>console.error('Index kontaktů:',error.message));
+const coverageRequests=new Map();
+function readCoverage(country) {
+  if(!coverageWorker){
+    const worker=new Worker(new URL('./zrobee-coverage-worker.mjs',import.meta.url));
+    coverageWorker=worker;
+    worker.on('message',({id,data,error})=>{
+      const request=coverageRequests.get(id);
+      if(!request)return;
+      coverageRequests.delete(id);
+      if(error)request.reject(Error(error));else request.resolve(data);
+    });
+    worker.on('error',error=>console.error('Statistiky Zrobee:',error.message));
+    worker.on('exit',()=>{
+      coverageWorker=null;
+      for(const request of coverageRequests.values())request.reject(Error('Výpočet statistik se přerušil.'));
+      coverageRequests.clear();
+    });
+  }
+  return new Promise((resolve,reject)=>{
+    const id=++coverageId;
+    coverageRequests.set(id,{resolve,reject});
+    coverageWorker.postMessage({id,country});
+  });
+}
+// The last computed coverage of each country is kept on disk: after a restart the panel shows it at once
+// (and quietly recomputes) instead of "Počítám pokrytí země…" for every country.
+const coverageFile=country=>join(workDir,'coverage-'+country+'.json');
+function rememberedCoverage(country){
+  try{const saved=JSON.parse(readFileSync(coverageFile(country),'utf8'));return saved?.totals?saved:null;}catch{return null;}
+}
+async function saveCoverage(country,data){
+  const file=coverageFile(country),tmp=file+'.'+process.pid+'.tmp';
+  try{await writeFile(tmp,JSON.stringify(data));await rename(tmp,file);}catch{/* memory still has it */}
+}
+function zrobeeCoverage(country){
+  let entry=coverageCache.get(country);
+  if(!entry){entry={until:0,data:rememberedCoverage(country)};coverageCache.set(country,entry);}
+  if(!entry.pending && Date.now()>=entry.until){
+    entry.pending=readCoverage(country).then(data=>{
+      entry.data=data;entry.error=null;entry.until=Date.now()+60000;
+      void saveCoverage(country,data);
+      return data;
+    }).catch(error=>{
+      entry.error=error.message;entry.until=Date.now()+15000;
+      console.error('Pokrytí '+country+':',error.message);
+    }).finally(()=>{entry.pending=null;});
+  }
+  if(entry.data?.import)entry.data.import.busy=importBusy===country;
+  return entry;
+}
+// The contact index is written in the collection thread; before that thread is up, here as before.
+const workCalls=new Map();let workSeq=0;
+const indexLeads=(options)=>{
+  if(!workWorker)return refreshLeadIndex(db,workDir,options).catch(error=>console.error('Index kontaktů:',error.message));
+  return new Promise(resolve=>{const id=++workSeq;workCalls.set(id,resolve);workWorker.postMessage({call:'indexLeads',id,options});})
+    .then(r=>{if(r?.error)console.error('Index kontaktů:',r.error);return r?.result;});
+};
 
 // ---------- projects from the wizard ----------
 initProjects(db);
 const projectDbs=new Map();
 function projectDb(p){if(!projectDbs.has(p.slug))projectDbs.set(p.slug,openProjectDb(p));return projectDbs.get(p.slug);}
-const projectOption=code=>({code,name:markets[code]?.[1]||code});
-function projectPhase(p){
-  if(!p.on)return 'paused';
-  const loading=Object.values(readProjectSetting(db,'project_catalog_'+p.slug)||{}).some(v=>v?.status==='loading');
-  const searching=db.prepare(`select 1 from scraper_profiles s join scraper_tasks t on t.profile=s.id where s.enabled=1 and t.done=0 and json_extract(s.config,'$.project')=? limit 1`).get(p.slug);
-  return loading||searching||projectWebBusy===p.slug?'working':'idle';
-}
-function addProjectTabs(state){
-  for(const p of listProjects(db))state.projects[p.slug]={name:p.name,custom:true,on:p.on,countries:p.countries,phase:projectPhase(p),available:projectCountries.map(projectOption)};
-  return state;
-}
 function projectProfiles(slug,country,p){
   const names=new Map(p.obory.map(o=>[o.id,o.name]));
   const rows=db.prepare(`select s.id,s.name,s.config,s.enabled,s.message,t.service,t.term,t.pages,t.done,
@@ -143,13 +272,14 @@ function projectView(p){
   const importState=projectImportState(pdb,p,connected);
   if(importState)importState.busy=projectImportBusy===p.slug;
   return {custom:true,slug:p.slug,name:p.name,obory:p.obory,search:p.search,destination:p.destination,import:importState,
-    phase:projectPhase(p),active:countries.reduce((n,c)=>n+c.profiles.filter(x=>x.state==='run').length,0),countries,kpiNote:'celkem',
+    phase:projectPhase(db,p,projectWebBusy),active:countries.reduce((n,c)=>n+c.profiles.filter(x=>x.state==='run').length,0),countries,kpiNote:'celkem',
     kpis:[['Firem v katalogu',sum('places')],['S e-mailem',sum('emails')+sum('searchEmails')],['Prověřené weby',sum('checked')],
       ...(p.destination?.kind==='admin'?[['V adminu',sum('inAdmin')]]:[])]};
 }
 // Catalogue loads run in their own worker, so a new project starts within minutes.
 let projectWorker;
 function checkProjectCatalogs(){
+  if(process.env.DASHBOARD_SMOKE)return; // start test: no background work
   if(projectWorker||!listProjects(db).some(p=>p.on))return;
   projectWorker=spawn(process.execPath,[fileURLToPath(new URL('./refresh-lead-catalogs.mjs',import.meta.url)),'--projects'],{windowsHide:true,stdio:['ignore','pipe','pipe']});
   childLog(projectWorker);
@@ -157,33 +287,7 @@ function checkProjectCatalogs(){
   projectWorker.on('close',()=>{projectWorker=null;});
 }
 // Websites (e-mails), search pages and the nightly admin import of every switched-on project.
-let projectWebBusy=null,projectSearchBusy=false,projectImportBusy=null;
-async function projectWebTick(){
-  if(projectWebBusy)return;
-  try{
-    for(;;){
-      let worked=0;
-      for(const p of listProjects(db).filter(x=>x.on)){
-        projectWebBusy=p.slug;
-        worked+=await enrichCatalogBatch(projectDb(p),{countries:p.countries,categories:projectCategories(p),limit:4});
-      }
-      if(!worked)break;
-    }
-  }catch(error){console.error('Projekty · weby:',error.message);}
-  finally{projectWebBusy=null;}
-}
-async function projectSearchTick(){
-  if(projectSearchBusy)return;
-  projectSearchBusy=true;
-  try{
-    for(const p of listProjects(db).filter(x=>x.on&&x.search?.on)){
-      ensureSearchProfiles(db,p,projectDb(p));
-      const catalog={categories:p.obory.map(o=>({id:o.id,name:o.name,labels:{},phrases:o.words,terms:o.terms}))};
-      await runLibraryPage(db,catalog,{countries:p.countries,project:p.slug});
-    }
-  }catch(error){console.error('Projekty · hledání:',error.message);}
-  finally{projectSearchBusy=false;}
-}
+let projectWebBusy=null,projectImportBusy=null;
 async function projectImportRun(p,trigger='night'){
   if(projectImportBusy)return {error:'Import právě běží.'};
   const key=await projectKey(p.slug).catch(()=>null);
@@ -199,11 +303,24 @@ setInterval(()=>{
   for(const p of listProjects(db).filter(x=>x.on&&x.destination?.kind==='admin'))
     if(importDue(projectDb(p),p.countries.join(','))){void projectImportRun(p);break;}
 },5*60000).unref();
-setInterval(()=>void projectWebTick(),60000).unref();
-setInterval(()=>void projectSearchTick(),30000).unref();
 setInterval(checkProjectCatalogs,5*60000).unref();
 const analyticsCache=new Map();
 let catalog, nextPageBusy=false;
+// Collection work (search pages, projects, Bing Maps, re-checks, catalogue websites) runs in its own thread.
+let workWorker=null;
+function startWork(){
+  workWorker=new Worker(new URL('./lib/work-worker.mjs',import.meta.url));
+  workWorker.on('message',m=>{
+    if(m.id&&workCalls.has(m.id)){const done=workCalls.get(m.id);workCalls.delete(m.id);done(m);return;}
+    if(m.log)console.log(m.log);
+    if(m.error)console.error(m.error);
+    if(m.state){if('nextPageBusy' in m.state)nextPageBusy=m.state.nextPageBusy;if('projectWebBusy' in m.state)projectWebBusy=m.state.projectWebBusy;}
+  });
+  workWorker.on('error',error=>console.error('Sběr (vlákno):',error.message));
+  // A crashed collection thread comes back in half a minute; the panel itself keeps running.
+  workWorker.on('exit',code=>{workWorker=null;for(const done of workCalls.values())done({error:'Vlákno sběru skončilo.'});workCalls.clear();nextPageBusy=false;projectWebBusy=null;console.error('Vlákno sběru skončilo ('+code+'), znovu za 30 s.');setTimeout(startWork,30000).unref();});
+}
+const kick=(name,after=0)=>workWorker?.postMessage({kick:name,after});
 function loadLibrary() {
   if(!catalog) {
     try { catalog=zrobeeCatalog(); }
@@ -214,28 +331,8 @@ function loadLibrary() {
 function zrobeeCountries() {
   try { return loadLibrary().countries; } catch { return zrobeeFallbackCountries; }
 }
-async function libraryTick() {
-  if(nextPageBusy || !db.prepare('select 1 from scraper_profiles where enabled=1 and next_at<=? limit 1').get(Date.now())) return;
-  const {zrobee}=projectSettings(db,zrobeeCountries());
-  if(!zrobee.on || !zrobee.countries.length) return;
-  nextPageBusy=true;
-  try { await runLibraryPage(db,loadLibrary(),{countries:zrobee.countries}); }
-  catch(error){ console.error('Sběr Zrobee:',error.message); }
-  finally {nextPageBusy=false;}
-}
 const csvName = /^leads-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z-\d+\.csv$/;
-const assets = {
-  '/': ['platform.html', 'text/html; charset=utf-8'],
-  '/platform.js': ['platform.js', 'text/javascript; charset=utf-8'],
-  '/platform.css': ['platform.css', 'text/css; charset=utf-8'],
-  '/atmosferi': ['index.html', 'text/html; charset=utf-8'],
-  '/dashboard.css': ['dashboard.css', 'text/css; charset=utf-8'],
-  '/overview.js': ['overview.js', 'text/javascript; charset=utf-8'],
-  '/dashboard.js': ['dashboard.js', 'text/javascript; charset=utf-8'],
-  '/zrobee': ['zrobee.html', 'text/html; charset=utf-8'],
-  '/zrobee.js': ['zrobee.js', 'text/javascript; charset=utf-8'],
-  '/outcomes.js': ['outcomes.js', 'text/javascript; charset=utf-8'],
-};
+
 
 async function list(folder, pattern) {
   try { return (await readdir(folder)).filter((file) => pattern.test(file)).sort().reverse(); }
@@ -285,12 +382,13 @@ const server = createServer(async (req, res) => {
   res.setHeader('Content-Security-Policy', "default-src 'self'; base-uri 'none'; frame-ancestors 'none'");
   if (req.headers.host !== host) return json({ error: 'Panel je dostupný jen na tomto PC.' }, 403);
   const url = new URL(req.url, `http://${host}`);
+  doing(req.method+' '+url.pathname);
   try {
     if (req.method === 'GET') {
       if(url.pathname==='/api/platform'){
         const custom=getProject(db,url.searchParams.get('project')||'');
         if(custom){
-          const state=addProjectTabs(platformState(db,zrobeeCountries(),{project:custom.slug}));
+          const state=addProjectTabs(db,await readView('platform',{custom:custom.slug},()=>platformState(db,zrobeeCountries(),{project:custom.slug})),projectWebBusy);
           state.view=projectView(custom);
           return json(state);
         }
@@ -298,17 +396,43 @@ const server = createServer(async (req, res) => {
         let catalog=null;
         if(project==='Zrobee'){try{catalog=loadLibrary();}catch{/* names fall back to stored terms */}}
         void indexLeads();
-        const state=platformState(db,zrobeeCountries(),{project,catalog});
+        const state=await readView('platform',{project},()=>platformState(db,zrobeeCountries(),{project,catalog}));
         if(project==='Zrobee' && catalog){
           const status=readProjectSetting(db,'zrobee_overture_status');
-          for(const c of state.view.countries) if(catalogCountries.includes(c.code)) {
-            c.coverage=zrobeeCoverage(c.code,catalog);
+          for(const c of state.view.countries) if(adminCountries.includes(c.code)) {
+            // Home markets (CZ, SK, HU) show the admin layer only: they have no Overture catalogue here.
+            c.noCatalog=!catalogCountries.includes(c.code);
+            const coverage=zrobeeCoverage(c.code);
+            c.coverage=coverage.data;
+            c.coverageStatus=coverage.error?'error':coverage.pending?'loading':'ready';
             c.catalogStatus=status?.countries?.includes(c.code)?status:null;
             // A country whose catalogue is loading or loaded is being worked on, not "without a plan".
-            if(c.state==='empty'&&(c.catalogStatus?.status==='loading'||c.coverage.totals.places||c.coverage.admin.firms))c.state=c.catalogStatus?.status==='loading'?'run':'queue';
+            if(c.state==='empty'&&(c.catalogStatus?.status==='loading'||c.coverage?.totals.places||c.coverage?.admin.firms))c.state=c.catalogStatus?.status==='loading'?'run':'queue';
           }
+          // One connection for the whole project: shown next to the project's settings, not under each country.
+          let sync=[];
+          try{sync=zrobeeDb.prepare("select country,at,status,detail from admin_sync where country<>'*' order by at desc").all();}catch{/* table appears with the first sync */}
+          state.view.admin={connected:adminConfigured(zrobeeRepo),sync};
         }
-        return json(addProjectTabs(state));
+        return json(addProjectTabs(db,state,projectWebBusy));
+      }
+      // Health of the panel itself: freezes, threads, the catalogue's write-ahead log, queues, recent problems.
+      if(url.pathname==='/api/health/detail'){
+        const hour=Date.now()-3600000,lastHour=freezes.filter(f=>f.at>=hour);
+        let pendingImports=null;
+        if(!healthQueues||Date.now()-healthQueues.at>60000){
+          const q={at:Date.now(),websites:null,recheck:null};
+          try{q.websites=zrobeeDb.prepare("select count(*) n from places where web_status is null and website is not null").get().n;}catch{/* busy */}
+          try{q.recheck=db.prepare("select count(*) n from web_recheck where status='pending'").get().n;}catch{/* busy */}
+          healthQueues=q;
+        }
+        const webQueue=healthQueues.websites,recheckQueue=healthQueues.recheck;
+        try{pendingImports=(await readdir(join(workDir,'pending'))).filter(n=>n.endsWith('.json')).length;}catch{/* none */}
+        return json({at:Date.now(),uptime:Math.round(process.uptime()),
+          freezes:{lastHour:lastHour.length,longestMs:Math.max(0,...lastHour.map(f=>f.ms)),last:freezes.at(-1)||null},
+          threads:{work:Boolean(workWorker),catalog:Boolean(catalogWorker),read:Boolean(readWorker)},
+          catalogWal,queues:{websites:webQueue,recheck:recheckQueue,importFiles:pendingImports},
+          problems:recentProblems.slice(-12).reverse()});
       }
       if(url.pathname==='/api/project-categories')return json(searchCategories(url.searchParams.get('q')||''));
       const placesOf=url.pathname.match(/^\/api\/projects\/([a-z0-9-]+)\/places$/);
@@ -321,13 +445,21 @@ const server = createServer(async (req, res) => {
           status:r.admin_lead?'inAdmin':r.web_status==null||r.web_status==='running'?(r.website?'queued':'catalog'):'checked',source:'Overture Places',emailSource:r.email?'katalog':r.web_source}));
         return json(rows);
       }
+      // Where in the country the contacts are (squares of ~30 km), computed in the catalogue thread.
+      if(url.pathname==='/api/zrobee/geo'){
+        const country=url.searchParams.get('country')||'',service=url.searchParams.get('service')||'';
+        if(!adminCountries.includes(country))return json({error:'Neplatná země.'},400);
+        const categories=loadLibrary().categories.map(({id,category})=>({id,category}));
+        if(service&&!categories.some(c=>c.id===service))return json({error:'Neznámá podkategorie.'},400);
+        return json(await inCatalogWorker(service?'geoService':'geo',{country,categories,service}));
+      }
       if(url.pathname==='/api/zrobee/places'){
         const country=url.searchParams.get('country')||'';
-        if(!catalogCountries.includes(country))return json({error:'Neplatná země.'},400);
+        if(!adminCountries.includes(country))return json({error:'Neplatná země.'},400);
         const catalog=loadLibrary(),byId=new Map(catalog.categories.map(c=>[c.id,c]));
         const service=url.searchParams.get('service')||'',query=(url.searchParams.get('q')||'').trim().slice(0,80),group=url.searchParams.get('group')||'';
         const services=group?catalog.categories.filter(c=>c.category===group).map(c=>c.id):null;
-        const rows=catalogPlaces(zrobeeDb,{country,service,services,query}).map(r=>({company:r.name,email:r.email||r.web_email,phone:r.phone||r.web_phone,
+        const rows=(await inCatalogWorker('places',{country,service,services,query})).map(r=>({company:r.name,email:r.email||r.web_email,phone:r.phone||r.web_phone,
           website:r.website,city:r.city,specialty:byId.get(r.service)?.name,kindName:byId.get(r.service)?.category,
           extra:r.web_services?JSON.parse(r.web_services).map(id=>byId.get(id)?.name).filter(Boolean):[],
           status:r.admin_lead?'inAdmin':r.web_status==null||r.web_status==='running'?(r.website?'queued':'catalog'):'checked',source:'Overture Places',emailSource:r.email?'katalog':r.web_source}));
@@ -392,6 +524,21 @@ const server = createServer(async (req, res) => {
         const page='select host,city,term,outcome,email_found,at,rowid as id from web_checks where '+filters.join(' and ')+' order by at desc,rowid desc limit 100';
         return json(db.prepare("select p.*,s.url,s.evidence_url,r.check_id as repeatable,r.result,i.inserted from ("+page+") p left join web_check_sources s on s.check_id=p.id left join web_check_replays r on r.check_id=p.id left join import_receipts i on i.batch=json_extract(r.result,'$.batch') order by p.at desc,p.id desc").all(...params));
       }
+      const rawMapCsv=url.pathname.match(/^\/export\/atmosferi\/maps\/([A-Z]{2})\.csv$/);
+      if (rawMapCsv) {
+        const country=rawMapCsv[1];
+        res.writeHead(200,{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="bing-maps-'+country+'.csv"'});
+        for (const chunk of mapCardsCsv(db,country)) {
+          if (res.destroyed) break;
+          if (!res.write(chunk)) {
+            await new Promise(resolve=>{
+              const ready=()=>{res.off('close',ready);res.off('drain',ready);resolve();};
+              res.once('drain',ready);res.once('close',ready);
+            });
+          }
+        }
+        res.end();return;
+      }
       const projectCsvPath=url.pathname.match(/^\/export\/([a-z0-9-]+)\/([A-Z]{2})\.csv$/);
       const csvProject=projectCsvPath&&!['atmosferi','zrobee'].includes(projectCsvPath[1])?getProject(db,projectCsvPath[1]):null;
       if(csvProject){
@@ -437,10 +584,16 @@ const server = createServer(async (req, res) => {
         const content = await readFile(new URL(`./local-agency-dashboard/${file}`, import.meta.url));
         return res.writeHead(200, { 'Content-Type': contentType }).end(content);
       }
-      if (url.pathname === '/api/plan') return json({ ...snapshot(db, Object.fromEntries(url.searchParams)), states });
+      if (url.pathname === '/api/plan') {
+        const options=Object.fromEntries(url.searchParams);
+        return json(await readView('plan',options,()=>({ ...snapshot(db, options), states })));
+      }
       if (url.pathname === '/api/imports') return json(await importActivity(Math.max(0, parseInt(url.searchParams.get('page'), 10) || 0)));
       if (url.pathname === '/api/scope') return json(scopeConfig(db));
-      if (url.pathname === '/api/history') return json(history(db, url.searchParams.get('before')));
+      if (url.pathname === '/api/history') {
+        const before=url.searchParams.get('before');
+        return json(await readView('history',{before},()=>history(db, before)));
+      }
       if (url.pathname === '/api/exports') return json((await list(join(workDir, '..'), csvName)).slice(0, 12));
       const name = url.pathname.slice('/download/'.length);
       if (url.pathname.startsWith('/download/') && csvName.test(name)) {
@@ -471,10 +624,17 @@ const server = createServer(async (req, res) => {
       const {country}=await input(req);
       if(!catalogCountries.includes(country))return json({error:'Neplatná země.'},400);
       const catalog=loadLibrary();
-      coverageCache.delete(country);
-      const services=gapServices(zrobeeCoverage(country,catalog));
-      const result=createGapProfiles(db,catalog,{country,services});
-      void libraryTick();
+      expireCoverage(country);
+      const entry=zrobeeCoverage(country);
+      await entry.pending;
+      if(!entry.data)return json({error:'Pokrytí se nepodařilo načíst.'},503);
+      const services=gapServices(entry.data);
+      // Austria and Germany: web search in the largest cities. Elsewhere: Bing Maps in the catalogue's largest towns,
+      // with the subcategory names in the local language (Serbian, Swedish, Norwegian; English as the fallback).
+      const abroad=!largestCities[country];
+      const result=createGapProfiles(db,catalog,{country,services,...(abroad?{cities:topCities(zrobeeDb,country,5),engine:'bingmaps'}:{})});
+      if(abroad)kick('map');
+      kick('library');
       return json({...result,services:services.length});
     }
     if(req.method==='POST' && url.pathname==='/api/zrobee/admin-connect') {
@@ -482,14 +642,14 @@ const server = createServer(async (req, res) => {
       const body=await input(req);
       const key=body.key?String(body.key):await keyFromCli();
       if(!key)return json({error:'Klíč se nepodařilo získat automaticky. Vlož service_role (secret) klíč ze Supabase.',needKey:true},409);
-      try{await storeAdminKey(key);}catch(error){return json({error:error.message,needKey:true},400);}
-      coverageCache.clear();setTimeout(()=>void adminTick(),500);
+      try{await inCatalogWorker('storeKey',{key});}catch(error){return json({error:error.message,needKey:true},400);}
+      expireCoverage();setTimeout(()=>void adminTick(),500);
       return json({ok:true});
     }
     if(req.method==='POST' && url.pathname==='/api/zrobee/import') {
       const {country,action}=await input(req);
       if(!importCountries.includes(country))return json({error:'Import do adminu je zatím jen pro Rakousko.'},400);
-      coverageCache.delete(country);
+      expireCoverage(country);
       if(action==='on'||action==='off')return json(setImportSettings(zrobeeDb,{on:action==='on'}));
       if(action!=='run')return json({error:'Neznámá akce.'},400);
       const blocked=importBlocked(country);
@@ -502,7 +662,7 @@ const server = createServer(async (req, res) => {
       if(body.action==='save') return json({id:saveProfile(db,body,loadLibrary())});
       if(nextPageBusy && body.action==='repeat') return json({error:'Počkej na dokončení právě zpracovávané stránky.'},409);
       changeProfile(db,Number(body.id),body.action,loadLibrary());
-      if(body.action==='start' || body.action==='repeat') void libraryTick();
+      if(body.action==='start' || body.action==='repeat') kick('library');
       return json({ok:true});
     }
     if(req.method==='POST'&&url.pathname==='/api/custom-projects/schema'){
@@ -512,7 +672,7 @@ const server = createServer(async (req, res) => {
     }
     if(req.method==='POST'&&url.pathname==='/api/custom-projects'){
       const created=await createProject(db,await input(req));
-      checkProjectCatalogs();setTimeout(()=>void projectWebTick(),5000);
+      checkProjectCatalogs();kick('projectWeb',5000);
       return json({slug:created.slug,name:created.name});
     }
     const customPath=url.pathname.match(/^\/api\/projects\/([a-z0-9-]+)(\/import)?$/);
@@ -528,11 +688,11 @@ const server = createServer(async (req, res) => {
     }
     if(customProject&&!customPath[2]&&req.method==='PATCH'){
       const p=updateProject(db,customProject.slug,await input(req));
-      if(p.on){checkProjectCatalogs();void projectWebTick();}
+      if(p.on){checkProjectCatalogs();kick('projectWeb');}
       return json({ok:true});
     }
     if(customProject&&!customPath[2]&&req.method==='DELETE'){
-      await input(req);deleteProject(db,customProject.slug);projectDbs.get(customProject.slug)?.close();projectDbs.delete(customProject.slug);
+      await input(req);workWorker?.postMessage({close:true});await delay(500);deleteProject(db,customProject.slug);projectDbs.get(customProject.slug)?.close();projectDbs.delete(customProject.slug);
       return json({ok:true});
     }
     const project=url.pathname.match(/^\/api\/projects\/(atmosferi|zrobee)$/);
@@ -552,7 +712,7 @@ const server = createServer(async (req, res) => {
           writeProjectSetting(db,'zrobee_countries',[...new Set(body.countries)]);
         }
         if (typeof body.on==='boolean') writeProjectSetting(db,'zrobee_paused',!body.on);
-        if (body.on===true) void libraryTick();
+        if (body.on===true) kick('library');
       }
       return json(platformState(db,zrobeeCountries()));
     }
@@ -580,10 +740,15 @@ const server = createServer(async (req, res) => {
   }
 });
 
-server.listen(port, '127.0.0.1', () => console.log(`Atmosferi · sběr kontaktů http://${host}/`));
+server.listen(0,'127.0.0.1',()=>{
+  gateway.postMessage({port:server.address().port});
+  console.log('Atmosferi · sběr kontaktů http://'+host+'/');
+});
 
 let refreshWorker;
 function checkCatalogs() {
+  if(process.env.DASHBOARD_SMOKE)return; // start test: no background work
+  doing('checkCatalogs');
   if (refreshWorker) return;
   refreshWorker = spawn(process.execPath,[fileURLToPath(new URL('./refresh-lead-catalogs.mjs',import.meta.url))],
     {windowsHide:true,stdio:['ignore','pipe','pipe']});
@@ -591,18 +756,13 @@ function checkCatalogs() {
   refreshWorker.on('error', error => console.error('Obnova katalogu:',error.message));
   refreshWorker.on('close', () => { refreshWorker = null; });
 }
-server.once('listening',checkCatalogs);
+server.once('listening',()=>{prepareCatalogIndexes();checkCatalogs();});
 server.once('listening',()=>setTimeout(checkProjectCatalogs,15000));
-let mapBusy=false;
-async function mapTick(){
-  if(mapBusy)return;
-  mapBusy=true;
-  try{const scan=await collectMapPage(db);if(scan?.count)feedBingMaps(db);}catch(e){console.error('Bing Maps:',e.message);}finally{mapBusy=false;}
-}
-server.once('listening',mapTick);
-setInterval(mapTick,30000).unref();
+// One shared map browser: Atmosferi's municipality scans and the gap searches abroad (Zrobee and wizard
+// projects) take turns, one page at a time, so neither closes the browser under the other.
 // Watchdog: while Atmosferi is switched on, a collector without a heartbeat is restarted (at most every 3 minutes).
 async function collectorWatchdog(){
+  doing('collectorWatchdog');
   const {paused,phase}=collectorStatus(db);
   if(paused || !['offline','error'].includes(phase) || Date.now()-lastCollectorStart<180000) return;
   console.log('Sběrač Atmosferi nehlásí stav ('+phase+'), spouštím úlohu znovu.');
@@ -611,81 +771,68 @@ async function collectorWatchdog(){
 server.once('listening',()=>setTimeout(()=>void collectorWatchdog(),20000));
 
 // Re-check every website where an earlier version of the contact logic found nothing.
-let recheckBusy=false;
-async function recheckTick(){
-  if(recheckBusy)return;
-  recheckBusy=true;
-  try{
-    const queued=enqueueMisses(db);
-    if(queued)console.log('Nové prověření webů bez kontaktu: ve frontě '+queued+' webů.');
-    // Re-read the project switches before every batch so turning a project off stops it within one batch.
-    const allowedNow=()=>{
-      const settings=projectSettings(db,zrobeeCountries());
-      return (project,input)=>project==='atmosferi'?settings.atmosferi.on && settings.atmosferi.countries.includes(input.country):
-        settings.zrobee.on && (!input.country || settings.zrobee.countries.includes(input.country));
-    };
-    const deliver=async(project,found)=>{
-      if(project==='atmosferi'){
-        const rows=found.map(({lead})=>{lead.countryName ??= markets[lead.country]?.[1] || lead.country;return adminRow(lead,'recheck');});
-        await queueBackgroundRows(rows);
-        console.log('Nové prověření: '+rows.length+' nových e-mailů do importu adminu.');
-        return;
-      }
-      for(const {lead,site} of found){
-        if(site.profile && db.prepare('select 1 from scraper_tasks where profile=? and service=? limit 1').get(site.profile,site.service))
-          saveProfileLead(db,site.profile,site.service,lead);
-      }
-    };
-    while(await recheckBatch(db,{allowed:allowedNow(),deliver,limit:6})){ /* keep draining while there is work */ }
-  }catch(error){console.error('Nové prověření webů:',error.message);setTimeout(()=>void recheckTick(),30000).unref();}
-  finally{recheckBusy=false;}
-}
-server.once('listening',()=>setTimeout(()=>void recheckTick(),30000));
 server.once('listening',()=>void indexLeads({force:true}));
 
 // Zrobee catalogue: visit business websites for e-mails and the services they list, while Zrobee is on.
-let catalogBusy=false;
-async function catalogTick(){
-  if(catalogBusy)return;
-  catalogBusy=true;
-  try{
-    let catalog;try{catalog=loadLibrary();}catch{return;}
-    for(;;){
-      const {zrobee}=projectSettings(db,zrobeeCountries());
-      const countries=zrobee.on?zrobee.countries.filter(c=>catalogCountries.includes(c)):[];
-      if(!await enrichCatalogBatch(zrobeeDb,{countries,categories:catalog.categories,limit:6}))break;
-    }
-  }catch(error){console.error('Zrobee katalog · weby:',error.message);}
-  finally{catalogBusy=false;}
-}
-server.once('listening',()=>setTimeout(()=>void catalogTick(),45000));
 
 // Zrobee admin mirror: which businesses the admin already has, per switched-on catalogue country (read-only).
-let adminBusy=false,lastPlaceRows=new Map();
+let adminBusy=false;
 async function adminTick(){
+  doing('adminTick');
   if(adminBusy)return;
   adminBusy=true;
   try{
-    const connection=await resolveAdminConnection(zrobeeRepo);
-    if(!connection)return;
+    if(!adminConfigured(zrobeeRepo))return;
     const {zrobee}=projectSettings(db,zrobeeCountries());
-    for(const country of zrobee.countries.filter(c=>catalogCountries.includes(c))){
-      let result;
-      try{result=await syncAdmin(zrobeeDb,country,connection);}
-      catch(error){console.error('Admin Zrobee ('+country+'):',error.message);continue;}
-      const rows=zrobeeDb.prepare('select count(*) n, sum(web_email is not null) w from places where country=?').get(country);
-      const key=rows.n+':'+rows.w;
-      if(result.changed||lastPlaceRows.get(country)!==key){
-        const linked=await markPlacesInAdmin(zrobeeDb,country);
-        lastPlaceRows.set(country,key);
-        coverageCache.delete(country);
-        if(result.changed||linked)console.log(JSON.stringify({source:'Admin Zrobee',country,changed:result.changed,linked}));
+    const countries=zrobee.countries.filter(c=>adminCountries.includes(c));
+    // In the catalogue thread: one request for all countries (a full re-read of one country at a time, monthly).
+    const result=await inCatalogWorker('syncAll',{repo:zrobeeRepo,countries});
+    if(result.error)console.error('Admin Zrobee:',result.error);
+    // A country still being read for the first time (e.g. just switched on): continue in a minute, page by page.
+    if(result.pending)setTimeout(()=>void adminTick(),60000).unref();
+    for(const country of countries){
+      const linked=result.linked?.[country];
+      if(linked!=null){
+        expireCoverage(country);
+        if(result.changed.includes(country)||linked)console.log(JSON.stringify({source:'Admin Zrobee',country,changed:result.changed.includes(country),linked}));
       }
     }
   }catch(error){console.error('Admin Zrobee:',error.message);}
   finally{adminBusy=false;}
 }
 server.once('listening',()=>setTimeout(()=>void adminTick(),20000));
+server.once('listening',()=>setTimeout(startWork,3000));
+// Daily housekeeping: collector logs older than 14 days go; once a week a copy of both databases
+// (consistent snapshots via VACUUM INTO in the catalogue thread) goes to lead-finder/backups, two kept.
+async function housekeeping(){
+  if(process.env.DASHBOARD_SMOKE)return;
+  try{
+    for(const name of await readdir(workDir)){
+      if(!/^collector-\d{4}-\d{2}-\d{2}(-utf8)?\.log$/.test(name))continue;
+      const file=join(workDir,name);
+      if(Date.now()-(await stat(file)).mtimeMs>14*86400000)await unlink(file).catch(()=>{});
+    }
+  }catch(error){console.error('Úklid logů:',error.message);}
+  try{
+    const folder=join(workDir,'..','backups');await mkdir(folder,{recursive:true});
+    const copies=(await readdir(folder)).filter(n=>/^\d{4}-\d{2}-\d{2}-(plan|zrobee-catalog)\.sqlite$/.test(n)).sort();
+    const last=copies.at(-1)?.slice(0,10);
+    if(last&&Date.now()-Date.parse(last)<7*86400000)return;
+    const day=new Date().toISOString().slice(0,10);
+    for(const name of ['plan','zrobee-catalog'])await inCatalogWorker('backup',{source:join(workDir,name+'.sqlite'),target:join(folder,day+'-'+name+'.sqlite')});
+    const days=[...new Set([...copies.map(n=>n.slice(0,10)),day])].sort();
+    for(const old of days.slice(0,-2))for(const name of ['plan','zrobee-catalog'])await unlink(join(folder,old+'-'+name+'.sqlite')).catch(()=>{});
+    console.log('Záloha databází: '+day+' (lead-finder/backups).');
+  }catch(error){console.error('Záloha databází:',error.message);}
+}
+server.once('listening',()=>setTimeout(()=>void housekeeping(),10*60000));
+setInterval(()=>void housekeeping(),24*3600000).unref();
+// Start test (test-dashboard-start.mjs): the module loaded, the server answers through its gateway → exit 0.
+if(process.env.DASHBOARD_SMOKE)server.once('listening',()=>setTimeout(async()=>{
+  try{const r=await fetch('http://127.0.0.1:'+port+'/api/health',{headers:{Host:'127.0.0.1:'+port},signal:AbortSignal.timeout(5000)});
+    process.stdout.write(r.ok?'SMOKE OK\n':'SMOKE HTTP '+r.status+'\n');process.exit(r.ok?0:1);}
+  catch(e){process.stdout.write('SMOKE FAIL '+e.message+'\n');process.exit(1);}
+},1500));
 
 // Nightly import into the Zrobee admin: only after the admin mirror is current, so nothing it has is sent again.
 let importBusy=null;
@@ -697,24 +844,23 @@ function importBlocked(country){
   return null;
 }
 async function importTick(country,trigger='night'){
+  // Bring the mirror up to date right before sending, so nothing the admin already has goes again.
+  await adminTick();
   const blocked=importBlocked(country);
   if(blocked)return {error:blocked};
   importBusy=country;
   try{
-    const connection=await resolveAdminConnection(zrobeeRepo);
-    const result=await runImport(zrobeeDb,country,connection,{trigger});
+    const result=await inCatalogWorker('import',{repo:zrobeeRepo,country,trigger});
     console.log(JSON.stringify({source:'Import do adminu Zrobee',country,trigger,...result}));
     return result;
-  }finally{importBusy=null;coverageCache.delete(country);setTimeout(()=>void adminTick(),5000);}
+  }finally{importBusy=null;expireCoverage(country);setTimeout(()=>void adminTick(),5000);}
 }
 setInterval(()=>{
   const {zrobee}=projectSettings(db,zrobeeCountries());
   if(!zrobee.on)return;
   for(const country of importCountries)if(zrobee.countries.includes(country)&&importDue(zrobeeDb,country)){void importTick(country);break;}
 },5*60000).unref();
-setInterval(()=>void adminTick(),10*60000).unref();
-setInterval(()=>void catalogTick(),3*60000).unref();
-setInterval(()=>void recheckTick(),5*60000).unref();
+// Hourly is enough: the import refreshes the mirror right before it sends anything.
+setInterval(()=>void adminTick(),60*60000).unref();
 setInterval(()=>void collectorWatchdog(),60000).unref();
-setInterval(()=>void libraryTick(),30000).unref();
 setInterval(checkCatalogs,5*60000).unref();

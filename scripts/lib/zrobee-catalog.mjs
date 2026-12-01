@@ -16,19 +16,29 @@ export const catalogFile = join(workDir, 'zrobee-catalog.sqlite');
 // Zrobee's home markets (CZ, SK, HU, US) come from its own catalogues, so they are not loaded here.
 export const catalogCountries = Object.keys(JSON.parse(readFileSync(new URL('../country-bounds.json', import.meta.url), 'utf8')).bounds)
   .filter(country => !['CZ', 'SK', 'HU', 'US'].includes(country));
+// Countries whose Zrobee admin contacts the panel mirrors: the catalogue countries plus the home markets,
+// which have no Overture catalogue here (their businesses come from Firmy.cz, Azet and the Hungarian catalogues).
+export const adminCountries = [...new Set(['CZ', 'SK', 'HU', ...catalogCountries])];
 const fold = s => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-export function openZrobeeCatalog(file = catalogFile) {
+// busy: how long one statement waits for another writer; the panel's own connection keeps it short.
+// reader: a second connection (a worker thread) that must not reset the web checks the panel has in flight.
+// autocheckpoint: false leaves folding the write-ahead log into the file to someone else (the panel's
+// catalogue thread). With a big log, a commit on the panel's own connection would otherwise copy
+// gigabytes on the spot and freeze the panel for tens of seconds.
+export function openZrobeeCatalog(file = catalogFile, { busy = 5000, reader = false, autocheckpoint = true } = {}) {
   const db = new DatabaseSync(file);
+  if (!autocheckpoint) db.exec('pragma wal_autocheckpoint=0');
+  if (reader) { db.exec(`pragma busy_timeout=${Number(busy)}`); return db; }
   // The catalogue loader may be writing a large country right now: wait for it rather than fail to start.
   for (let attempt = 0; ; attempt++) {
-    try { setupCatalog(db); break; }
+    try { setupCatalog(db, busy); break; }
     catch (error) { if (!/locked|busy/i.test(error.message) || attempt >= 12) throw error; }
   }
   return db;
 }
-function setupCatalog(db) {
-  db.exec(`pragma busy_timeout=5000; pragma journal_mode=WAL;
+function setupCatalog(db, busy = 5000) {
+  db.exec(`pragma busy_timeout=${Number(busy)}; pragma journal_mode=WAL; pragma journal_size_limit=268435456;
     create table if not exists places(place_id text primary key, country text not null, service text not null, category text,
       name text, email text, phone text, website text, city text, postcode text, street text, lat real, lon real,
       datasets text, confidence real, release text, seen integer not null default 1,
@@ -121,7 +131,7 @@ export async function enrichCatalogBatch(db, { countries, categories, limit = 6,
 export function catalogCoverage(db, country, categories, searchCounts = new Map(), admin = adminCoverage(db, country, categories)) {
   const anchors = new Map(db.prepare(`select service, count(*) places, sum(coalesce(email, web_email) is not null) emails,
       sum(admin_lead is null) newPlaces, sum(admin_lead is null and coalesce(email, web_email) is not null) newEmails,
-      sum(phone is not null or web_phone is not null) phones, sum(website is not null) websites,
+      sum(phone is not null or web_phone is not null) phones, sum(website is not null) websites, sum(web_email is not null and email is null) webEmails,
       sum(web_status is not null and web_status<>'running') checked from places where country=? group by service`).all(country)
     .map(r => [r.service, r]));
   const fromWeb = new Map(db.prepare(`select j.value service, count(*) n from places p, json_each(p.web_services) j
@@ -146,10 +156,8 @@ export function catalogCoverage(db, country, categories, searchCounts = new Map(
       adminCovered: g.subcategories.filter(s => s.adminCovered).length, total: g.subcategories.length,
       firms: g.admin.firms + g.newPlaces, contacts: g.admin.emails + g.newEmails }))
     .sort((a, b) => b.firms - a.firms);
-  const totals = db.prepare(`select count(*) places, sum(coalesce(email, web_email) is not null) emails, sum(phone is not null or web_phone is not null) phones,
-      sum(website is not null) websites, sum(web_status is not null and web_status<>'running') checked, sum(web_email is not null and email is null) webEmails,
-      sum(admin_lead is null) newPlaces, sum(admin_lead is null and coalesce(email, web_email) is not null) newEmails
-    from places where country=?`).get(country);
+  const totals=Object.fromEntries(['places','emails','phones','websites','checked','webEmails','newPlaces','newEmails']
+    .map(key=>[key,[...anchors.values()].reduce((sum,row)=>sum+(row[key]||0),0)]));
   const load = db.prepare('select release, rows, loaded_at from loads where country=?').get(country) || null;
   return { groups: list, covered: list.reduce((n, g) => n + g.covered, 0), adminCovered: list.reduce((n, g) => n + g.adminCovered, 0),
     total: categories.length, totals, load, admin: { ...admin.totals, sync: admin.sync } };

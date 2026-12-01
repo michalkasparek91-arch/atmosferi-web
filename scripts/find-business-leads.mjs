@@ -153,12 +153,17 @@ function notes(lead) {
   return [lead.phone && `Telefon: ${lead.phone.value}`, `Obor: ${types[lead.type]}`,
     lead.category?.specialties.length && `Specializace: ${lead.category.specialties.join(', ')}`,
     lead.category?.term && `Hledaný výraz: ${lead.category.term}`,
-    lead.category?.needsReview && 'Zařazení: Specializace k ověření',
+    lead.category?.needsReview && (lead.categoryFromMap?'Zařazení: Obor podle mapy, k ověření':'Zařazení: Specializace k ověření'),
     `Cílová země: ${lead.countryName} (${lead.country})`,
     !lead.city && `Hledáno pro město: ${lead.targetCity}`,
     lead.foundFor && `Sídlo mimo hledané město · nalezeno při hledání pro: ${lead.foundFor}`,
     lead.email && `Zdroj e-mailu: ${lead.email.source}`,
     lead.phone && `Zdroj telefonu: ${lead.phone.source}`,
+    lead.mapSource && lead.mapCard.category && `Kategorie na mapě: ${lead.mapCard.category}`,
+    lead.mapSource && lead.mapCard.address && `Adresa na mapě: ${lead.mapCard.address}`,
+    lead.description && `Popis firmy: ${lead.description}`,
+    lead.description && lead.descriptionSource && `Zdroj popisu: ${lead.descriptionSource}`,
+    lead.mapSource && `Karta firmy: ${lead.mapSource}`,
     lead.placeId && (!/^(?:osm|bing):/.test(lead.placeId) ? `Overture Maps Places ${lead.release}, GERS ${lead.placeId} (${lead.datasets}).`
       : `Katalog: ${lead.datasets} (${lead.placeId}).`),
   ].filter(Boolean).join('\n');

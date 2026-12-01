@@ -345,4 +345,6 @@ select('imports-more').addEventListener('click', () => { importsPage++; void ref
 select('history-back').addEventListener('click', () => { if (historyPages.length > 1) historyPages.pop(); void refresh(); });
 select('history-more').addEventListener('click', () => { if (historyNext) historyPages.push(historyNext); void refresh(); });
 void refresh();
-setInterval(() => { if (!mutation && !document.hidden) void refresh(); }, 12_000);
+// The whole plan is a heavy read: once a minute is enough, and at once when the tab is shown again.
+setInterval(() => { if (!mutation && !document.hidden) void refresh(); }, 60_000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !mutation) void refresh(); });

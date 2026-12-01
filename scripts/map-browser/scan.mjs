@@ -13,11 +13,23 @@ export function readListings() {
   let first;
   for (const element of document.querySelectorAll('[data-entity]')) {
     try {
-      const {entity} = JSON.parse(element.getAttribute('data-entity'));
+      const {entity,geometry,routablePoint} = JSON.parse(element.getAttribute('data-entity'));
       if (!entity?.id?.startsWith('ypid:') || !entity.title) continue;
       first ??= element;
-      cards.push({id:entity.id,name:entity.title,address:entity.address,phone:entity.phone,
-        website:entity.website || entity.websiteUrl});
+      const text=(value,max=500)=>typeof value==='string'?value.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,max)||undefined:undefined;
+      const link=element.querySelector('a[href^="mailto:" i]')?.getAttribute('href');
+      const listedMail=element.querySelector('[itemprop="email"]');
+      const rawEmail=text(entity.email || entity.emailAddress || link || listedMail?.getAttribute('content') || listedMail?.textContent,320)?.replace(/^mailto:/i,'').split('?')[0];
+      const email=rawEmail && /^[^\s@<>;,]+@[^\s@<>;,]+\.[a-z]{2,}$/i.test(rawEmail)?rawEmail:undefined;
+      const point=(v,max)=>Number.isFinite(v) && Math.abs(v)<=max?v:undefined;
+      const listedDescription=element.querySelector('[itemprop="description"]');
+      cards.push({id:entity.id,name:text(entity.title,180),address:text(entity.address),
+        phone:text(entity.phone || element.querySelector('a[href^="tel:" i]')?.getAttribute('href')?.slice(4),80),
+        website:text(entity.website || entity.websiteUrl,2048),email,
+        category:text(entity.primaryCategoryName,160),description:text(entity.description || entity.businessDescription ||
+          listedDescription?.getAttribute('content') || listedDescription?.textContent),
+        latitude:point(geometry?.y ?? routablePoint?.latitude,90),longitude:point(geometry?.x ?? routablePoint?.longitude,180),
+        hours:text(entity.openHoursText),reviews:text(entity.reviewsText,160)});
     } catch { /* A partially rendered card may become readable on the next pass. */ }
   }
   if (!first) return {cards, moved:false};
@@ -46,18 +58,23 @@ export async function scanMap(url, {save, enabled=()=>true, limit=100, sample, w
         browser = await chromium.launch({channel:'chrome',headless:true,timeout:30000});
       }
       page = await browser.newPage({viewport:{width:1280,height:850}});
-      await page.goto(url.href, {waitUntil:'domcontentloaded',timeout:45000});
-      await page.waitForSelector('[data-entity*="ypid:"]',{state:'attached',timeout:20000});
+      await page.goto(url.href, {waitUntil:'commit',timeout:45000});
+      await page.waitForSelector('[data-entity*="ypid:"]',{state:'attached',timeout:35000});
       sample = () => page.evaluate(readListings);
     }
-    const seen = new Set();
+    const seen = new Map();
     let idle = 0, first = 0, repeatedNext = 0;
     for (let pass=1; pass<=limit; pass++) {
       if (!enabled()) return {status:'paused',count:seen.size,first,passes:pass-1};
       const {cards,moved,clicked} = await sample();
       const fresh = cards.filter(c=>!seen.has(c.id));
-      if (fresh.length) await save(fresh);
-      for (const c of fresh) seen.add(c.id);
+      const changed=[];
+      for (const card of cards) {
+        const signature=JSON.stringify(card);
+        if (seen.get(card.id)!==signature) changed.push(card);
+        seen.set(card.id,signature);
+      }
+      if (changed.length) await save(changed);
       if (pass===1) first=seen.size;
       if (fresh.length) repeatedNext=0;
       if (clicked) repeatedNext++;

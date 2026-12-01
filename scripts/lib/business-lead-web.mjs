@@ -459,10 +459,13 @@ export function readContact(html, url) {
         (mailBrand===token || mailBrand==='agentur'+token));
       const before=normalized.slice(Math.max(0,match.index-180),match.index);
       const labelled=!markup && /(?:e[ -]?mail(?:-adresse|-adresa|-osoite)?|mail|e-?post(?:adress)?|e-?pošta|e-?posta|sähköposti|correo(?: electrónico)?|posta elettronica|е-?пошта|имејл|e-?mejl|email)\s*:\s*$/i.test(before);
-      const hasOperatorPhone=/(?:telefon|tel\.?|mobil)\s*:?\s*\+?\d[\d\s/.()–-]{6,}/i.test(before);
+      const hasOperatorPhone=/(?:telefon|tel\.?|\bfon|mobil)\s*:?\s*\+?\d[\d\s/.()–-]{6,}/i.test(before);
       const followedByRegistration=/^\s*(?:ust[.-]?id|umsatzsteuer|steuer[ -]?(?:nr|id)|register(?:gericht|nummer)|handelsregister)/i.test(normalized.slice(match.index+email.length,match.index+email.length+42));
-      const operatorContact=labelled && hasOperatorPhone && followedByRegistration &&
-        /impressum|imprint|legal-notice/i.test(url.pathname) && !/datenschutzbeauftrag|webmaster|umsetzung|technischer kontakt/i.test(before);
+      const contactBlock=labelled && hasOperatorPhone && /\b\d{5}\s+\p{L}/u.test(before) &&
+        /kontakt|contact/i.test(url.pathname) && roleEmail.test(email) && !hostingProvider.test(domain);
+      const operatorContact=labelled && hasOperatorPhone &&
+        ((followedByRegistration && /impressum|imprint|legal-notice/i.test(url.pathname)) || contactBlock) &&
+        !/datenschutz|webmaster|umsetzung|technischer kontakt|powered by|erstellt von|pressekontakt|lieferant/i.test(before);
       const businessMailbox = (explicit || labelled) && (exactBrand || distinctiveBrand || (roleEmail.test(email) && (related || brandToken))) &&
         (organisation || contactPage.test(url.pathname));
       const blocked = /^(?:noreply|no-reply|test|example|privacy|datenschutz|dpo|gdpr|abuse|webmaster)(?:[+._-]|@)/.test(email);
@@ -551,6 +554,7 @@ export function readContact(html, url) {
     .map(m=>m[1].trim());
   return {
     name: plain(name).slice(0, 160),
+    description: plain(meta.find(entry=>entry.name==='description' || entry.property==='og:description')?.content || '').replace(/\s+/g,' ').trim().slice(0,500),
     evidence: [url.hostname,...structured,text.slice(0,45_000),text.slice(-4000)].join(' '),
     identity: [name, ...descriptions, ...headings.slice(0, 3)].filter(Boolean).join('\n'),
     services: [...structured,...descriptions, ...headings, ...text.matchAll(/\b(?:wir sind|wir bieten|unsere agentur|als (?:[\wäöüß-]+\s+){0,2}[\wäöüß-]*agentur|wir entwickeln|we are|we develop|we offer|we provide|nabízíme|nabízím|nabízime|ponúkame|provádíme|poskytujeme|zajišťujeme|specializujeme se|jsme|entwickeln wir)\b[^.!?]{0,180}/giu)].map(String).join('\n'),
@@ -619,7 +623,12 @@ export async function findSiteContact(candidate, { read = readPage, classify = c
   if (start?.body || start?.details) pages.set(start.url.href, start);
   const targets = new Map();
   let name = '';
+  let description,descriptionSource;
   let email, phone;
+  const card=candidate.mapCard;
+  const listed=card?.website && websiteUrl(/^https?:\/\//i.test(card.website)?card.website:'https://'+card.website);
+  const matchedCard=listed && pages.size && hostKey(listed)===hostKey(home) && card.id?.startsWith('ypid:');
+  const mapSource=matchedCard?'https://www.bing.com/maps?'+new URLSearchParams({ss:'ypid.'+card.id.slice(5),q:card.name+' '+(card.address||'')}):null;
   const looseFound = [];
   let evidence = '';
   let services = '';
@@ -652,6 +661,10 @@ export async function findSiteContact(candidate, { read = readPage, classify = c
     if (page.url.href === homepage?.url.href || page.url.pathname === '/' || offerPage ||
         contactPage.test(page.url.pathname) || companyPage.test(path)) services += `\n${details.services}`;
     name ||= details.name;
+    if (mapSource && page.url.href===homepage?.url.href && details.description) {
+      description=details.description;
+      descriptionSource=page.url.href;
+    }
     if(page.url.pathname==='/' || contactPage.test(path)){
       offices.push(...(details.offices || []));
       if(contactPage.test(path) || page.url.pathname==='/') officePlaces.push(...(details.officePlaces || []));
@@ -703,6 +716,19 @@ export async function findSiteContact(candidate, { read = readPage, classify = c
     }
   }
   candidate.webEmailFound = Boolean(email);
+  const websiteCategory=mapSource && classify(candidate.type,candidate.searchTerm,services);
+  if (mapSource) {
+    const number=typeof card.phone==='string' && cleanPhone(card.phone);
+    if (!phone && number) phone={value:number,source:mapSource};
+    if (!email && card.email && looksLikeEmail(card.email) &&
+        (hostKey(home)===card.email.split('@')[1].toLowerCase() || emailServices.test(card.email.split('@')[1])) &&
+        !/^(?:no-?reply|example|sample|test)@/i.test(card.email))
+      email={value:card.email.toLowerCase(),source:mapSource};
+    if (card.category) services+='\n'+card.category;
+    candidate.mapSource=mapSource;
+    candidate.description=card.description || description;
+    candidate.descriptionSource=card.description?mapSource:descriptionSource;
+  }
   // A catalogue business (e.g. Overture Places for Zrobee) is already identified and placed:
   // only its published contact and the text of its own pages are needed.
   if (candidate.trustCatalog) {
@@ -724,6 +750,10 @@ export async function findSiteContact(candidate, { read = readPage, classify = c
   const official = [...pages.values()][0]?.url ?? home;
   const category = classify(candidate.type, candidate.searchTerm, services);
   if (!category) return reject('category');
+  if (mapSource && !websiteCategory) {
+    category.needsReview=true;
+    candidate.categoryFromMap=true;
+  }
   const localDomain = hostKey(official).endsWith(`.${candidate.country.toLowerCase()}`);
   // A German agency whose imprint names another town is still a valid lead: keep it with its
   // own office city instead of discarding it because the search was for a neighbouring town.

@@ -1,0 +1,2922 @@
+{
+"3c8c5fa1-d68a-4a2e-a923-ff9ddcd3d15a": {
+"sr-RS": "arhitektonska vizualizacija",
+"sv-SE": "arkitektvisualisering",
+"nb-NO": "arkitektvisualisering"
+},
+"47f56a1d-fde1-4d2c-911e-e7bd6cf6bdb0": {
+"sr-RS": "dizajner enterijera",
+"sv-SE": "inredningsarkitekt",
+"nb-NO": "interiørarkitekt"
+},
+"7eaca3c4-5d10-40b4-9efd-b6b51b658031": {
+"sr-RS": "geodetski biro",
+"sv-SE": "lantmätare",
+"nb-NO": "landmåler"
+},
+"9c5a2403-19cd-45ea-87c1-dce6e6b8b8fe": {
+"sr-RS": "home staging",
+"sv-SE": "home styling",
+"nb-NO": "boligstyling"
+},
+"dcb5bc79-fdc7-45bd-b93f-ec54d9437e41": {
+"sr-RS": "grejanje i klimatizacija",
+"sv-SE": "VVS-konsult",
+"nb-NO": "VVS-rådgiver"
+},
+"777fd2fc-8c19-4cd3-88b2-bb2a19c419e1": {
+"sr-RS": "merenje radona",
+"sv-SE": "radonmätning",
+"nb-NO": "radonmåling"
+},
+"de3d3faa-b071-40d5-aef0-99d540f19349": {
+"sr-RS": "3D vizualizacija enterijera",
+"sv-SE": "inredningsvisualisering",
+"nb-NO": "interiørvisualisering"
+},
+"1587d7b0-f801-4243-b3e1-e7b7156f5287": {
+"sr-RS": "dizajn kupatila",
+"sv-SE": "badrumsdesign",
+"nb-NO": "baderomsdesign"
+},
+"c3fff07f-86e2-4401-82fd-aa920dfd6d8e": {
+"sr-RS": "dizajn kuhinja",
+"sv-SE": "köksdesign",
+"nb-NO": "kjøkkendesign"
+},
+"7592ebc4-759e-4b99-a12d-3a6ca90cfd1b": {
+"sr-RS": "projektovanje prečistača otpadnih voda",
+"sv-SE": "avloppsprojektering",
+"nb-NO": "avløpsprosjektering"
+},
+"7529e070-7a95-43da-8ebf-038ab329a45b": {
+"sr-RS": "projektovanje solarnih elektrana",
+"sv-SE": "solcellsprojektering",
+"nb-NO": "solcelleprosjektering"
+},
+"79b3ce91-82ca-4891-a2f5-9819760f112a": {
+"sr-RS": "projekat za građevinsku dozvolu",
+"sv-SE": "bygglovsritningar",
+"nb-NO": "byggesøknad tegninger"
+},
+"c95d8325-0330-4191-8b90-3222d924372e": {
+"sr-RS": "idejni projekat kuće",
+"sv-SE": "husritningar",
+"nb-NO": "husprosjektering"
+},
+"875d9965-c777-4182-8e10-d3e32356f07a": {
+"sr-RS": "arhitekta",
+"sv-SE": "arkitekt",
+"nb-NO": "arkitekt"
+},
+"56b53baa-1015-406a-8238-16a655058051": {
+"sr-RS": "izvođački projekat",
+"sv-SE": "bygghandlingar",
+"nb-NO": "arbeidstegninger arkitekt"
+},
+"513e4bf0-afed-4898-b286-de3d9036cbaa": {
+"sr-RS": "energetski pasoš",
+"sv-SE": "energideklaration",
+"nb-NO": "energiattest"
+},
+"920287e0-ea98-4661-a9b7-42f7652f189a": {
+"sr-RS": "enterijer po sistemu ključ u ruke",
+"sv-SE": "inredning totalentreprenad",
+"nb-NO": "interiør nøkkelferdig"
+},
+"e121750e-7907-42a8-9a5a-18161f64c71e": {
+"sr-RS": "statičar",
+"sv-SE": "konstruktör",
+"nb-NO": "byggingeniør"
+},
+"a97952f8-cc4f-4953-bf73-b5123be0c3ab": {
+"sr-RS": "stručni nadzor",
+"sv-SE": "byggledare",
+"nb-NO": "byggeleder"
+},
+"88f3ee93-8b93-4ba0-ac22-6a2e6c348e46": {
+"sr-RS": "projektovanje elektroinstalacija",
+"sv-SE": "elprojektering",
+"nb-NO": "elektroprosjektering"
+},
+"41859da5-0f3b-428c-a249-16e2d56d193e": {
+"sr-RS": "statički proračun",
+"sv-SE": "konstruktionsberäkning",
+"nb-NO": "konstruksjonsberegning"
+},
+"3b65acec-480d-4f14-b9a3-49d1c5747378": {
+"sr-RS": "projektovanje ventilacije",
+"sv-SE": "ventilationsprojektering",
+"nb-NO": "ventilasjonsprosjektering"
+},
+"47345c9c-8826-4b33-b765-11e63782b151": {
+"sr-RS": "urbanista",
+"sv-SE": "stadsplanerare",
+"nb-NO": "arealplanlegger"
+},
+"cd7ec7ae-63a9-493d-b50f-d7b410317ed1": {
+"sr-RS": "pejzažni arhitekta",
+"sv-SE": "landskapsarkitekt",
+"nb-NO": "landskapsarkitekt"
+},
+"5004f166-435a-4f3b-8224-f8d3b0b52682": {
+"sr-RS": "procena nekretnina",
+"sv-SE": "fastighetsvärdering",
+"nb-NO": "takstmann"
+},
+"8b63b52d-b20d-40c5-88d5-cc6a1e5ad675": {
+"sr-RS": "auto električar",
+"sv-SE": "bilelektriker",
+"nb-NO": "bilelektriker"
+},
+"aabc177f-b23f-425e-a2a0-ef788c44172f": {
+"sr-RS": "limar autolimarija",
+"sv-SE": "bilplåtslagare",
+"nb-NO": "bilskadeverksted"
+},
+"9c9f4415-96f7-491c-b004-d51c9a42f22e": {
+"sr-RS": "auto lakirer",
+"sv-SE": "billackerare",
+"nb-NO": "billakkerer"
+},
+"500d205e-ba49-4b9a-a27b-0d524b617fbc": {
+"sr-RS": "auto mehaničar",
+"sv-SE": "bilverkstad",
+"nb-NO": "bilverksted"
+},
+"f882adfe-418b-4978-8a22-160db3640fe1": {
+"sr-RS": "zamena vetrobrana",
+"sv-SE": "vindrutebyte",
+"nb-NO": "frontrute skift"
+},
+"86bc72a3-8040-442b-bad2-cd5cb5959cf4": {
+"sr-RS": "servis kočnica",
+"sv-SE": "bromsservice",
+"nb-NO": "bremseservice"
+},
+"e3741dea-a737-4d0b-8901-d8cf93f006d7": {
+"sr-RS": "popravka hladnjaka automobila",
+"sv-SE": "kylarverkstad",
+"nb-NO": "kjølerreparasjon bil"
+},
+"40d58eba-9bf0-4457-af16-b465650a2aeb": {
+"sr-RS": "čišćenje DPF filtera",
+"sv-SE": "DPF rengöring",
+"nb-NO": "DPF rens"
+},
+"3c22af6f-2814-4390-9450-c296191bc962": {
+"sr-RS": "dezinfekcija klime automobila",
+"sv-SE": "AC rengöring bil",
+"nb-NO": "AC rens bil"
+},
+"42d68121-d70a-4915-bde5-3c515ef4a525": {
+"sr-RS": "kompjuterska dijagnostika vozila",
+"sv-SE": "feldiagnos bil",
+"nb-NO": "feilsøking bil"
+},
+"597278ef-a27e-4377-aaf6-8512d3de5e4b": {
+"sr-RS": "otkup vozila za rashod",
+"sv-SE": "bilskrot",
+"nb-NO": "bilopphugging"
+},
+"0751fbaa-0074-4b64-b306-e30420623110": {
+"sr-RS": "folijanje automobila",
+"sv-SE": "bilfoliering",
+"nb-NO": "bilfoliering"
+},
+"86527518-23dd-4476-b846-0fa72a9bb02a": {
+"sr-RS": "punjenje klime automobila",
+"sv-SE": "AC service bil",
+"nb-NO": "AC service bil"
+},
+"592b4891-fd3c-4ff0-9804-65c96bbc6055": {
+"sr-RS": "poliranje automobila",
+"sv-SE": "bilpolering",
+"nb-NO": "bilpolering"
+},
+"9e386a67-b2b4-4cbb-a1bb-737c2fc97e07": {
+"sr-RS": "ugradnja auto opreme",
+"sv-SE": "biltillbehör montering",
+"nb-NO": "montering biltilbehør"
+},
+"6c6826f7-25d2-4435-b6b7-529d22d206a7": {
+"sr-RS": "ugradnja Webasto grejača",
+"sv-SE": "Webasto montering",
+"nb-NO": "Webasto montering"
+},
+"3f9451b5-aea8-4f7f-99f7-f70dbd0b23dc": {
+"sr-RS": "ugradnja kuke za vuču",
+"sv-SE": "dragkrok montering",
+"nb-NO": "hengerfeste montering"
+},
+"6162756e-2247-4785-8553-0e69d3f8e271": {
+"sr-RS": "remont motora",
+"sv-SE": "motorrenovering",
+"nb-NO": "motoroverhaling"
+},
+"488bc118-2641-448f-ba8c-1db9752acf1b": {
+"sr-RS": "šlep služba",
+"sv-SE": "bärgning",
+"nb-NO": "bilberging"
+},
+"a8a67315-aab7-403c-bfc0-ec5ea141a455": {
+"sr-RS": "poliranje farova",
+"sv-SE": "strålkastarpolering",
+"nb-NO": "lyktpolering"
+},
+"13b76648-a055-4a0c-8c59-6243f6b9f4b4": {
+"sr-RS": "PDR otklanjanje udubljenja",
+"sv-SE": "bucklagning",
+"nb-NO": "bulkfjerning"
+},
+"a6f4532d-56fc-4466-bdce-8e879bc1a564": {
+"sr-RS": "popravka sistema goriva",
+"sv-SE": "bränslesystem reparation",
+"nb-NO": "drivstoffsystem reparasjon"
+},
+"6ed5dea8-a152-4324-b315-5a4daebcc6e9": {
+"sr-RS": "vulkanizer",
+"sv-SE": "däckverkstad",
+"nb-NO": "dekkverksted"
+},
+"1ee0a91d-bc17-4929-b5bd-9eedc780c3aa": {
+"sr-RS": "trap servis",
+"sv-SE": "hjulinställning",
+"nb-NO": "hjulstilling"
+},
+"1f7a7dbb-647d-4820-8b91-3d459ec41509": {
+"sr-RS": "priprema za tehnički pregled",
+"sv-SE": "besiktningsförberedelse",
+"nb-NO": "EU-kontroll forberedelse"
+},
+"a65b1690-4d89-4461-979c-5022e9fef01e": {
+"sr-RS": "auto dizajn detaljing",
+"sv-SE": "bilrekond",
+"nb-NO": "bilpleie"
+},
+"44a2d706-6ef1-4d92-94cf-36cfecb1d036": {
+"sr-RS": "moto servis",
+"sv-SE": "MC verkstad",
+"nb-NO": "MC verksted"
+},
+"7cee49f1-ddd7-40b3-ac37-1fc66dc8ec5d": {
+"sr-RS": "mali servis zamena ulja",
+"sv-SE": "oljebyte",
+"nb-NO": "oljeskift"
+},
+"33ddcc08-d45f-4a3e-b91b-b61c97133b6a": {
+"sr-RS": "popravka kvačila i menjača",
+"sv-SE": "växellåda reparation",
+"nb-NO": "girkasse reparasjon"
+},
+"9b3722e0-e391-4092-838b-9f2ff90bf83d": {
+"sr-RS": "dubinsko pranje automobila",
+"sv-SE": "invändig biltvätt",
+"nb-NO": "interiørrens bil"
+},
+"885ff7de-a272-42ce-ac76-3193fedf27a3": {
+"sr-RS": "izduvni sistem auspuh",
+"sv-SE": "avgassystem",
+"nb-NO": "eksossystem"
+},
+"0067ca62-43fe-45fd-a3d1-42b08fb2efae": {
+"sr-RS": "otklanjanje kvarova na elektroinstalaciji",
+"sv-SE": "elfelsökning",
+"nb-NO": "feilsøking elektrisk"
+},
+"de6f2431-6c65-41c8-a66a-f344fc60fec4": {
+"sr-RS": "ugradnja punjača za električna vozila",
+"sv-SE": "laddbox installation",
+"nb-NO": "ladeboks installasjon"
+},
+"2d036836-3539-491e-b867-72784c97aa1e": {
+"sr-RS": "subvencije za solarne panele",
+"sv-SE": "solcellsbidrag rådgivning",
+"nb-NO": "solcellestøtte rådgivning"
+},
+"ab9b85b9-ce12-4004-885e-c19bd222abdd": {
+"sr-RS": "električar",
+"sv-SE": "elektriker",
+"nb-NO": "elektriker"
+},
+"e93f9e99-65e1-431c-9350-0dd065ad9978": {
+"sr-RS": "hitni električar",
+"sv-SE": "akut elektriker",
+"nb-NO": "elektriker døgnvakt"
+},
+"2452ca7c-458c-4af5-874c-12af33634fe8": {
+"sr-RS": "ugradnja solarnih panela",
+"sv-SE": "solcellsinstallation",
+"nb-NO": "solcelleinstallasjon"
+},
+"508f2a89-d6df-4c07-8b23-1e1575bee51a": {
+"sr-RS": "servis solarnih panela",
+"sv-SE": "solcellsservice",
+"nb-NO": "solcelleservice"
+},
+"c95adb28-7fdb-4dbc-b39c-e436ce238935": {
+"sr-RS": "ugradnja pametnog termostata",
+"sv-SE": "smart termostat installation",
+"nb-NO": "smart termostat installasjon"
+},
+"5b6c5140-0a98-402d-8ed5-fdaa492d427a": {
+"sr-RS": "pametna kuća",
+"sv-SE": "smarta hem installation",
+"nb-NO": "smarthus"
+},
+"ec5f8f05-b4a4-484b-b005-c1b83978d3b2": {
+"sr-RS": "sigurnosni sistemi",
+"sv-SE": "säkerhetssystem",
+"nb-NO": "sikkerhetssystemer"
+},
+"1034345b-578b-4c03-b66b-2068d391093a": {
+"sr-RS": "nova elektroinstalacija stana",
+"sv-SE": "omdragning el",
+"nb-NO": "omlegging elektrisk anlegg"
+},
+"0c457ea8-1495-4da2-a697-a74fae6bfbe4": {
+"sr-RS": "gromobranska instalacija",
+"sv-SE": "åskskydd",
+"nb-NO": "lynavleder"
+},
+"b38869f2-07f0-4c72-8d03-80a6eff9e19b": {
+"sr-RS": "ugradnja utičnica i prekidača",
+"sv-SE": "eluttag installation",
+"nb-NO": "stikkontakt montering"
+},
+"22d12109-9412-4126-81bd-57f632cde806": {
+"sr-RS": "montaža rack ormara",
+"sv-SE": "serverrack montering",
+"nb-NO": "serverrack montering"
+},
+"1ee78605-0e3b-4fdd-8316-26b3e7755cff": {
+"sr-RS": "ugradnja video interfona",
+"sv-SE": "porttelefon installation",
+"nb-NO": "porttelefon montering"
+},
+"72690f09-a359-4b39-af7b-d022206b5526": {
+"sr-RS": "video nadzor",
+"sv-SE": "kameraövervakning",
+"nb-NO": "kameraovervåking"
+},
+"49e6e228-79ff-4ef9-8263-9c5f63f23741": {
+"sr-RS": "LED rasveta ugradnja",
+"sv-SE": "LED-list montering",
+"nb-NO": "LED-list montering"
+},
+"e43b037a-399f-4e39-8fbc-b92b384f2050": {
+"sr-RS": "montaža lustera",
+"sv-SE": "lampmontering",
+"nb-NO": "lampemontering"
+},
+"21fa8ce5-aac0-439a-b57c-c58e7998640d": {
+"sr-RS": "antenski servis",
+"sv-SE": "antenninstallation",
+"nb-NO": "antennemontering"
+},
+"b40c1bcd-caf6-47ee-bac8-928d8d509626": {
+"sr-RS": "alarmni sistemi",
+"sv-SE": "inbrottslarm",
+"nb-NO": "innbruddsalarm"
+},
+"bdb477e0-c1f9-4721-9881-61bb78257117": {
+"sr-RS": "ispitivanje elektroinstalacija",
+"sv-SE": "elbesiktning",
+"nb-NO": "el-kontroll"
+},
+"1e167e91-2ded-4e10-ab44-21e86fd99001": {
+"sr-RS": "elektro i gromobranski atest",
+"sv-SE": "elrevision",
+"nb-NO": "el-tilstandsrapport"
+},
+"b84bd58a-d3d0-4f83-a44f-6f2341139743": {
+"sr-RS": "mrežno kabliranje",
+"sv-SE": "nätverksinstallation",
+"nb-NO": "nettverkskabling"
+},
+"a3f65977-9bfa-498b-86b9-2dd4aaa31f9f": {
+"sr-RS": "slaba struja instalacije",
+"sv-SE": "svagström",
+"nb-NO": "svakstrøm"
+},
+"19cf1f9c-9208-4935-b0ba-c1fc77a87f07": {
+"sr-RS": "priključenje bojlera",
+"sv-SE": "varmvattenberedare inkoppling",
+"nb-NO": "varmtvannsbereder tilkobling"
+},
+"d8fd14e4-e6ae-40b7-9498-b2ae183bbd2e": {
+"sr-RS": "priključenje aspiratora",
+"sv-SE": "köksfläkt inkoppling",
+"nb-NO": "kjøkkenvifte tilkobling"
+},
+"c8320c72-ee27-4ef8-948c-6e20dac4b142": {
+"sr-RS": "priključenje indukcione ploče",
+"sv-SE": "induktionshäll inkoppling",
+"nb-NO": "induksjonstopp tilkobling"
+},
+"21cf3cb1-68e4-4cf8-8aa6-3f6518d0e93e": {
+"sr-RS": "čišćenje računara od prašine",
+"sv-SE": "datorrengöring",
+"nb-NO": "PC rens"
+},
+"f665e61a-7387-4228-84e5-772c3cf63013": {
+"sr-RS": "dijagnostika elektronike",
+"sv-SE": "elektronikreparation",
+"nb-NO": "elektronikkreparasjon"
+},
+"0d4e3f88-7847-4191-b2e9-09fbd2426b75": {
+"sr-RS": "servis elektronike",
+"sv-SE": "elektronikservice",
+"nb-NO": "elektronikkservice"
+},
+"99645677-20b3-4c5a-9404-55f03e34f8a0": {
+"sr-RS": "podešavanje TV i set top boxa",
+"sv-SE": "TV installation",
+"nb-NO": "TV oppsett"
+},
+"69172bb5-956f-4ce8-bf60-e7f006bcd73e": {
+"sr-RS": "instalacija Windowsa",
+"sv-SE": "Windows installation",
+"nb-NO": "Windows installasjon"
+},
+"825da952-791e-4734-a34a-d9a01e3a6a9c": {
+"sr-RS": "zaštitno staklo za telefon",
+"sv-SE": "skärmskydd montering",
+"nb-NO": "skjermbeskytter"
+},
+"a10b67ce-2278-4ba3-b221-ff24c2feff76": {
+"sr-RS": "instalacija štampača",
+"sv-SE": "skrivarinstallation",
+"nb-NO": "skriverinstallasjon"
+},
+"82f2eea9-feb4-4091-95f6-7c56003dcad5": {
+"sr-RS": "podešavanje WiFi mreže",
+"sv-SE": "wifi installation",
+"nb-NO": "wifi oppsett"
+},
+"db150910-3a5d-41cf-886e-fd9c0c581750": {
+"sr-RS": "otključavanje telefona",
+"sv-SE": "mobilupplåsning",
+"nb-NO": "mobilopplåsing"
+},
+"aced2cad-a62b-4d1a-a3d3-2686c9655b14": {
+"sr-RS": "uklanjanje virusa",
+"sv-SE": "virusborttagning",
+"nb-NO": "virusfjerning"
+},
+"5c3cb54a-ebc1-42c7-9bed-eb0c13327363": {
+"sr-RS": "servis bojlera",
+"sv-SE": "varmvattenberedare service",
+"nb-NO": "varmtvannsbereder service"
+},
+"91bfb1b2-15fc-4a5a-b9f4-58ff0f735266": {
+"sr-RS": "servis frižidera",
+"sv-SE": "kylskåpsreparation",
+"nb-NO": "kjøleskapreparasjon"
+},
+"1f809b87-8d02-4d92-90a6-71f181d64679": {
+"sr-RS": "servis konzola",
+"sv-SE": "spelkonsol reparation",
+"nb-NO": "spillkonsoll reparasjon"
+},
+"b45771c9-862f-4860-9b7f-21049c08dad7": {
+"sr-RS": "servis mašina za sudove",
+"sv-SE": "diskmaskin reparation",
+"nb-NO": "oppvaskmaskin reparasjon"
+},
+"2d8f74d0-f4c4-4c50-bdff-516a312a409d": {
+"sr-RS": "popravka konektora za punjenje",
+"sv-SE": "laddport reparation",
+"nb-NO": "ladeport reparasjon"
+},
+"eebcd25b-a316-4821-8628-3fdeda6c5179": {
+"sr-RS": "zamena ekrana laptopa",
+"sv-SE": "laptop skärmbyte",
+"nb-NO": "laptop skjermbytte"
+},
+"ffdd1f5a-05ea-4ef5-91ba-f8f076ebf590": {
+"sr-RS": "popravka šarki laptopa",
+"sv-SE": "laptop gångjärn reparation",
+"nb-NO": "laptop hengsel reparasjon"
+},
+"edf38c89-ecb6-48e8-bf5e-6d8dd90284fe": {
+"sr-RS": "servis računara",
+"sv-SE": "datorreparation",
+"nb-NO": "PC reparasjon"
+},
+"fa630716-2d94-4d1f-9b56-b3b733ee893f": {
+"sr-RS": "servis veš mašina",
+"sv-SE": "tvättmaskin reparation",
+"nb-NO": "vaskemaskin reparasjon"
+},
+"ae542095-0a6d-488d-97bf-ea3274a790b3": {
+"sr-RS": "servis šporeta",
+"sv-SE": "spis reparation",
+"nb-NO": "komfyr reparasjon"
+},
+"a9c23872-a501-4750-8619-032ae33a4bc7": {
+"sr-RS": "servis televizora",
+"sv-SE": "TV reparation",
+"nb-NO": "TV reparasjon"
+},
+"810f79e6-b996-4baa-b68e-c2e240cdcb97": {
+"sr-RS": "servis bele tehnike",
+"sv-SE": "vitvaruservice",
+"nb-NO": "hvitevareservice"
+},
+"d19873a6-8ec5-45e4-a4d6-77ed5a3f096d": {
+"sr-RS": "servis audio opreme",
+"sv-SE": "radio TV reparation",
+"nb-NO": "radio TV reparasjon"
+},
+"bea57920-c817-48d8-89b6-73698e3818af": {
+"sr-RS": "servis aparata za kafu",
+"sv-SE": "kaffemaskin service",
+"nb-NO": "kaffemaskin service"
+},
+"522c9913-6f0c-4fcd-a7a8-24a13da8ed8b": {
+"sr-RS": "Apple servis",
+"sv-SE": "Apple reparation",
+"nb-NO": "Apple reparasjon"
+},
+"6888be27-5e6a-472e-ba1e-f8494ef17cd4": {
+"sr-RS": "servis mobilnih telefona",
+"sv-SE": "mobilreparation",
+"nb-NO": "mobilreparasjon"
+},
+"0353a56d-4afb-4e55-bda5-eeb063081cf4": {
+"sr-RS": "servis laptopova",
+"sv-SE": "laptopreparation",
+"nb-NO": "laptopreparasjon"
+},
+"ef0aadd2-a298-4692-83b3-a59ec7564c35": {
+"sr-RS": "zamena baterije telefona",
+"sv-SE": "batteribyte mobil",
+"nb-NO": "batteribytte mobil"
+},
+"9bf21dee-e1e5-4959-b930-96c6fb0d9cd0": {
+"sr-RS": "zamena ekrana telefona",
+"sv-SE": "skärmbyte mobil",
+"nb-NO": "skjermbytte mobil"
+},
+"d311140a-b4ae-4b9c-bb0e-c984f155a9bb": {
+"sr-RS": "zamena tastature laptopa",
+"sv-SE": "laptop tangentbord byte",
+"nb-NO": "laptop tastatur bytte"
+},
+"0483409d-604d-4261-914f-5428ee45a5b0": {
+"sr-RS": "povraćaj podataka",
+"sv-SE": "dataräddning",
+"nb-NO": "datagjenoppretting"
+},
+"385c0793-becf-40d7-a24c-043f53514cd6": {
+"sr-RS": "ugradnja SSD diska",
+"sv-SE": "datoruppgradering",
+"nb-NO": "PC oppgradering"
+},
+"8a20a4ef-7461-4a80-b249-fcff83039034": {
+"sr-RS": "administrativne usluge",
+"sv-SE": "kontorsservice",
+"nb-NO": "kontortjenester"
+},
+"36bcaa0f-7f66-40c7-b2b5-62c27bf3b25c": {
+"sr-RS": "lični asistent",
+"sv-SE": "personlig assistent",
+"nb-NO": "personlig assistent"
+},
+"13d9a182-57bb-490c-a2bc-dde8b34c3456": {
+"sr-RS": "konsalting za subvencije",
+"sv-SE": "bidragsrådgivning",
+"nb-NO": "tilskuddsrådgivning"
+},
+"0c643484-3d73-44e3-935f-554f18b9d3ab": {
+"sr-RS": "ekološki konsalting",
+"sv-SE": "miljökonsult",
+"nb-NO": "miljørådgiver"
+},
+"508fa5f4-c0f1-4b7b-b8e8-4a084e04de07": {
+"sr-RS": "planiranje kućnog budžeta",
+"sv-SE": "privatekonomisk rådgivning",
+"nb-NO": "privatøkonomi rådgivning"
+},
+"fd0d5530-b8d5-482a-b3f5-140e0a5dbe14": {
+"sr-RS": "finansijski savetnik",
+"sv-SE": "finansiell rådgivare",
+"nb-NO": "finansrådgiver"
+},
+"a3eaf838-445a-4b4c-83c5-f448ae9e3185": {
+"sr-RS": "investicioni savetnik",
+"sv-SE": "placeringsrådgivare",
+"nb-NO": "investeringsrådgiver"
+},
+"e8b6ccaa-7bb9-4918-9916-10df9cce304b": {
+"sr-RS": "konsolidacija dugova",
+"sv-SE": "skuldrådgivning",
+"nb-NO": "gjeldsrådgivning"
+},
+"9139c584-9061-4a15-8c2d-5949f5db0501": {
+"sr-RS": "kopirnica",
+"sv-SE": "kopieringsbyrå",
+"nb-NO": "kopisenter"
+},
+"74518998-251e-41b8-8548-3f7ab1071ab6": {
+"sr-RS": "obračun zarada",
+"sv-SE": "lönebyrå",
+"nb-NO": "lønnsbyrå"
+},
+"233561bc-8735-4ab9-9c61-5a8a6da69467": {
+"sr-RS": "procenitelj nekretnina",
+"sv-SE": "fastighetsvärderare",
+"nb-NO": "takstmann eiendom"
+},
+"156abb25-5160-4f47-88f6-db370d591eb0": {
+"sr-RS": "agencija za zapošljavanje",
+"sv-SE": "rekryteringsbyrå",
+"nb-NO": "rekrutteringsbyrå"
+},
+"e22a5fd9-efa4-41cb-87b5-cbbea639c304": {
+"sr-RS": "transkripcija",
+"sv-SE": "transkribering",
+"nb-NO": "transkribering"
+},
+"febb3ac1-a1ba-40af-a75d-fea31314b507": {
+"sr-RS": "agencija za nekretnine",
+"sv-SE": "fastighetsmäklare",
+"nb-NO": "eiendomsmegler"
+},
+"7eabe242-a4d7-4e24-b9b1-9fcbe73d6839": {
+"sr-RS": "kreditni posrednik",
+"sv-SE": "bolånemäklare",
+"nb-NO": "lånemegler"
+},
+"862a9ad9-74a9-4929-81c6-85e9aea3dfe8": {
+"sr-RS": "osiguravajući broker",
+"sv-SE": "försäkringsmäklare",
+"nb-NO": "forsikringsmegler"
+},
+"475509b7-0151-4242-a785-ce8542924a87": {
+"sr-RS": "knjigovođa",
+"sv-SE": "redovisningsbyrå",
+"nb-NO": "regnskapsfører"
+},
+"c91f9ca8-1190-496e-b4ce-2d0c956e06ee": {
+"sr-RS": "knjigoveznica",
+"sv-SE": "bokbinderi",
+"nb-NO": "bokbinderi"
+},
+"17fcc9f5-2f61-486d-a254-2e610e446144": {
+"sr-RS": "knjigovodstvo za preduzetnike",
+"sv-SE": "bokföring enskild firma",
+"nb-NO": "regnskap enkeltpersonforetak"
+},
+"66382c63-f1cf-4144-9e33-95b489275434": {
+"sr-RS": "knjigovodstvena agencija",
+"sv-SE": "redovisningsfirma",
+"nb-NO": "regnskapsbyrå"
+},
+"180878d3-0f60-4d25-8e78-a6f2b93838e1": {
+"sr-RS": "virtuelni asistent",
+"sv-SE": "virtuell assistent",
+"nb-NO": "virtuell assistent"
+},
+"09686465-a4bc-4429-94e5-10dfb2af7267": {
+"sr-RS": "zastupanje pred organima",
+"sv-SE": "ombud myndigheter",
+"nb-NO": "fullmektig offentlige etater"
+},
+"2a5e10f7-83f2-4477-9fe3-492ca370cf90": {
+"sr-RS": "poreska prijava fizičkih lica",
+"sv-SE": "deklarationshjälp",
+"nb-NO": "selvangivelse hjelp"
+},
+"f68f7abc-0732-4078-bc7e-afd3ead1cfa3": {
+"sr-RS": "poreska prijava preduzeća",
+"sv-SE": "bokslut och deklaration",
+"nb-NO": "årsoppgjør"
+},
+"a3266cee-adc1-4296-a946-68f6145388c2": {
+"sr-RS": "fotografisanje hrane",
+"sv-SE": "matfotograf",
+"nb-NO": "matfotograf"
+},
+"0234944e-16a7-4391-b14f-bffd64f8b9a6": {
+"sr-RS": "fotografisanje nekretnina",
+"sv-SE": "fastighetsfotograf",
+"nb-NO": "eiendomsfotograf"
+},
+"f0eba8a4-9263-49e2-84ad-4622aaa226c8": {
+"sr-RS": "fotograf",
+"sv-SE": "fotograf",
+"nb-NO": "fotograf"
+},
+"00722bd0-2996-48ed-b1de-721903afcbd4": {
+"sr-RS": "reklamni video",
+"sv-SE": "reklamfilm produktion",
+"nb-NO": "reklamefilm produksjon"
+},
+"490383c4-9c97-45ec-9f87-199dd7fa4479": {
+"sr-RS": "snimanje dronom",
+"sv-SE": "drönarfotografering",
+"nb-NO": "dronefotografering"
+},
+"c414f577-516c-4c24-a486-4d627a3c9a53": {
+"sr-RS": "portretni fotograf",
+"sv-SE": "porträttfotograf",
+"nb-NO": "portrettfotograf"
+},
+"c9ba7a56-3c50-4cc1-8ea8-576f73b398f7": {
+"sr-RS": "produktni fotograf",
+"sv-SE": "produktfotograf",
+"nb-NO": "produktfotograf"
+},
+"e3c92bc3-13d0-4ffb-a268-6f58021e251d": {
+"sr-RS": "porodično fotografisanje",
+"sv-SE": "familjefotograf",
+"nb-NO": "familiefotograf"
+},
+"f2c5e604-005c-4918-aa2c-0951cd17d3f4": {
+"sr-RS": "fotograf za venčanja",
+"sv-SE": "bröllopsfotograf",
+"nb-NO": "bryllupsfotograf"
+},
+"d94779bf-3c32-4102-af5f-b6b46ed16637": {
+"sr-RS": "snimanje venčanja",
+"sv-SE": "bröllopsfilmare",
+"nb-NO": "bryllupsvideo"
+},
+"182b2832-9d1f-42b4-8bff-402ad1ad424e": {
+"sr-RS": "fotografisanje novorođenčadi",
+"sv-SE": "nyföddfotograf",
+"nb-NO": "nyfødtfotograf"
+},
+"a09d7259-916a-44c6-9286-c98b492da65d": {
+"sr-RS": "dadilja",
+"sv-SE": "barnflicka",
+"nb-NO": "barnepike"
+},
+"081db5fc-2a24-4bf7-8a2e-73d7e9c592bb": {
+"sr-RS": "igraonica za decu",
+"sv-SE": "barnpassning lekrum",
+"nb-NO": "barnepass lekerom"
+},
+"bee4494b-3dbf-40cd-9dec-9366721da55a": {
+"sr-RS": "pratnja kod lekara",
+"sv-SE": "ledsagarservice",
+"nb-NO": "ledsagertjeneste"
+},
+"14f62b0b-b40f-40d8-a76b-836a442065ca": {
+"sr-RS": "čuvanje dece",
+"sv-SE": "barnvakt",
+"nb-NO": "barnevakt"
+},
+"e68d4980-6654-453b-927c-aa477b4a7551": {
+"sr-RS": "kupovina za starije",
+"sv-SE": "inköpshjälp äldre",
+"nb-NO": "handlehjelp eldre"
+},
+"c97dcc00-3801-429c-a7dd-0a64b39f3e9f": {
+"sr-RS": "noćno čuvanje dece",
+"sv-SE": "nattbarnvakt",
+"nb-NO": "nattbarnevakt"
+},
+"2491ec02-55cf-4512-9f46-57a6346f37bf": {
+"sr-RS": "personalni asistent za osobe sa invaliditetom",
+"sv-SE": "personlig assistans",
+"nb-NO": "brukerstyrt personlig assistanse"
+},
+"f8c90633-a79d-4525-a94d-767b7e1caa98": {
+"sr-RS": "nega starih lica",
+"sv-SE": "hemtjänst",
+"nb-NO": "hjemmehjelp eldre"
+},
+"15243b73-b346-4244-8eb1-debcd344612f": {
+"sr-RS": "pomoć u nezi",
+"sv-SE": "omsorgshjälp",
+"nb-NO": "omsorgstjenester"
+},
+"f7b0c504-edaa-4c04-b8ba-f40f8077e351": {
+"sr-RS": "babica dula",
+"sv-SE": "barnmorska doula",
+"nb-NO": "jordmor doula"
+},
+"1655c378-cbcc-49d3-89d3-012eda17862b": {
+"sr-RS": "redovno čuvanje dece",
+"sv-SE": "barnpassning",
+"nb-NO": "barnepass"
+},
+"5934695d-72b2-48d4-a107-4040368afdfd": {
+"sr-RS": "društvo za starije",
+"sv-SE": "sällskap äldre",
+"nb-NO": "selskap eldre"
+},
+"cb456e40-8a4a-4b8e-be7b-4f1adf985122": {
+"sr-RS": "čišćenje za starije",
+"sv-SE": "städhjälp äldre",
+"nb-NO": "vaskehjelp eldre"
+},
+"8d46ee2c-66a6-4161-85e4-1a300dbedfde": {
+"sr-RS": "pratnja dece iz škole",
+"sv-SE": "hämtning skola",
+"nb-NO": "henting skole"
+},
+"e68207c1-8666-4470-977d-a0be2e91b4a2": {
+"sr-RS": "preuzimanje dece iz vrtića",
+"sv-SE": "hämtning förskola",
+"nb-NO": "henting barnehage"
+},
+"934db3d2-8711-4b99-89cb-b675b2dc0f57": {
+"sr-RS": "popravka ograde",
+"sv-SE": "stängsel reparation",
+"nb-NO": "gjerde reparasjon"
+},
+"d9dfd2b2-dcfc-4033-a15f-937c9264cc71": {
+"sr-RS": "sitne popravke u kući",
+"sv-SE": "fixare",
+"nb-NO": "vaktmestertjenester"
+},
+"76c54827-90a6-4d97-86b5-8889154e87ce": {
+"sr-RS": "gletovanje i krpljenje zidova",
+"sv-SE": "spackling",
+"nb-NO": "sparkling"
+},
+"b115c08b-1c5f-4e1a-95b7-d4fd7ef0c6f4": {
+"sr-RS": "majstor za sve",
+"sv-SE": "hantverkare allt i allo",
+"nb-NO": "altmuligmann"
+},
+"a5a8073b-7980-4997-aa42-49253aed0fdf": {
+"sr-RS": "zaštita od golubova",
+"sv-SE": "fågelskydd",
+"nb-NO": "fuglesikring"
+},
+"a4b4563e-c620-4076-b048-b3a5ef997095": {
+"sr-RS": "ugradnja sigurnosnog lanca",
+"sv-SE": "dörrkedja montering",
+"nb-NO": "dørkjede montering"
+},
+"4852f028-d310-4ac4-931a-5703f992c51c": {
+"sr-RS": "montaža garnišni",
+"sv-SE": "gardinstång montering",
+"nb-NO": "gardinstang montering"
+},
+"f58052c4-37f6-482a-831d-517499311c94": {
+"sr-RS": "montaža IKEA nameštaja",
+"sv-SE": "IKEA montering",
+"nb-NO": "IKEA montering"
+},
+"5aeac802-8ab8-40c5-94d4-18e16c249033": {
+"sr-RS": "komarnici",
+"sv-SE": "insektsnät montering",
+"nb-NO": "insektsnetting montering"
+},
+"c2a7f24b-408d-4d97-ba06-eb035a55e489": {
+"sr-RS": "montaža TV na zid",
+"sv-SE": "TV väggmontering",
+"nb-NO": "TV veggmontering"
+},
+"cb1a5e7d-1ea2-4db3-bb78-a651f289f9b0": {
+"sr-RS": "popravka slavine",
+"sv-SE": "kranreparation",
+"nb-NO": "kran reparasjon"
+},
+"1d0eff40-8fa4-4ea2-8696-2889d73ff732": {
+"sr-RS": "popravka nameštaja",
+"sv-SE": "möbelreparation",
+"nb-NO": "møbelreparasjon"
+},
+"199c205d-d863-4d09-a71a-e4090303c802": {
+"sr-RS": "popravka roletni",
+"sv-SE": "persienn reparation",
+"nb-NO": "persienne reparasjon"
+},
+"2123b087-3549-4d98-888f-11fdc7debc49": {
+"sr-RS": "podmazivanje vrata",
+"sv-SE": "dörrjustering",
+"nb-NO": "dørjustering"
+},
+"cf092060-594e-44e3-bcff-fe7463065643": {
+"sr-RS": "podešavanje prozora i vrata",
+"sv-SE": "fönsterjustering",
+"nb-NO": "vindusjustering"
+},
+"321e5bb8-fbbe-4ad6-bca7-74231ac8cead": {
+"sr-RS": "kačenje slika i ogledala",
+"sv-SE": "tavelupphängning",
+"nb-NO": "bildeoppheng"
+},
+"130a9c7c-0fc3-494a-ad1d-664c2aad0dd7": {
+"sr-RS": "bušenje zidova",
+"sv-SE": "håltagning",
+"nb-NO": "boring i vegg"
+},
+"504863e2-12f9-48f9-98f3-d39094262e99": {
+"sr-RS": "zamena kvaka",
+"sv-SE": "dörrhandtag byte",
+"nb-NO": "dørhåndtak bytte"
+},
+"def4e7d6-2c93-4398-bafe-41e37b3ea5ec": {
+"sr-RS": "silikoniranje kupatila",
+"sv-SE": "silikonfogning badrum",
+"nb-NO": "silikonfuging bad"
+},
+"4637c240-42b9-4271-832f-8bfec1be9db3": {
+"sr-RS": "zamena sijalica",
+"sv-SE": "lampbyte",
+"nb-NO": "lyspærebytte"
+},
+"23ec854e-a9bb-4408-b63f-633c04b52a6b": {
+"sr-RS": "čišćenje dimnjaka",
+"sv-SE": "skorstensfejning",
+"nb-NO": "feiing"
+},
+"ff8bbae6-9e32-4dec-ba89-853e3fb8d0c8": {
+"sr-RS": "odgušenje odvoda",
+"sv-SE": "avloppsrensning",
+"nb-NO": "avløpsrens"
+},
+"6002e6b5-c2ce-4778-b646-27a7bd19beea": {
+"sr-RS": "detekcija curenja vode",
+"sv-SE": "läcksökning",
+"nb-NO": "lekkasjesøk"
+},
+"2c697cc3-3127-4e98-9027-78be15304a50": {
+"sr-RS": "klima uređaji ugradnja i servis",
+"sv-SE": "luftkonditionering installation",
+"nb-NO": "aircondition installasjon"
+},
+"30c1dfb3-4246-4f61-a135-1c60d0b65723": {
+"sr-RS": "ugradnja električnog kotla",
+"sv-SE": "elpanna installation",
+"nb-NO": "elkjel installasjon"
+},
+"2c8df67f-4f1b-4fd7-856f-09a723d0448b": {
+"sr-RS": "ugradnja gasnog grejača",
+"sv-SE": "gasvärmare installation",
+"nb-NO": "gassovn installasjon"
+},
+"c95f19e8-34f4-4917-a69e-84a76873a1fe": {
+"sr-RS": "ugradnja gasnog kotla",
+"sv-SE": "gaspanna installation",
+"nb-NO": "gasskjel installasjon"
+},
+"f5ce4831-1303-4514-a56b-f6803b3aa561": {
+"sr-RS": "podno grejanje",
+"sv-SE": "golvvärme",
+"nb-NO": "gulvvarme"
+},
+"11d8436c-e6f2-422e-be78-eb2ccc640e39": {
+"sr-RS": "vodoinstalater",
+"sv-SE": "rörmokare",
+"nb-NO": "rørlegger"
+},
+"b69c2278-ec15-420e-bf2b-b333b36aeb89": {
+"sr-RS": "hitni vodoinstalater",
+"sv-SE": "akut rörmokare",
+"nb-NO": "rørlegger døgnvakt"
+},
+"bb64bd4d-7c8d-43ff-b62e-da95d6956503": {
+"sr-RS": "dimničar",
+"sv-SE": "sotare",
+"nb-NO": "feier"
+},
+"0e87412f-c8b5-40a4-b321-f5ab01869422": {
+"sr-RS": "ugradnja ugradnog vodokotlića",
+"sv-SE": "inbyggnadscistern montering",
+"nb-NO": "innebygd sisterne montering"
+},
+"d306dbf7-068e-43f7-bc13-0170c3390e9c": {
+"sr-RS": "ugradnja radijatora",
+"sv-SE": "elementmontering",
+"nb-NO": "radiatormontering"
+},
+"89d09f08-3ea3-44a7-ad25-ce92eb4152f8": {
+"sr-RS": "ugradnja tuš kabine",
+"sv-SE": "duschkabin montering",
+"nb-NO": "dusjkabinett montering"
+},
+"acab6060-0fcb-4fba-b469-00885b588714": {
+"sr-RS": "ugradnja lavaboa",
+"sv-SE": "handfat montering",
+"nb-NO": "servant montering"
+},
+"959732aa-8119-4005-a30b-57be5064c308": {
+"sr-RS": "ugradnja WC šolje",
+"sv-SE": "toalettmontering",
+"nb-NO": "toalettmontering"
+},
+"5b12540f-9489-46df-ade2-78ff33cf659a": {
+"sr-RS": "punjenje i odzračivanje grejanja",
+"sv-SE": "påfyllning värmesystem",
+"nb-NO": "påfylling varmeanlegg"
+},
+"56e7449d-11e6-4ea9-ba50-6678b112dec4": {
+"sr-RS": "gasne instalacije",
+"sv-SE": "gasrör installation",
+"nb-NO": "gassrør installasjon"
+},
+"31d8fe8b-b8c4-4cfc-8365-4d5e60674c5a": {
+"sr-RS": "nove vodovodne i kanalizacione instalacije",
+"sv-SE": "nya vatten och avloppsrör",
+"nb-NO": "nye vann og avløpsrør"
+},
+"4e5a9d59-152d-4efd-b98d-80dbaee723dc": {
+"sr-RS": "isključenje gasnog uređaja",
+"sv-SE": "gasavstängning",
+"nb-NO": "gass frakobling"
+},
+"7164f8da-a4ec-4620-9aab-796527f528ca": {
+"sr-RS": "odzračivanje radijatora",
+"sv-SE": "luftning element",
+"nb-NO": "lufting radiator"
+},
+"8337cc08-efb7-4bd6-9bf3-32ad0f33adef": {
+"sr-RS": "popravka vodokotlića",
+"sv-SE": "toalett reparation",
+"nb-NO": "toalett reparasjon"
+},
+"e3d0c88a-8a45-4b3b-a25d-cc856a82bf1f": {
+"sr-RS": "servis pumpi za vodu",
+"sv-SE": "vattenpump service",
+"nb-NO": "vannpumpe service"
+},
+"fa31b78e-22d1-4aa5-a6df-66cf2f42834c": {
+"sr-RS": "gasni serviser",
+"sv-SE": "gastekniker",
+"nb-NO": "gasstekniker"
+},
+"cc7b72bd-d40a-4939-8f77-b5f12a70b3e3": {
+"sr-RS": "priključenje gasnog šporeta",
+"sv-SE": "gasspis inkoppling",
+"nb-NO": "gasskomfyr tilkobling"
+},
+"e5372d90-634f-4956-882a-600ff9953d71": {
+"sr-RS": "priključenje veš mašine",
+"sv-SE": "tvättmaskin inkoppling",
+"nb-NO": "vaskemaskin tilkobling"
+},
+"6fef3556-546f-4c1b-b8aa-31d53e77d552": {
+"sr-RS": "ispiranje podnog grejanja",
+"sv-SE": "golvvärme spolning",
+"nb-NO": "gulvvarme spyling"
+},
+"301ec06e-7c74-4ce3-a0b3-15c36c30d748": {
+"sr-RS": "toplotne pumpe",
+"sv-SE": "värmepump installation",
+"nb-NO": "varmepumpe installasjon"
+},
+"b1d3204a-fc70-4fae-996d-61f3812a21d3": {
+"sr-RS": "godišnji servis gasnog kotla",
+"sv-SE": "gaspanna service",
+"nb-NO": "gasskjel service"
+},
+"feef09e1-eb43-4188-9130-0f68fd99ec17": {
+"sr-RS": "pregled kotla",
+"sv-SE": "pannkontroll",
+"nb-NO": "kjelkontroll"
+},
+"d50619c6-c09e-4295-9226-3812b2ca0db1": {
+"sr-RS": "atest gasne instalacije",
+"sv-SE": "gasbesiktning",
+"nb-NO": "gass kontroll"
+},
+"f2b4a24d-c1ab-49ca-86ee-5e92a1eeb2f6": {
+"sr-RS": "čišćenje gasnog kotla",
+"sv-SE": "gaspanna rengöring",
+"nb-NO": "gasskjel rens"
+},
+"e063c6fa-fc88-4003-8bcd-70d2b62103ce": {
+"sr-RS": "serviser grejanja",
+"sv-SE": "värmetekniker",
+"nb-NO": "varmetekniker"
+},
+"5e0bcecb-e669-41ed-875c-e420e217986c": {
+"sr-RS": "zamena radijatora",
+"sv-SE": "elementbyte",
+"nb-NO": "radiatorbytte"
+},
+"03726d93-4e7b-4a9a-aa78-491463e429f1": {
+"sr-RS": "zamena termostatskih ventila",
+"sv-SE": "termostatventil byte",
+"nb-NO": "termostatventil bytte"
+},
+"099070f7-9b0e-4dbb-8dac-d9e4bf653fd4": {
+"sr-RS": "zamena ventila",
+"sv-SE": "avstängningsventil byte",
+"nb-NO": "stoppekran bytte"
+},
+"c85aeb71-65e7-40db-8d97-46420f7909eb": {
+"sr-RS": "zamena slavine",
+"sv-SE": "blandarbyte",
+"nb-NO": "blandebatteri bytte"
+},
+"39c364f9-fedc-472f-8c67-218077304d61": {
+"sr-RS": "kačenje radijatora",
+"sv-SE": "elementmontering vägg",
+"nb-NO": "radiator vegghenging"
+},
+"007e339a-e287-4aaa-99b7-e157caeedadb": {
+"sr-RS": "ispitivanje gasne instalacije",
+"sv-SE": "täthetsprovning gas",
+"nb-NO": "tetthetsprøve gass"
+},
+"326ea72d-80f5-430f-bd9e-419b8085e11d": {
+"sr-RS": "IT outsourcing",
+"sv-SE": "IT-drift",
+"nb-NO": "IT-drift"
+},
+"32e4c199-89b8-4af2-8712-25b3d18ea5aa": {
+"sr-RS": "IT podrška",
+"sv-SE": "IT-support",
+"nb-NO": "IT-support"
+},
+"27979d85-a26f-4510-9ef9-b216cbd8b2b3": {
+"sr-RS": "sajber bezbednost",
+"sv-SE": "IT-säkerhet",
+"nb-NO": "IT-sikkerhet"
+},
+"05f274e0-a667-4672-b8ef-5d2489fc086e": {
+"sr-RS": "cloud infrastruktura",
+"sv-SE": "molntjänster",
+"nb-NO": "skytjenester"
+},
+"e84668d9-6d18-44b2-828e-59d9a01e46d5": {
+"sr-RS": "izrada web prodavnice",
+"sv-SE": "e-handel utveckling",
+"nb-NO": "nettbutikk utvikling"
+},
+"2fcb4c55-27ef-4036-9ca7-c714d03ccd57": {
+"sr-RS": "izrada sajtova",
+"sv-SE": "webbyrå",
+"nb-NO": "webbyrå"
+},
+"57ce56be-e07c-4a65-88ba-30739133c8de": {
+"sr-RS": "veštačka inteligencija automatizacija",
+"sv-SE": "AI konsult",
+"nb-NO": "AI konsulent"
+},
+"13163009-e181-4a3c-a9e5-5b303fa9cd0c": {
+"sr-RS": "razvoj softvera",
+"sv-SE": "mjukvaruutveckling",
+"nb-NO": "programvareutvikling"
+},
+"297d9a0a-2868-44c0-abac-9b1568fb4fc3": {
+"sr-RS": "razvoj mobilnih aplikacija",
+"sv-SE": "apputveckling",
+"nb-NO": "apputvikling"
+},
+"9b46656b-6d65-452e-a97e-e82e3f9a76a2": {
+"sr-RS": "dekorativne tehnike venecijanski štuko",
+"sv-SE": "dekorputs",
+"nb-NO": "dekorpuss"
+},
+"ed8b658c-382c-4af9-9dcc-45f452e4ffff": {
+"sr-RS": "završni malter",
+"sv-SE": "finputs",
+"nb-NO": "finpuss"
+},
+"45deb858-1009-4f33-8996-eb641ba226d0": {
+"sr-RS": "grubi malter",
+"sv-SE": "grovputs",
+"nb-NO": "grovpuss"
+},
+"e141627d-8a22-4589-96f6-8cd8a9cb99c4": {
+"sr-RS": "farbanje vrata",
+"sv-SE": "dörrmålning",
+"nb-NO": "dørmaling"
+},
+"19958d9e-2649-468d-aefa-7bab2e85650b": {
+"sr-RS": "moler farbar",
+"sv-SE": "målare",
+"nb-NO": "maler"
+},
+"778064cc-8453-4ba2-ab1e-ca104383f932": {
+"sr-RS": "PUR pena izolacija",
+"sv-SE": "sprayisolering",
+"nb-NO": "sprøyteisolasjon"
+},
+"0ff02702-dec9-4bac-aa80-64df4c09ab55": {
+"sr-RS": "farbanje radijatora",
+"sv-SE": "elementmålning",
+"nb-NO": "radiatormaling"
+},
+"511e6796-ac29-4c4f-a336-231a39972203": {
+"sr-RS": "impregnacija i prajmer",
+"sv-SE": "grundning",
+"nb-NO": "grunning"
+},
+"a70f89f1-9149-49e9-b1aa-1923f5722302": {
+"sr-RS": "armiranje mrežicom",
+"sv-SE": "armeringsputs",
+"nb-NO": "armeringspuss"
+},
+"b3a3a256-251a-497b-a48f-3efe0c444ed7": {
+"sr-RS": "gipsani malter",
+"sv-SE": "gipsputs",
+"nb-NO": "gipspuss"
+},
+"88ab12a6-247b-4d17-abd2-fd5984ae3304": {
+"sr-RS": "struganje stare boje",
+"sv-SE": "färgborttagning",
+"nb-NO": "malingfjerning"
+},
+"c4120e0c-691c-48cb-90cb-c12b80e5b71d": {
+"sr-RS": "tapetar",
+"sv-SE": "tapetsering",
+"nb-NO": "tapetsering"
+},
+"66d11974-142b-4021-8020-475ba8bd1181": {
+"sr-RS": "kol centar",
+"sv-SE": "callcenter",
+"nb-NO": "kundesenter"
+},
+"f4fd05dc-d38b-4054-aba8-decd7bb74d11": {
+"sr-RS": "kopirajter",
+"sv-SE": "copywriter",
+"nb-NO": "tekstforfatter"
+},
+"6edb0060-e5c9-438f-98ca-863bc5a460e6": {
+"sr-RS": "grafički dizajn",
+"sv-SE": "grafisk formgivare",
+"nb-NO": "grafisk designer"
+},
+"9a3c8d55-ebc3-4d92-8d21-f64e6c577c63": {
+"sr-RS": "link building",
+"sv-SE": "länkbygge",
+"nb-NO": "lenkebygging"
+},
+"e94d0ec3-09d2-4c1b-b76e-826eb529b9d9": {
+"sr-RS": "PR agencija",
+"sv-SE": "PR-byrå",
+"nb-NO": "PR-byrå"
+},
+"ef7a68fa-6858-404f-b980-3c22c3904f5a": {
+"sr-RS": "Google Ads agencija",
+"sv-SE": "Google Ads byrå",
+"nb-NO": "Google Ads byrå"
+},
+"80c978eb-ef8a-4313-a756-3a8b380fe548": {
+"sr-RS": "reklamni materijal štampa majica",
+"sv-SE": "profilkläder tryck",
+"nb-NO": "profilklær trykk"
+},
+"1a169e80-5a99-48db-bd45-7147b5fb6421": {
+"sr-RS": "SEO optimizacija",
+"sv-SE": "SEO byrå",
+"nb-NO": "SEO byrå"
+},
+"ea4ddde3-f810-4302-ba21-cdb883cf55f7": {
+"sr-RS": "upravljanje društvenim mrežama",
+"sv-SE": "sociala medier byrå",
+"nb-NO": "sosiale medier byrå"
+},
+"6bc34ad7-8010-42a3-a72b-e8031d8c2f8b": {
+"sr-RS": "izrada fotografija i foto knjiga",
+"sv-SE": "fotoframkallning",
+"nb-NO": "fotofremkalling"
+},
+"e7985384-d2e0-4016-82ba-9794c5b01309": {
+"sr-RS": "štamparija",
+"sv-SE": "tryckeri",
+"nb-NO": "trykkeri"
+},
+"bc1394d8-4fe1-43f1-bf60-d0a117d48afd": {
+"sr-RS": "dizajn logotipa",
+"sv-SE": "logotyp design",
+"nb-NO": "logodesign"
+},
+"426ee36b-2815-45f9-92cf-77a39494d390": {
+"sr-RS": "snimanje videa za društvene mreže",
+"sv-SE": "videoproduktion sociala medier",
+"nb-NO": "videoproduksjon sosiale medier"
+},
+"e10ea6f8-c372-4975-9f5a-37a9e0d0d3b8": {
+"sr-RS": "štampa velikog formata",
+"sv-SE": "storformatstryck",
+"nb-NO": "storformattrykk"
+},
+"42bade13-4d7e-44cc-ab55-ee2f56631644": {
+"sr-RS": "agencija za obezbeđenje",
+"sv-SE": "säkerhetsbolag",
+"nb-NO": "vaktselskap"
+},
+"cbfca46d-44ca-451a-91f7-be305e93db74": {
+"sr-RS": "popravka kožne galanterije",
+"sv-SE": "läderreparation",
+"nb-NO": "lærreparasjon"
+},
+"b4b98c7e-7d85-4dd3-b60b-de1caa2956c6": {
+"sr-RS": "oštrenje noževa",
+"sv-SE": "knivslipning",
+"nb-NO": "knivsliping"
+},
+"02a8be59-dc70-4025-a64c-d4e3c78eb895": {
+"sr-RS": "časovničar",
+"sv-SE": "urmakare",
+"nb-NO": "urmaker"
+},
+"7663a78c-0038-42d8-b7d4-a88ea3b2cb72": {
+"sr-RS": "održavanje grobova",
+"sv-SE": "gravskötsel",
+"nb-NO": "gravstell"
+},
+"638f96c9-d9b7-4f6a-a77d-7d634414e3b2": {
+"sr-RS": "bravarska radionica zavarivanje",
+"sv-SE": "svetsverkstad",
+"nb-NO": "sveiseverksted"
+},
+"c2942659-5910-403f-8e5f-e255b3b1f330": {
+"sr-RS": "krojačka radnja prepravke",
+"sv-SE": "skrädderi ändringar",
+"nb-NO": "skredder endringer"
+},
+"1955d20f-2968-4e32-9994-e1d0de5a2485": {
+"sr-RS": "popravka PVC prozora",
+"sv-SE": "fönsterreparation PVC",
+"nb-NO": "vindusreparasjon PVC"
+},
+"4164f0de-35f7-4d12-9635-d511e5397e01": {
+"sr-RS": "obućar",
+"sv-SE": "skomakare",
+"nb-NO": "skomaker"
+},
+"b70a342f-df28-4741-bffc-d6fc99c5cda4": {
+"sr-RS": "štimer klavira",
+"sv-SE": "pianostämmare",
+"nb-NO": "pianostemmer"
+},
+"d866a90a-a358-4619-8f69-b5958c434244": {
+"sr-RS": "čišćenje pivskih instalacija",
+"sv-SE": "ölrörsrengöring",
+"nb-NO": "ølanlegg rens"
+},
+"b5d84234-ffe7-4bc2-8476-cecb76da8748": {
+"sr-RS": "servis bicikala",
+"sv-SE": "cykelverkstad",
+"nb-NO": "sykkelverksted"
+},
+"11760a77-60a3-4349-9fa7-b469135d1b53": {
+"sr-RS": "servis skija",
+"sv-SE": "skidservice",
+"nb-NO": "skiservice"
+},
+"f3d04fa0-f79b-440c-aeaf-d07e96feb44e": {
+"sr-RS": "šivenje zavesa",
+"sv-SE": "gardinsömnad",
+"nb-NO": "gardinsøm"
+},
+"f7e6b00f-6967-4c94-b563-a08ef3a01a6b": {
+"sr-RS": "staklorezac",
+"sv-SE": "glasmästare",
+"nb-NO": "glassmester"
+},
+"5f67fc56-e182-4c58-96c1-2e59dc1a0bcc": {
+"sr-RS": "ugostiteljska oprema",
+"sv-SE": "storköksutrustning",
+"nb-NO": "storkjøkkenutstyr"
+},
+"4d532904-a3d2-4a2a-88b0-f877980103b5": {
+"sr-RS": "točionici piva",
+"sv-SE": "ölutskänkning utrustning",
+"nb-NO": "øltappeanlegg"
+},
+"171d7543-88d1-49e8-b2c8-4188bf27c584": {
+"sr-RS": "skraćivanje pantalona",
+"sv-SE": "byxuppläggning",
+"nb-NO": "oppsying bukser"
+},
+"ba3917bd-0793-4093-8416-b3173beac1bc": {
+"sr-RS": "zlatar",
+"sv-SE": "guldsmed",
+"nb-NO": "gullsmed"
+},
+"4278b537-52f5-4a1d-a9b7-2b5175d24e08": {
+"sr-RS": "mobilni koktel bar",
+"sv-SE": "mobil cocktailbar",
+"nb-NO": "mobil cocktailbar"
+},
+"e8dbb312-d6e0-42cd-93c5-4e5818f38408": {
+"sr-RS": "ketering",
+"sv-SE": "catering",
+"nb-NO": "catering"
+},
+"d2a2c982-fe83-4901-a243-52badac91585": {
+"sr-RS": "animator za decu",
+"sv-SE": "barnunderhållning",
+"nb-NO": "barneunderholdning"
+},
+"e89f9e47-885a-4535-a26e-309714c83b7b": {
+"sr-RS": "DJ za venčanja",
+"sv-SE": "bröllops DJ",
+"nb-NO": "bryllups DJ"
+},
+"4c676993-50c7-4d2f-aacd-9db8edcfa346": {
+"sr-RS": "muzičari za venčanja",
+"sv-SE": "bröllopsmusiker",
+"nb-NO": "bryllupsmusiker"
+},
+"a70765f0-4542-4b45-8bdf-36fd297df070": {
+"sr-RS": "mađioničar",
+"sv-SE": "trollkarl",
+"nb-NO": "tryllekunstner"
+},
+"e07100f5-47a4-4490-8f6f-bc1e1b8c695e": {
+"sr-RS": "voditelj programa",
+"sv-SE": "konferencier",
+"nb-NO": "konferansier"
+},
+"ed7b49c0-4802-4cf3-8966-5f17fcc94411": {
+"sr-RS": "torte po porudžbini",
+"sv-SE": "tårtor beställning",
+"nb-NO": "kaker bestilling"
+},
+"baa0e945-63d1-4146-a383-af83baaf89be": {
+"sr-RS": "ozvučenje i rasveta za događaje",
+"sv-SE": "ljud och ljus uthyrning",
+"nb-NO": "lyd og lys utleie"
+},
+"dfc8f2c3-95d3-44ba-b74d-f86ecabb0830": {
+"sr-RS": "kolači za venčanja",
+"sv-SE": "bröllopsbakelser",
+"nb-NO": "bryllupskaker småkaker"
+},
+"ee6d6c3c-00e5-40d1-b898-0b1450159765": {
+"sr-RS": "svadbene torte",
+"sv-SE": "bröllopstårta",
+"nb-NO": "bryllupskake"
+},
+"0de57e90-d36a-4d0f-b6a4-a078ac0b3d1b": {
+"sr-RS": "iznajmljivanje photobootha",
+"sv-SE": "fotobås uthyrning",
+"nb-NO": "fotoboks utleie"
+},
+"1bf25f94-307b-4f76-8cc3-95f115f02bc1": {
+"sr-RS": "iznajmljivanje šatora",
+"sv-SE": "partytält uthyrning",
+"nb-NO": "partytelt utleie"
+},
+"02558390-28c2-4387-aacf-845346fe08d1": {
+"sr-RS": "iznajmljivanje dvoraca na naduvavanje",
+"sv-SE": "hoppborg uthyrning",
+"nb-NO": "hoppeslott utleie"
+},
+"79357cfe-b14e-44d7-85d3-54a2ddb4f7ef": {
+"sr-RS": "organizator venčanja",
+"sv-SE": "bröllopsplanerare",
+"nb-NO": "bryllupsplanlegger"
+},
+"8ab0210e-a3eb-46d3-8da4-557efa661bb7": {
+"sr-RS": "dekoracija venčanja cveće",
+"sv-SE": "bröllopsdekoration",
+"nb-NO": "bryllupsdekorasjon"
+},
+"e7b656a9-b9a9-4afc-bbb1-4565f03db039": {
+"sr-RS": "ketering sendviči",
+"sv-SE": "smörgåstårta catering",
+"nb-NO": "koldtbord catering"
+},
+"75205110-dd20-410e-906c-4a19604ef3cb": {
+"sr-RS": "iznajmljivanje automobila za venčanje",
+"sv-SE": "bröllopsbil uthyrning",
+"nb-NO": "bryllupsbil utleie"
+},
+"c8aba487-fdf2-4dc0-81fd-e37d88aa1533": {
+"sr-RS": "bend za venčanja",
+"sv-SE": "bröllopsband",
+"nb-NO": "bryllupsband"
+},
+"5b88b308-c570-400f-a58c-9929ca16df60": {
+"sr-RS": "čuvanje ljubimaca",
+"sv-SE": "djurvakt",
+"nb-NO": "dyrepasser"
+},
+"154eee8f-ede3-4cf0-8dca-54b95eaf1af4": {
+"sr-RS": "pet taksi",
+"sv-SE": "djurtaxi",
+"nb-NO": "dyretaxi"
+},
+"c3aec5ef-5a08-40f9-92e1-cd5f2d6f440d": {
+"sr-RS": "hotel za pse",
+"sv-SE": "hundpensionat",
+"nb-NO": "hundepensjonat"
+},
+"b3a19167-368b-460e-92dc-64ba923f6664": {
+"sr-RS": "šišanje pasa",
+"sv-SE": "hundfrisör",
+"nb-NO": "hundefrisør"
+},
+"4ca94b73-5b63-4922-8bf0-fff14c202a49": {
+"sr-RS": "šetanje pasa",
+"sv-SE": "hundpromenad",
+"nb-NO": "hundelufter"
+},
+"86c4b1ef-ddf7-4814-bd44-db985710129e": {
+"sr-RS": "dresura pasa",
+"sv-SE": "hundträning",
+"nb-NO": "hundetrening"
+},
+"1b87200a-691f-4be8-9ff1-39f74c558ec9": {
+"sr-RS": "mikrocement",
+"sv-SE": "mikrocement",
+"nb-NO": "mikrosement"
+},
+"f66dd96d-3410-42a5-8e8d-3ee7c39829f2": {
+"sr-RS": "izrada estriha",
+"sv-SE": "golvavjämning betong",
+"nb-NO": "støp av påstøp"
+},
+"918fdead-4a4c-4454-bbfb-2aee957e9676": {
+"sr-RS": "uklanjanje pločica",
+"sv-SE": "rivning kakel",
+"nb-NO": "riving fliser"
+},
+"dba7989a-8214-4e1d-9e6d-dcdbb57fcab3": {
+"sr-RS": "hoblovanje parketa",
+"sv-SE": "golvslipning parkett",
+"nb-NO": "parkettsliping"
+},
+"c205cc34-0999-48b2-9261-e710a5f9f65e": {
+"sr-RS": "brušenje podova",
+"sv-SE": "golvslipning",
+"nb-NO": "gulvsliping"
+},
+"c8c20546-c9c9-435a-8307-9422f70ba2e7": {
+"sr-RS": "obloga od prirodnog kamena",
+"sv-SE": "natursten väggbeklädnad",
+"nb-NO": "naturstein vegg"
+},
+"5fcec229-cd08-4a14-8e50-dd9eaa8ee4d3": {
+"sr-RS": "anhidritni estrih",
+"sv-SE": "anhydritgolv",
+"nb-NO": "anhydritt gulv"
+},
+"e52900cc-5a3a-4598-98b0-c586c2c145eb": {
+"sr-RS": "postavljanje mozaika",
+"sv-SE": "mosaikplattsättning",
+"nb-NO": "mosaikk flislegging"
+},
+"3ba0cb54-783b-4c16-806f-7b8509dc04f7": {
+"sr-RS": "keramičar",
+"sv-SE": "plattsättare",
+"nb-NO": "flislegger"
+},
+"787b3dfc-479b-4cda-abe7-44eb9bc26593": {
+"sr-RS": "keramičarski radovi",
+"sv-SE": "plattsättning",
+"nb-NO": "flislegging"
+},
+"d60eebf7-e50b-448e-ab22-fa8a6aff7512": {
+"sr-RS": "oblaganje stepenica",
+"sv-SE": "trappbeklädnad",
+"nb-NO": "trappekledning"
+},
+"a8a1fbed-f5bd-4e38-9667-29e8796b5464": {
+"sr-RS": "podopolagač",
+"sv-SE": "golvläggare",
+"nb-NO": "gulvlegger"
+},
+"5343df8f-33a3-4ab9-877e-3f82ee230a28": {
+"sr-RS": "postavljanje podnih pločica",
+"sv-SE": "golvplattsättning",
+"nb-NO": "gulvflis legging"
+},
+"813917ef-6f66-48ac-9604-c7b510f51482": {
+"sr-RS": "postavljanje masivnog parketa",
+"sv-SE": "massivträgolv läggning",
+"nb-NO": "heltregulv legging"
+},
+"5b7388db-806b-4b55-b0da-9d9bbc008114": {
+"sr-RS": "postavljanje itisona",
+"sv-SE": "mattläggning",
+"nb-NO": "teppelegging"
+},
+"fc7bb97d-3e81-4277-8277-87a0c68a51f4": {
+"sr-RS": "keramika za kupatila",
+"sv-SE": "badrumsplattsättning",
+"nb-NO": "flislegging bad"
+},
+"0698bedd-e333-469e-8e4b-e29fb9992c00": {
+"sr-RS": "postavljanje parketa",
+"sv-SE": "parkettläggning",
+"nb-NO": "parkettlegging"
+},
+"513ad8c1-4409-4388-8803-2f12bd09051c": {
+"sr-RS": "postavljanje laminata",
+"sv-SE": "laminatgolv läggning",
+"nb-NO": "laminatlegging"
+},
+"01d9d254-5409-4aa7-b3dd-a4af635f6971": {
+"sr-RS": "postavljanje deking terase",
+"sv-SE": "trädäck bygge",
+"nb-NO": "terrassebygging"
+},
+"a40fc0e0-1c79-4a24-883f-ea425341ac8a": {
+"sr-RS": "postavljanje PVC poda",
+"sv-SE": "plastmatta läggning",
+"nb-NO": "vinylbelegg legging"
+},
+"465cade0-3997-4c90-898f-e8271a003301": {
+"sr-RS": "postavljanje velikih pločica",
+"sv-SE": "storformatsplattor",
+"nb-NO": "storformat fliser"
+},
+"5cb665c5-63bd-4075-bb5f-460078d59791": {
+"sr-RS": "postavljanje vinil poda",
+"sv-SE": "vinylgolv läggning",
+"nb-NO": "vinylgulv legging"
+},
+"a7edad33-a45a-4faa-b0ca-735f733ec58d": {
+"sr-RS": "samorazlivajući pod",
+"sv-SE": "flytspackel",
+"nb-NO": "avretting gulv"
+},
+"e61ecf9f-ce7f-4430-8dc3-fb9c9630afc3": {
+"sr-RS": "fugovanje kupatila",
+"sv-SE": "fogning badrum",
+"nb-NO": "fuging bad"
+},
+"3190fd3a-0fb9-4def-aaf7-a754b20e0a07": {
+"sr-RS": "zidne pločice velikog formata",
+"sv-SE": "storformat väggplattor",
+"nb-NO": "storformat veggfliser"
+},
+"1fe9bce8-5069-4480-8623-262516eab55d": {
+"sr-RS": "advokat",
+"sv-SE": "advokat",
+"nb-NO": "advokat"
+},
+"17eb7a93-0050-401c-8d56-fc9f5232cf35": {
+"sr-RS": "privatni detektiv",
+"sv-SE": "privatdetektiv",
+"nb-NO": "privatetterforsker"
+},
+"ea3f92a5-1cfc-440f-9538-476f94a8a900": {
+"sr-RS": "pregled ugovora",
+"sv-SE": "avtalsgranskning",
+"nb-NO": "kontraktsgjennomgang"
+},
+"cdfdb179-beee-4513-bb4a-4bbaebd552d5": {
+"sr-RS": "pravni savet",
+"sv-SE": "juridisk rådgivning",
+"nb-NO": "juridisk rådgivning"
+},
+"a1ef7e8a-c219-4d74-9ea5-de205b127017": {
+"sr-RS": "javni beležnik",
+"sv-SE": "notarius publicus",
+"nb-NO": "notarius publicus"
+},
+"225b523c-7bf2-4b71-aad0-7a6a05f45e49": {
+"sr-RS": "lični stečaj",
+"sv-SE": "skuldsanering",
+"nb-NO": "gjeldsordning"
+},
+"18488632-1965-4bc9-be39-e6d110c7910a": {
+"sr-RS": "ugovor o kupoprodaji nekretnine pregled",
+"sv-SE": "köpekontrakt granskning",
+"nb-NO": "kjøpekontrakt gjennomgang"
+},
+"a42e47b1-c65f-41fe-9224-4dc84a63f9ef": {
+"sr-RS": "advokat za razvod",
+"sv-SE": "skilsmässa advokat",
+"nb-NO": "skilsmisse advokat"
+},
+"d2049e5e-b899-4857-96a3-3b4c1f43d11a": {
+"sr-RS": "izrada kupoprodajnog ugovora",
+"sv-SE": "köpeavtal upprättande",
+"nb-NO": "kjøpekontrakt utforming"
+},
+"e2b0f4e2-c045-480b-a27b-e4cbeab13f81": {
+"sr-RS": "ugovor o zakupu",
+"sv-SE": "hyresavtal",
+"nb-NO": "leiekontrakt"
+},
+"fda03b28-1451-4e9e-9bd1-46200b13d9e4": {
+"sr-RS": "naplata potraživanja",
+"sv-SE": "inkasso",
+"nb-NO": "inkasso"
+},
+"49a591bc-15a2-484d-8fb4-db8a64be4a42": {
+"sr-RS": "osnivanje firme",
+"sv-SE": "bolagsbildning",
+"nb-NO": "stiftelse av selskap"
+},
+"b8812b51-7e5b-482a-9673-c7dd1634bfc5": {
+"sr-RS": "ugovor o zakupu i otkaz",
+"sv-SE": "hyresjuridik",
+"nb-NO": "husleierett"
+},
+"62c98130-2d39-4ced-964f-cf63e0035298": {
+"sr-RS": "izlivanje temelja",
+"sv-SE": "grundgjutning",
+"nb-NO": "støping av grunnmur"
+},
+"0b0110e2-8ab0-4321-aa46-572d2f012b08": {
+"sr-RS": "rušenje objekata",
+"sv-SE": "rivning",
+"nb-NO": "riving"
+},
+"3efd2315-becb-45ee-aa2e-57c526c20599": {
+"sr-RS": "pranje i farbanje fasade",
+"sv-SE": "fasadtvätt",
+"nb-NO": "fasadevask"
+},
+"f9f79e45-241b-4ed5-bc84-377d38269d02": {
+"sr-RS": "građevinski radnik",
+"sv-SE": "grovarbetare",
+"nb-NO": "anleggsarbeider"
+},
+"1e3c37d5-a5d4-4cd8-a601-918802fda0f6": {
+"sr-RS": "demontaža starih prozora",
+"sv-SE": "fönsterrivning",
+"nb-NO": "fjerning gamle vinduer"
+},
+"6cafa746-9a85-4d37-8582-b59cdca1b7b3": {
+"sr-RS": "drenaža temelja",
+"sv-SE": "dränering",
+"nb-NO": "drenering"
+},
+"41cc7c45-b1dc-4f9c-af84-41598f1fd8de": {
+"sr-RS": "drvene zidne obloge",
+"sv-SE": "träpanel montering",
+"nb-NO": "trepanel montering"
+},
+"6de62eaa-6802-4dc0-ac6b-616d25e3ebf8": {
+"sr-RS": "fasader termoizolacija",
+"sv-SE": "fasadisolering",
+"nb-NO": "fasadeisolering"
+},
+"7fee0fd8-ced1-4bf7-bb1c-9960430b850e": {
+"sr-RS": "izolacija tavana uduvavanjem",
+"sv-SE": "lösullsisolering",
+"nb-NO": "blåseisolasjon"
+},
+"4c38aa6f-4fec-4b40-8240-8c33de4c3a72": {
+"sr-RS": "hidroizolacija temelja",
+"sv-SE": "grundisolering fukt",
+"nb-NO": "fuktsikring grunnmur"
+},
+"c6621fed-a880-4e35-818c-c6df6be24501": {
+"sr-RS": "hidroizolacija",
+"sv-SE": "tätskikt",
+"nb-NO": "membran og isolering"
+},
+"f616812d-a9da-4a91-b00b-7c03f25e01f4": {
+"sr-RS": "dijamantsko bušenje betona",
+"sv-SE": "håltagning betong",
+"nb-NO": "betongsaging kjerneboring"
+},
+"548dc9bb-7f3f-4c9b-828f-15dd9fab3e3e": {
+"sr-RS": "gerovanje pločica",
+"sv-SE": "gering kakel",
+"nb-NO": "gjæring fliser"
+},
+"5006bd1b-b13e-4399-8128-91d1ef87f043": {
+"sr-RS": "kamenorezac",
+"sv-SE": "stenhuggare",
+"nb-NO": "steinhugger"
+},
+"68da63a2-9b2d-4679-8105-b8d4317ce457": {
+"sr-RS": "montaža spuštenih plafona",
+"sv-SE": "undertak montering",
+"nb-NO": "himling montering"
+},
+"e42b1a41-fb57-452f-8a11-5640bd024aa2": {
+"sr-RS": "limar",
+"sv-SE": "byggplåtslagare",
+"nb-NO": "blikkenslager"
+},
+"d2b82f03-4155-492c-a5cf-e1e9a3507c7f": {
+"sr-RS": "skele iznajmljivanje",
+"sv-SE": "byggnadsställning",
+"nb-NO": "stillas utleie"
+},
+"d869e092-b9ba-4e59-93c4-760d58574e73": {
+"sr-RS": "garažna vrata",
+"sv-SE": "garageport",
+"nb-NO": "garasjeport"
+},
+"50201732-acd0-46ca-a2cc-03c7086b2960": {
+"sr-RS": "ugradnja sobnih vrata",
+"sv-SE": "innerdörr montering",
+"nb-NO": "innerdør montering"
+},
+"7fdc8eed-1bbe-4a5c-a6d6-a1e95582e00d": {
+"sr-RS": "ugradnja prozora",
+"sv-SE": "fönsterbyte",
+"nb-NO": "vindusmontering"
+},
+"2245949f-ed01-40e9-9b2a-d15e91ba14e6": {
+"sr-RS": "postavljanje lajsni",
+"sv-SE": "golvlist montering",
+"nb-NO": "gulvlist montering"
+},
+"e67d002c-cfa7-4bfe-b140-192644971641": {
+"sr-RS": "ugradnja oluka",
+"sv-SE": "hängrännor montering",
+"nb-NO": "takrenner montering"
+},
+"2d7da489-a77e-4744-a37c-890887e64297": {
+"sr-RS": "izrada pergola i nadstrešnica",
+"sv-SE": "carport bygge",
+"nb-NO": "carport bygging"
+},
+"9c65cb21-b053-48fe-a762-d04fded18d95": {
+"sr-RS": "klizna vrata u zidu",
+"sv-SE": "skjutdörr montering",
+"nb-NO": "skyvedør montering"
+},
+"79527db6-0706-4cc9-bffa-d765e6629d79": {
+"sr-RS": "ugradnja spoljnih roletni",
+"sv-SE": "rullgardiner utvändiga",
+"nb-NO": "utvendige rullegardiner"
+},
+"4a795a67-82bd-4723-a0c9-7fddab101711": {
+"sr-RS": "letvisanje krova i folija",
+"sv-SE": "takläkt montering",
+"nb-NO": "taklekter montering"
+},
+"f34d9760-c8ad-4243-b5fd-ec9299fdabd3": {
+"sr-RS": "ugradnja krovnih prozora",
+"sv-SE": "takfönster montering",
+"nb-NO": "takvindu montering"
+},
+"66cd0456-4a83-4963-9d06-3458e2a09511": {
+"sr-RS": "ulazna vrata",
+"sv-SE": "ytterdörr montering",
+"nb-NO": "ytterdør montering"
+},
+"b68b39d8-7b7c-448d-be59-bfe17254e915": {
+"sr-RS": "ugradnja spoljnih prozorskih klupica",
+"sv-SE": "fönsterbleck montering",
+"nb-NO": "vinduspost utvendig montering"
+},
+"09429dd1-79a3-45a5-80bf-35e10e4da332": {
+"sr-RS": "ugradnja unutrašnjih prozorskih klupica",
+"sv-SE": "fönsterbänk montering",
+"nb-NO": "vinduskarm montering"
+},
+"83c6ad41-aeea-485b-b139-ad3d8488648f": {
+"sr-RS": "ugradnja venecijanera",
+"sv-SE": "persienner montering",
+"nb-NO": "persienner montering"
+},
+"c7f45b36-bef4-4661-a2b8-0b84706272f0": {
+"sr-RS": "montaža stolarije",
+"sv-SE": "fönstermontör",
+"nb-NO": "vindusmontør"
+},
+"fdaf2b8b-8125-4d4b-807a-e5346aa1312a": {
+"sr-RS": "fasadni malter",
+"sv-SE": "fasadputs",
+"nb-NO": "fasadepuss"
+},
+"cf8f4385-22d9-44ea-b834-f956bffc440c": {
+"sr-RS": "farbanje fasade",
+"sv-SE": "fasadmålning",
+"nb-NO": "fasademaling"
+},
+"3eaa1093-afde-4d03-a830-ce1035327423": {
+"sr-RS": "farbanje krova",
+"sv-SE": "takmålning",
+"nb-NO": "takmaling"
+},
+"ed790e39-92f5-473a-b6ae-08380375d7c2": {
+"sr-RS": "zvučna izolacija",
+"sv-SE": "ljudisolering",
+"nb-NO": "lydisolering"
+},
+"cf5dff51-cf3b-4d95-9284-720ab4a9da0e": {
+"sr-RS": "uklanjanje azbesta",
+"sv-SE": "asbestsanering",
+"nb-NO": "asbestsanering"
+},
+"c81d5f47-8054-4080-95dd-bd51f6727e66": {
+"sr-RS": "odvoz šuta",
+"sv-SE": "byggavfall bortforsling",
+"nb-NO": "byggavfall bortkjøring"
+},
+"b7e43fc2-9105-4a3f-a054-47e80fb120f1": {
+"sr-RS": "popravka pukotina na fasadi",
+"sv-SE": "fasadreparation",
+"nb-NO": "fasadereparasjon"
+},
+"dbdd3c7d-1ba3-4a5e-8209-13a21387cee7": {
+"sr-RS": "popravka krova curenje",
+"sv-SE": "takläcka reparation",
+"nb-NO": "taklekkasje reparasjon"
+},
+"ffd864bc-f4b4-492e-8758-53b75143ffb2": {
+"sr-RS": "pokrivanje krova",
+"sv-SE": "takläggning",
+"nb-NO": "taklegging"
+},
+"504df54e-bc86-4ccd-a46d-79fa4aa2ced0": {
+"sr-RS": "postavljanje behaton ploča",
+"sv-SE": "stenläggning",
+"nb-NO": "belegningsstein legging"
+},
+"8dcff7dc-e909-4064-9132-fbaacbc06dfd": {
+"sr-RS": "krovopokrivač",
+"sv-SE": "takläggare",
+"nb-NO": "taktekker"
+},
+"b3070784-b21f-42c7-9af7-4c25a1a30823": {
+"sr-RS": "industrijsko rušenje",
+"sv-SE": "industririvning",
+"nb-NO": "industririving"
+},
+"e16af6fe-bc4c-4640-8ced-7276f5f9ebfb": {
+"sr-RS": "adaptacija potkrovlja",
+"sv-SE": "vindsinredning",
+"nb-NO": "loftsinnredning"
+},
+"903a8e0b-3a6f-4c94-a13d-24ecd0a4207b": {
+"sr-RS": "iznajmljivanje alata",
+"sv-SE": "maskinuthyrning",
+"nb-NO": "verktøyutleie"
+},
+"c6fc9652-ec98-4e20-a2f0-67d1153e38fd": {
+"sr-RS": "montaža dimnjaka",
+"sv-SE": "skorstensbygge",
+"nb-NO": "pipebygging"
+},
+"dcc2ce88-5caf-46d5-9b80-33881e32a684": {
+"sr-RS": "gips karton majstor",
+"sv-SE": "gipsmontör",
+"nb-NO": "gipsmontør"
+},
+"7edf6b9c-045c-4edf-8f84-8d58de9da0f8": {
+"sr-RS": "sanacija vlage u zidovima",
+"sv-SE": "fuktsanering",
+"nb-NO": "fuktsanering"
+},
+"3a6e0b25-1059-4577-8c53-012f4ab6c4e8": {
+"sr-RS": "spušteni plafoni od gips karton ploča",
+"sv-SE": "gipstak",
+"nb-NO": "gipshimling"
+},
+"2d64b262-45f4-4281-bc49-329cba29267f": {
+"sr-RS": "oblaganje zidova gips kartonom",
+"sv-SE": "gipsvägg beklädnad",
+"nb-NO": "gipsplater vegg"
+},
+"172770c7-fa5a-41b1-a61c-b30fc3a67c37": {
+"sr-RS": "pregradni zidovi od gips kartona",
+"sv-SE": "innerväggar gips",
+"nb-NO": "lettvegger gips"
+},
+"5c208b41-4b03-4870-be4a-b38af94752e9": {
+"sr-RS": "podešavanje okova prozora",
+"sv-SE": "fönsterbeslag justering",
+"nb-NO": "vindusbeslag justering"
+},
+"1c764d34-4959-45f9-89c5-c47e16680b5f": {
+"sr-RS": "silikoniranje dilatacija",
+"sv-SE": "fogning",
+"nb-NO": "fuging"
+},
+"0b7d61a3-e589-4558-86a6-76d7d177c38a": {
+"sr-RS": "izgradnja kuće ključ u ruke",
+"sv-SE": "husbyggare totalentreprenad",
+"nb-NO": "nøkkelferdig hus"
+},
+"c57173ca-1c0a-4e8a-8896-ef312d466975": {
+"sr-RS": "bušenje bunara",
+"sv-SE": "brunnsborrning",
+"nb-NO": "brønnboring"
+},
+"b1c10722-aab7-43d5-932c-f5d579521e03": {
+"sr-RS": "iskop bagerom",
+"sv-SE": "grävmaskin",
+"nb-NO": "gravemaskin"
+},
+"e0f6c3ab-a34b-4c39-8b37-fc7853f74687": {
+"sr-RS": "ručni iskop kanala",
+"sv-SE": "schaktning för hand",
+"nb-NO": "håndgraving"
+},
+"3d4df658-895c-40e2-a849-7bf9109f7bee": {
+"sr-RS": "zamena dihtunga na prozorima",
+"sv-SE": "tätningslister byte",
+"nb-NO": "tettelister bytte"
+},
+"ba1b964a-1e77-4bf1-8f08-0f24a63a3be4": {
+"sr-RS": "probijanje otvora za vrata",
+"sv-SE": "håltagning dörr",
+"nb-NO": "åpning i vegg dør"
+},
+"9ee31b69-6cd9-4745-874d-3cfa1d625f74": {
+"sr-RS": "alpinistički radovi",
+"sv-SE": "reparbete",
+"nb-NO": "tilkomstteknikk tau"
+},
+"91624414-755e-45aa-95fb-caa5f856a85d": {
+"sr-RS": "zidanje pregradnih zidova",
+"sv-SE": "murning innerväggar",
+"nb-NO": "muring innervegger"
+},
+"4c798d98-01fc-428c-b229-3c96f0aba93d": {
+"sr-RS": "zastakljivanje terasa",
+"sv-SE": "inglasning balkong",
+"nb-NO": "innglassing balkong"
+},
+"5055c7a6-bfd2-4ccd-9a94-480930107bd1": {
+"sr-RS": "termoizolacija fasade stiropor",
+"sv-SE": "tilläggsisolering fasad",
+"nb-NO": "etterisolering fasade"
+},
+"cda30e7d-383c-4492-84a6-12b8f4956e97": {
+"sr-RS": "izolacija potkrovlja",
+"sv-SE": "vindsisolering",
+"nb-NO": "loftsisolering"
+},
+"9e347080-246a-4651-8939-e055e81b4f82": {
+"sr-RS": "obrada špaletni",
+"sv-SE": "smygputsning",
+"nb-NO": "pussing av vindussmyg"
+},
+"46719440-ab8e-449b-8407-96b533922a27": {
+"sr-RS": "zidar",
+"sv-SE": "murare",
+"nb-NO": "murer"
+},
+"c2df0168-334b-44ba-817e-e1c834e2e4d0": {
+"sr-RS": "zidanje oplatnim blokovima",
+"sv-SE": "formblock murning",
+"nb-NO": "forskalingsblokker muring"
+},
+"d51b32b8-0923-4b07-a4ba-f497ba1c31c8": {
+"sr-RS": "kurir",
+"sv-SE": "budbil",
+"nb-NO": "budbil"
+},
+"6eff97bd-081c-4369-8db3-d139c4a0a073": {
+"sr-RS": "dostava nameštaja",
+"sv-SE": "möbeltransport",
+"nb-NO": "møbeltransport"
+},
+"4f515d27-df97-4962-89d5-62eb1ab5cb01": {
+"sr-RS": "ekspres kurir",
+"sv-SE": "expressbud",
+"nb-NO": "ekspressbud"
+},
+"74f9e97c-549a-4e0f-8736-3164ebde74e6": {
+"sr-RS": "odvoz starog nameštaja",
+"sv-SE": "bortforsling möbler",
+"nb-NO": "bortkjøring møbler"
+},
+"714092b2-a8f4-420a-b801-c8ca51ae52e3": {
+"sr-RS": "međunarodne selidbe",
+"sv-SE": "internationell flytt",
+"nb-NO": "internasjonal flytting"
+},
+"476af238-0a24-43d2-a68e-d8587fac774f": {
+"sr-RS": "demontaža i montaža nameštaja pri selidbi",
+"sv-SE": "möbelmontering flytt",
+"nb-NO": "møbelmontering flytting"
+},
+"c66f7676-0805-4fdf-ac89-52cce5205b4d": {
+"sr-RS": "kombi prevoz",
+"sv-SE": "flyttbil med chaufför",
+"nb-NO": "varebil med sjåfør"
+},
+"c576bac3-d5b9-4cc2-bacd-92864381b0a7": {
+"sr-RS": "odvoz otpada",
+"sv-SE": "avfallshämtning",
+"nb-NO": "avfallshenting"
+},
+"0d1944c2-205d-4df0-8fe3-3469596658a0": {
+"sr-RS": "odvoz starih aparata",
+"sv-SE": "hämtning vitvaror",
+"nb-NO": "henting hvitevarer"
+},
+"66a39868-4ca0-48e8-92e8-1c68a6e284ec": {
+"sr-RS": "iznajmljivanje minibusa",
+"sv-SE": "bussuthyrning",
+"nb-NO": "bussutleie"
+},
+"2cacb7e2-b34a-48e1-b1ec-fb50c4b44a8d": {
+"sr-RS": "rent a kombi",
+"sv-SE": "hyra skåpbil",
+"nb-NO": "leie varebil"
+},
+"b9c45e62-3554-46db-bafb-43f59deb3ddc": {
+"sr-RS": "iznajmljivanje prikolica",
+"sv-SE": "släpvagnsuthyrning",
+"nb-NO": "hengerutleie"
+},
+"6be95d35-20cf-43dd-a3f9-ae7853a17339": {
+"sr-RS": "kontejneri za šut",
+"sv-SE": "containeruthyrning",
+"nb-NO": "containerutleie"
+},
+"506ffae5-d309-4b5c-b0c1-d3229633291d": {
+"sr-RS": "iznajmljivanje krovnih kutija",
+"sv-SE": "takbox uthyrning",
+"nb-NO": "takboks utleie"
+},
+"1bb3841c-78e5-4ecb-b51f-c7e0d81d70e2": {
+"sr-RS": "iznajmljivanje sportske opreme",
+"sv-SE": "sportutrustning uthyrning",
+"nb-NO": "sportsutstyr utleie"
+},
+"843ae447-9569-407a-8be9-cdf4ca7688af": {
+"sr-RS": "iznajmljivanje opreme za selidbu",
+"sv-SE": "flyttkartonger uthyrning",
+"nb-NO": "flytteutstyr utleie"
+},
+"b09bcc60-1ba9-45be-828a-4cb2a4f469cc": {
+"sr-RS": "selidbe",
+"sv-SE": "flyttfirma",
+"nb-NO": "flyttebyrå"
+},
+"b3efa709-3837-4bdb-8143-fad61a064c46": {
+"sr-RS": "selidba stana",
+"sv-SE": "bohagsflytt",
+"nb-NO": "boligflytting"
+},
+"7e3b161b-bd88-4acc-8f76-b37dce4b6e93": {
+"sr-RS": "prenos klavira i sefova",
+"sv-SE": "pianoflytt",
+"nb-NO": "pianoflytting"
+},
+"bee9d603-66c4-4a25-8ca5-7b330da2fcec": {
+"sr-RS": "čišćenje stanova od stvari",
+"sv-SE": "dödsbo tömning",
+"nb-NO": "dødsbo rydding"
+},
+"0d449ba3-cf85-465e-bf88-f4e95916eebc": {
+"sr-RS": "lakiranje nameštaja",
+"sv-SE": "möbellackering",
+"nb-NO": "møbellakkering"
+},
+"8fb54e8b-5ad2-43a3-9756-b4b812a9444e": {
+"sr-RS": "presvlačenje fotelja i sofa",
+"sv-SE": "ommöblering klädsel",
+"nb-NO": "trekking av sofa"
+},
+"61414f16-313a-4d7a-b2d8-61fb5c0996f1": {
+"sr-RS": "presvlačenje stolica",
+"sv-SE": "stolklädsel",
+"nb-NO": "stoltrekking"
+},
+"89675a1c-1c90-4602-bf54-2decfe0f93aa": {
+"sr-RS": "tapetarska radionica",
+"sv-SE": "tapetserare",
+"nb-NO": "møbeltapetserer"
+},
+"7912b5bf-0bf4-4e3d-b836-71632d46994c": {
+"sr-RS": "demontaža nameštaja",
+"sv-SE": "möbeldemontering",
+"nb-NO": "møbeldemontering"
+},
+"6cfdd71f-b99e-4505-a08e-d486e514a57b": {
+"sr-RS": "nameštaj za kupatilo po meri",
+"sv-SE": "badrumsmöbler måttbeställda",
+"nb-NO": "baderomsinnredning skreddersydd"
+},
+"cd235e98-5122-4498-aca0-9f2372cfaf51": {
+"sr-RS": "kuhinje i plakari po meri",
+"sv-SE": "platsbyggda kök",
+"nb-NO": "kjøkken og garderobe skreddersydd"
+},
+"3bcdca20-37cf-4f0b-b6f6-c3c998f56270": {
+"sr-RS": "montaža kuhinja",
+"sv-SE": "köksmontering",
+"nb-NO": "kjøkkenmontering"
+},
+"7953541f-0d74-4c80-9417-713b5c1a35ea": {
+"sr-RS": "montažer nameštaja",
+"sv-SE": "möbelmontör",
+"nb-NO": "møbelmontør"
+},
+"207adf90-b753-4e8b-a20a-33333abad019": {
+"sr-RS": "popravka šarki na ormarima",
+"sv-SE": "gångjärn reparation",
+"nb-NO": "hengsler reparasjon"
+},
+"92486e0d-5b08-4c10-9d37-2a99db3e827e": {
+"sr-RS": "popravka stolica i stolova",
+"sv-SE": "möbelreparation",
+"nb-NO": "møbelreparasjon"
+},
+"e084be01-6cf9-4606-b930-c5d8c3b45138": {
+"sr-RS": "restauracija drvene stolarije",
+"sv-SE": "fönsterrenovering",
+"nb-NO": "vindusrestaurering"
+},
+"979f7401-7264-4ca6-8f08-5d05cf6b06f1": {
+"sr-RS": "restaurator nameštaja",
+"sv-SE": "möbelrenovering",
+"nb-NO": "møbelrestaurering"
+},
+"a30ce726-adbc-448e-98cf-4f09a85a8755": {
+"sr-RS": "stolar",
+"sv-SE": "snickare",
+"nb-NO": "snekker"
+},
+"d9e3d26c-6d65-4906-9e51-bbd663ce0161": {
+"sr-RS": "zamena kuhinjskih vrata",
+"sv-SE": "köksluckor byte",
+"nb-NO": "kjøkkenfronter bytte"
+},
+"5310e03b-d510-4566-a153-fb269944568e": {
+"sr-RS": "zamena kuhinjske radne ploče",
+"sv-SE": "bänkskiva byte",
+"nb-NO": "benkeplate bytte"
+},
+"45f0b777-020a-4165-aaa8-41d3f24deccc": {
+"sr-RS": "isecanje radne ploče za sudoperu",
+"sv-SE": "bänkskiva urtag",
+"nb-NO": "benkeplate utsparing"
+},
+"a329e799-0b15-4796-ab68-cfa4e068343f": {
+"sr-RS": "izrada trpezarijskih stolova",
+"sv-SE": "matbord på beställning",
+"nb-NO": "spisebord på bestilling"
+},
+"e01833ca-4ddb-450e-98e0-b4a8453ef93c": {
+"sr-RS": "police po meri",
+"sv-SE": "bokhyllor måttbeställda",
+"nb-NO": "bokhyller skreddersydd"
+},
+"ea7224e6-8445-4baf-8883-73791f50a1ce": {
+"sr-RS": "proizvodnja kuhinja",
+"sv-SE": "köksfabrikant",
+"nb-NO": "kjøkkenprodusent"
+},
+"4bf05d26-8f81-45ef-b4fd-94b102c72f4f": {
+"sr-RS": "kreveti od masivnog drveta",
+"sv-SE": "sängar massivträ",
+"nb-NO": "senger heltre"
+},
+"c690cac2-d766-41a7-8006-838645c79000": {
+"sr-RS": "plakari po meri",
+"sv-SE": "garderober måttbeställda",
+"nb-NO": "garderober skreddersydd"
+},
+"9b53b4f3-fc12-4bb5-8fb9-d0328a6069bd": {
+"sr-RS": "montaža zidnih elemenata",
+"sv-SE": "väggskåp montering",
+"nb-NO": "veggskap montering"
+},
+"2b6bba03-1ee8-45e8-88d3-c79cdf1bda34": {
+"sr-RS": "dubinsko pranje tepiha i sofa",
+"sv-SE": "mattvätt",
+"nb-NO": "tepperens"
+},
+"413d0581-624c-486b-88a7-55756450f24a": {
+"sr-RS": "čišćenje kožnog nameštaja",
+"sv-SE": "läderrengöring soffa",
+"nb-NO": "skinnsofa rens"
+},
+"22e04db0-c4bf-4a49-9afd-760615cc5286": {
+"sr-RS": "čišćenje dušeka",
+"sv-SE": "madrassrengöring",
+"nb-NO": "madrassrens"
+},
+"e2b3880e-215b-4868-a80c-b2a0605a96e5": {
+"sr-RS": "čišćenje oluka",
+"sv-SE": "hängrännerensning",
+"nb-NO": "takrennerens"
+},
+"818bbb2d-5068-4188-8212-a3784aa247f4": {
+"sr-RS": "deratizacija dezinsekcija",
+"sv-SE": "skadedjursbekämpning",
+"nb-NO": "skadedyrkontroll"
+},
+"c598b0c9-199c-48ff-b2a0-a42124012a6d": {
+"sr-RS": "generalno čišćenje",
+"sv-SE": "storstädning",
+"nb-NO": "hovedrengjøring"
+},
+"3a83722d-8cec-4900-be78-878256cb6f57": {
+"sr-RS": "pranje prozora",
+"sv-SE": "fönsterputs",
+"nb-NO": "vindusvask"
+},
+"0c9dd7b9-fc54-4362-a0be-58e2f8edef1c": {
+"sr-RS": "pranje solarnih panela",
+"sv-SE": "solpanelstvätt",
+"nb-NO": "solcellepanel vask"
+},
+"afa3eb00-15b8-48ec-a876-0f38775dc949": {
+"sr-RS": "čišćenje roletni",
+"sv-SE": "persiennrengöring",
+"nb-NO": "persiennevask"
+},
+"3a89bb5d-e6ec-4221-a5fa-22b8872fa5ed": {
+"sr-RS": "uklanjanje buđi",
+"sv-SE": "mögelsanering",
+"nb-NO": "muggsanering"
+},
+"4f1e86c1-8130-434c-b940-8fd6e33b60fd": {
+"sr-RS": "ozonska dezinfekcija",
+"sv-SE": "ozonbehandling",
+"nb-NO": "ozonbehandling"
+},
+"bf9b9230-66e1-4241-8963-47cef2aee932": {
+"sr-RS": "čišćenje stanova",
+"sv-SE": "hemstädning",
+"nb-NO": "rengjøring hjem"
+},
+"591462ec-6479-4d76-bb3a-6d2c7d80fc98": {
+"sr-RS": "dubinsko pranje tepiha",
+"sv-SE": "mattrengöring",
+"nb-NO": "teppevask"
+},
+"0ebbf543-7fe0-4b88-b16b-677bfc75aaae": {
+"sr-RS": "dubinsko čišćenje dušeka",
+"sv-SE": "madrasstvätt",
+"nb-NO": "madrassvask"
+},
+"46a07e50-f79c-46cf-aa23-380155307e9b": {
+"sr-RS": "dubinsko pranje nameštaja",
+"sv-SE": "möbeltvätt",
+"nb-NO": "møbelrens"
+},
+"08ecdc50-afa6-47c7-ae0e-d9d74276b94f": {
+"sr-RS": "pranje stolica i fotelja",
+"sv-SE": "stolrengöring",
+"nb-NO": "stolrens"
+},
+"a40378c6-b424-49c8-9841-51b011795560": {
+"sr-RS": "pranje pod pritiskom",
+"sv-SE": "högtryckstvätt",
+"nb-NO": "høytrykksvask"
+},
+"2b31bfce-7539-48be-9a5f-0621a8cc3b1c": {
+"sr-RS": "pranje fasade",
+"sv-SE": "fasadtvätt",
+"nb-NO": "fasadevask"
+},
+"371a90fe-de51-4a75-af62-a5bce7d19db9": {
+"sr-RS": "pranje krova",
+"sv-SE": "taktvätt",
+"nb-NO": "takvask"
+},
+"87667e67-da40-41f4-9e38-3fedededaf58": {
+"sr-RS": "čišćenje poslovnog prostora",
+"sv-SE": "kontorsstädning",
+"nb-NO": "kontorrenhold"
+},
+"ab19ee96-5e9e-4615-8781-1cd0903e6831": {
+"sr-RS": "čišćenje posle renoviranja",
+"sv-SE": "byggstädning",
+"nb-NO": "byggvask"
+},
+"7b60feb0-fa7e-4034-881b-a12102f4b8fe": {
+"sr-RS": "čišćenje stambenih zgrada",
+"sv-SE": "trapphusstädning",
+"nb-NO": "trappevask"
+},
+"42a2b1cc-7a40-4c59-8c2e-496bfdd11c7a": {
+"sr-RS": "čišćenje dvorišta",
+"sv-SE": "gårdsstädning",
+"nb-NO": "gårdsvask"
+},
+"ac2eeb6e-2317-4281-b34b-8c9e96af5ea3": {
+"sr-RS": "agencija za čišćenje",
+"sv-SE": "städfirma",
+"nb-NO": "rengjøringsbyrå"
+},
+"a77a7b62-2b07-4f23-a87e-e8f4ba765696": {
+"sr-RS": "spremačica",
+"sv-SE": "städhjälp",
+"nb-NO": "vaskehjelp"
+},
+"b7eeb6a1-1648-4e8f-bb13-34de28fe9082": {
+"sr-RS": "pražnjenje stanova",
+"sv-SE": "bortforsling bohag",
+"nb-NO": "rydding bolig"
+},
+"dff1dac0-8890-494a-8575-8671c0dc778e": {
+"sr-RS": "peglanje i pranje veša",
+"sv-SE": "tvätteri",
+"nb-NO": "vaskeri"
+},
+"46bf32e2-2334-442e-a46b-06ba92efb0c5": {
+"sr-RS": "auto škola",
+"sv-SE": "trafikskola",
+"nb-NO": "trafikkskole"
+},
+"c071a6cd-d0e0-4f5b-a705-85440aec9e64": {
+"sr-RS": "prevodilac dokumenata",
+"sv-SE": "översättningsbyrå",
+"nb-NO": "oversettelsesbyrå"
+},
+"a445ec40-bf5d-415d-a45b-e823bf20d48b": {
+"sr-RS": "privatni časovi",
+"sv-SE": "läxhjälp",
+"nb-NO": "leksehjelp"
+},
+"d258061c-adb5-48f8-858a-c369d5306e90": {
+"sr-RS": "ekološke radionice",
+"sv-SE": "miljöutbildning",
+"nb-NO": "miljøkurs"
+},
+"ef64ea53-3219-400b-b99f-4f6989289f87": {
+"sr-RS": "keramičarska radionica",
+"sv-SE": "keramikkurs",
+"nb-NO": "keramikkurs"
+},
+"87879eb4-cf39-4ac1-b15c-0f65b3ba6031": {
+"sr-RS": "konverzacija sa izvornim govornikom",
+"sv-SE": "konversation modersmål",
+"nb-NO": "samtaletrening morsmål"
+},
+"5b7c9afa-e819-448c-aa3d-0cf61ff68db7": {
+"sr-RS": "lektor",
+"sv-SE": "korrekturläsning",
+"nb-NO": "korrekturlesing"
+},
+"a4439a32-d81c-4d3e-81a4-8781c6b58213": {
+"sr-RS": "kurs digitalnog marketinga",
+"sv-SE": "digital marknadsföring kurs",
+"nb-NO": "digital markedsføring kurs"
+},
+"c086d872-aada-43d3-90fb-81a76370a248": {
+"sr-RS": "kurs crtanja i slikanja",
+"sv-SE": "målarkurs",
+"nb-NO": "malekurs"
+},
+"24406d3b-7ca3-4dda-93ae-41d6a9d974c6": {
+"sr-RS": "kurs programiranja",
+"sv-SE": "programmeringskurs",
+"nb-NO": "programmeringskurs"
+},
+"848edf15-f27e-47f4-a38a-72ff8a40f5f5": {
+"sr-RS": "kurs šivenja",
+"sv-SE": "sykurs",
+"nb-NO": "sykurs"
+},
+"c9b246bd-49ad-46a9-9cd8-3bad1cf0efff": {
+"sr-RS": "kurs kuvanja",
+"sv-SE": "matlagningskurs",
+"nb-NO": "matlagingskurs"
+},
+"58c95dbe-26e8-4a43-9f62-babc7280fbb1": {
+"sr-RS": "škola stranih jezika",
+"sv-SE": "språkskola",
+"nb-NO": "språkskole"
+},
+"301e9815-8a99-422a-a977-37c425c917f4": {
+"sr-RS": "stručna obuka",
+"sv-SE": "yrkesutbildning",
+"nb-NO": "yrkeskurs"
+},
+"7fb62aff-434d-4bdd-bd3a-3ae1ae8a692b": {
+"sr-RS": "kurs računara",
+"sv-SE": "datorkurs",
+"nb-NO": "datakurs"
+},
+"6f3fc343-2a1f-48a6-bc9b-f21a2a7a9afe": {
+"sr-RS": "lokalizacija sajtova",
+"sv-SE": "webböversättning",
+"nb-NO": "nettsideoversettelse"
+},
+"b03f4e74-f8cd-4d86-9b32-0014b9daa381": {
+"sr-RS": "prevodilac",
+"sv-SE": "översättare",
+"nb-NO": "oversetter"
+},
+"13df3cf6-71f4-439b-82c3-a0b67afa382e": {
+"sr-RS": "priprema za IELTS i Cambridge",
+"sv-SE": "IELTS förberedelse",
+"nb-NO": "IELTS forberedelse"
+},
+"3344af93-3e0a-43ef-bc42-e1231fd5662d": {
+"sr-RS": "priprema za prijemni ispit",
+"sv-SE": "antagningsprov förberedelse",
+"nb-NO": "opptaksprøve forberedelse"
+},
+"c05de834-2e0b-402f-b58b-8091181be13e": {
+"sr-RS": "obuka za zaštitu na radu",
+"sv-SE": "brandskyddsutbildning",
+"nb-NO": "HMS kurs"
+},
+"d8531e1a-cd93-418f-bff0-5183dc7b48fc": {
+"sr-RS": "kurs prve pomoći",
+"sv-SE": "HLR utbildning",
+"nb-NO": "førstehjelpskurs"
+},
+"da3f9df4-7753-42c5-84db-3258f48ba4b0": {
+"sr-RS": "sudski tumač",
+"sv-SE": "auktoriserad översättare",
+"nb-NO": "statsautorisert translatør"
+},
+"5b3ab6af-d80c-4edc-87f9-68aa9f6b5c3f": {
+"sr-RS": "usmeni prevodilac",
+"sv-SE": "tolk",
+"nb-NO": "tolk"
+},
+"c59b4a81-2b39-4548-91e0-79a83237547c": {
+"sr-RS": "nastavnik muzike",
+"sv-SE": "musiklärare",
+"nb-NO": "musikklærer"
+},
+"57292172-c0f6-4afa-8974-95c19c02ec76": {
+"sr-RS": "časovi engleskog",
+"sv-SE": "engelskalektioner",
+"nb-NO": "engelskkurs"
+},
+"47582cc5-7a45-43ea-b117-9a28e0c18696": {
+"sr-RS": "kurs fotografije",
+"sv-SE": "fotokurs",
+"nb-NO": "fotokurs"
+},
+"94a99548-9ab9-44c0-8de7-a09ce49c7a74": {
+"sr-RS": "časovi francuskog",
+"sv-SE": "franskalektioner",
+"nb-NO": "franskkurs"
+},
+"92fa2d8a-a1d2-4730-bf31-392acbf27ef1": {
+"sr-RS": "časovi klavira",
+"sv-SE": "pianolektioner",
+"nb-NO": "pianotimer"
+},
+"1afa87ce-c0cf-40ef-8015-687a2c04a73e": {
+"sr-RS": "časovi italijanskog",
+"sv-SE": "italienskalektioner",
+"nb-NO": "italienskkurs"
+},
+"1d97198f-73ec-49a5-9f46-b46ce265e305": {
+"sr-RS": "časovi nemačkog",
+"sv-SE": "tyskalektioner",
+"nb-NO": "tyskkurs"
+},
+"53f8f7e7-6a8d-47c2-bac5-710d9a3019c7": {
+"sr-RS": "časovi ruskog",
+"sv-SE": "ryskalektioner",
+"nb-NO": "russiskkurs"
+},
+"b2cda087-9663-42fe-a558-00ae7d2dcccf": {
+"sr-RS": "časovi španskog",
+"sv-SE": "spanskalektioner",
+"nb-NO": "spanskkurs"
+},
+"a8da82ab-3460-4bf2-9200-e4eaa9353a1d": {
+"sr-RS": "arborista",
+"sv-SE": "arborist",
+"nb-NO": "arborist"
+},
+"3182e7d2-0b1e-41fc-b84b-0c0422346315": {
+"sr-RS": "prihrana travnjaka",
+"sv-SE": "gräsmattegödsling",
+"nb-NO": "plengjødsling"
+},
+"94afc2eb-840a-4885-b8f7-235a80f64bfe": {
+"sr-RS": "grabuljanje lišća",
+"sv-SE": "lövkrattning",
+"nb-NO": "løvraking"
+},
+"5ded5488-17df-4d24-99c5-743fd34f555c": {
+"sr-RS": "ugradnja robotske kosačice",
+"sv-SE": "robotgräsklippare installation",
+"nb-NO": "robotgressklipper installasjon"
+},
+"547cfcae-0889-41e9-b710-92834835a724": {
+"sr-RS": "izrada bazena",
+"sv-SE": "poolbygge",
+"nb-NO": "bassengbygging"
+},
+"01e2eb2d-56dc-4a7a-902d-29a4378d565c": {
+"sr-RS": "uklanjanje opasnih stabala",
+"sv-SE": "trädfällning klätterteknik",
+"nb-NO": "trefelling klatring"
+},
+"3bdb27e7-63c0-492c-9085-79c2686f93a9": {
+"sr-RS": "seča drveća",
+"sv-SE": "trädfällning",
+"nb-NO": "trefelling"
+},
+"c22b8f6e-4472-481a-8c2a-8cc8771d8836": {
+"sr-RS": "podzid za ogradu",
+"sv-SE": "staketsockel",
+"nb-NO": "gjerdesokkel"
+},
+"50cd21c3-62a3-481f-886c-27efdd9d25ee": {
+"sr-RS": "montaža plastenika",
+"sv-SE": "växthus montering",
+"nb-NO": "drivhus montering"
+},
+"934bb450-4f38-46db-b1f8-368512a65484": {
+"sr-RS": "frezovanje panjeva",
+"sv-SE": "stubbfräsning",
+"nb-NO": "stubbefresing"
+},
+"3891f94b-f884-4f5a-a8a1-c6e263cf9dd4": {
+"sr-RS": "odvoz zelenog otpada",
+"sv-SE": "trädgårdsavfall bortforsling",
+"nb-NO": "hageavfall bortkjøring"
+},
+"0bc6fc9f-19f0-4d91-99dd-c51a27ac0cb2": {
+"sr-RS": "postavljanje travnih tepiha",
+"sv-SE": "färdig gräsmatta",
+"nb-NO": "ferdigplen legging"
+},
+"f248815e-3b81-4c02-a68d-9b2a19b2fd37": {
+"sr-RS": "postavljanje beton trave",
+"sv-SE": "gräsarmering",
+"nb-NO": "gressarmering"
+},
+"ad90df30-6f96-4084-86f0-a4c0e23f5b68": {
+"sr-RS": "orezivanje voćki",
+"sv-SE": "fruktträdsbeskärning",
+"nb-NO": "beskjæring frukttrær"
+},
+"4467727b-03c8-4629-aecf-17c7dc5b583c": {
+"sr-RS": "košenje trave",
+"sv-SE": "gräsklippning",
+"nb-NO": "plenklipping"
+},
+"8e02e931-c7b3-48d7-a35a-7c611bc67f4c": {
+"sr-RS": "košenje trimerom",
+"sv-SE": "slyröjning",
+"nb-NO": "krattrydding"
+},
+"ce71502c-7c67-4263-b3d5-d853dbb903b3": {
+"sr-RS": "ograde od betonskih blokova",
+"sv-SE": "murar betongblock",
+"nb-NO": "mur betongblokk"
+},
+"df909934-df8a-4062-a80c-a81bf7e53524": {
+"sr-RS": "postavljanje žičane ograde",
+"sv-SE": "nätstängsel",
+"nb-NO": "nettinggjerde"
+},
+"ebccaeef-5747-445f-bfa7-a18afbd7e186": {
+"sr-RS": "montaža baštenskih kućica",
+"sv-SE": "förråd bygge",
+"nb-NO": "bod bygging"
+},
+"ede9b446-4a62-4112-a2c6-6734a81aa6ec": {
+"sr-RS": "orezivanje živice",
+"sv-SE": "häckklippning",
+"nb-NO": "hekkklipping"
+},
+"1b4cc1f5-717a-48e2-bb59-592d58f8e9cc": {
+"sr-RS": "ravnanje terena",
+"sv-SE": "markplanering",
+"nb-NO": "planering tomt"
+},
+"f79e79ea-8df6-4b26-80d5-5657afb08c82": {
+"sr-RS": "aeracija travnjaka",
+"sv-SE": "vertikalskärning",
+"nb-NO": "vertikalskjæring"
+},
+"625096d4-eb66-4067-87c7-1a68e568ab83": {
+"sr-RS": "iskop bazena i ribnjaka",
+"sv-SE": "dammbygge",
+"nb-NO": "dambygging"
+},
+"891b2bd8-0c2a-4341-8dcf-5378c7007d1d": {
+"sr-RS": "automatske kapije",
+"sv-SE": "grindautomatik",
+"nb-NO": "automatisk port"
+},
+"60bb6ede-cefa-4ce3-a252-570ba2e531f6": {
+"sr-RS": "baštovan",
+"sv-SE": "trädgårdsmästare",
+"nb-NO": "gartner"
+},
+"01cf567c-6a60-4652-aa5f-ad3776f30ce6": {
+"sr-RS": "setva travnjaka",
+"sv-SE": "gräsmattesådd",
+"nb-NO": "plensåing"
+},
+"ca6c5564-bb9b-49c3-a7ea-88b28b0ab3aa": {
+"sr-RS": "sistem za navodnjavanje",
+"sv-SE": "bevattningssystem",
+"nb-NO": "vanningsanlegg"
+},
+"82e12890-2b27-4cf0-a427-8169dc78dcfd": {
+"sr-RS": "okov za sigurnosna vrata",
+"sv-SE": "säkerhetsbeslag",
+"nb-NO": "sikkerhetsbeslag"
+},
+"8d70a5bf-327f-42c3-b1ea-a2376d53fdbc": {
+"sr-RS": "otvaranje zalupljenih vrata",
+"sv-SE": "dörröppning",
+"nb-NO": "døråpning"
+},
+"6f146f97-59a1-49df-ac96-d42204988f21": {
+"sr-RS": "hitno otvaranje vrata",
+"sv-SE": "akut låsöppning",
+"nb-NO": "låsesmed døgnvakt"
+},
+"2751d0de-e8b2-4ec4-b9c8-748c51d878d1": {
+"sr-RS": "popravka zaglavljene brave",
+"sv-SE": "låsreparation",
+"nb-NO": "låsreparasjon"
+},
+"059c4cb0-6344-4cb7-8a2d-1b0711d1f460": {
+"sr-RS": "zamena brave",
+"sv-SE": "låsbyte",
+"nb-NO": "låsbytte"
+},
+"3816beca-9568-4284-98b6-90bb364bae8c": {
+"sr-RS": "zamena cilindra",
+"sv-SE": "cylinderbyte",
+"nb-NO": "sylinderbytte"
+},
+"9b31e044-718c-4ba6-9f13-3853ae9ed346": {
+"sr-RS": "bravar",
+"sv-SE": "låssmed",
+"nb-NO": "låsesmed"
+},
+"f70fb2cc-4837-4e89-9b22-918cc1c43e2f": {
+"sr-RS": "berberin",
+"sv-SE": "barberare",
+"nb-NO": "barberer"
+},
+"90461ddb-d4f1-45e0-986f-087564194403": {
+"sr-RS": "farbanje kose",
+"sv-SE": "hårfärgning",
+"nb-NO": "hårfarging"
+},
+"4df694fd-6996-483d-ae7c-614c49070515": {
+"sr-RS": "masaža celog tela",
+"sv-SE": "helkroppsmassage",
+"nb-NO": "helkroppsmassasje"
+},
+"6f17a75a-83be-4c59-9df1-4eab142be867": {
+"sr-RS": "tretman lica",
+"sv-SE": "ansiktsbehandling",
+"nb-NO": "ansiktsbehandling"
+},
+"b0bf07da-62ab-4daf-913a-e2ccafa1681e": {
+"sr-RS": "ženski frizer",
+"sv-SE": "damfrisör",
+"nb-NO": "damefrisør"
+},
+"af9680e3-fb0f-4556-aa09-5f6b6317a7e7": {
+"sr-RS": "depilacija",
+"sv-SE": "vaxning",
+"nb-NO": "voksing"
+},
+"acd5c685-f21f-4fb5-97f0-66ae459e49a5": {
+"sr-RS": "fizioterapija",
+"sv-SE": "fysioterapeut",
+"nb-NO": "fysioterapeut"
+},
+"e5b716f7-5582-48c8-b0ed-c85818062c68": {
+"sr-RS": "gel nokti",
+"sv-SE": "gelnaglar",
+"nb-NO": "gelénegler"
+},
+"3d441a92-947b-4274-ad0f-bcf32e6b6de1": {
+"sr-RS": "joga",
+"sv-SE": "yoga",
+"nb-NO": "yoga"
+},
+"5100fe02-033f-4a7c-a02e-573e0c6bf389": {
+"sr-RS": "frizer",
+"sv-SE": "frisör",
+"nb-NO": "frisør"
+},
+"906e4389-549f-425d-a417-ff8a0f864142": {
+"sr-RS": "kozmetičar",
+"sv-SE": "hudterapeut",
+"nb-NO": "hudpleier"
+},
+"2b0fded4-8f8d-429b-8c9b-dfee8861dc05": {
+"sr-RS": "dostava zdrave hrane",
+"sv-SE": "matkasse hälsosam",
+"nb-NO": "sunn matkasse"
+},
+"b1aba6ea-22c5-404c-b494-b7ffc77f5ca1": {
+"sr-RS": "kružni trening",
+"sv-SE": "cirkelträning",
+"nb-NO": "sirkeltrening"
+},
+"4043ab16-1644-4bf9-931c-2534b9cc3fb8": {
+"sr-RS": "laminacija obrva",
+"sv-SE": "browlift",
+"nb-NO": "brynslaminering"
+},
+"be5d89e9-e950-4f07-91a4-85f78587cfa9": {
+"sr-RS": "šminker",
+"sv-SE": "makeupartist",
+"nb-NO": "sminkør"
+},
+"b080f1d3-3a77-4c90-9457-c7e3e0bc77c0": {
+"sr-RS": "limfna drenaža",
+"sv-SE": "lymfdränage",
+"nb-NO": "lymfedrenasje"
+},
+"b8800e00-8594-4f75-a1d8-a8c83228ca04": {
+"sr-RS": "manikir i pedikir",
+"sv-SE": "manikyr pedikyr",
+"nb-NO": "manikyr pedikyr"
+},
+"605585de-f5cf-42fe-b4ce-0d186554b31c": {
+"sr-RS": "manikir",
+"sv-SE": "manikyr",
+"nb-NO": "manikyr"
+},
+"c9cd05cf-d8a4-4347-9f53-1c468a14c180": {
+"sr-RS": "sportska masaža",
+"sv-SE": "idrottsmassage",
+"nb-NO": "idrettsmassasje"
+},
+"6f4a42fb-30aa-411d-973f-cfd993efdc2d": {
+"sr-RS": "masaža leđa i vrata",
+"sv-SE": "ryggmassage",
+"nb-NO": "ryggmassasje"
+},
+"91e4cc3e-caa2-4e75-bdd9-9befff3119fc": {
+"sr-RS": "masaža",
+"sv-SE": "massage",
+"nb-NO": "massasje"
+},
+"b0491b83-f3e1-4745-a068-7627702217da": {
+"sr-RS": "skidanje gel noktiju",
+"sv-SE": "gelborttagning",
+"nb-NO": "fjerning gelénegler"
+},
+"ee4f905d-3410-4b6a-9e46-761aee60cff7": {
+"sr-RS": "personalni trener",
+"sv-SE": "personlig tränare",
+"nb-NO": "personlig trener"
+},
+"d838c7c0-6fe7-4665-88fe-9c5aa8b22518": {
+"sr-RS": "japanski manikir",
+"sv-SE": "japansk manikyr",
+"nb-NO": "japansk manikyr"
+},
+"a03fb446-ee7c-46a1-ba57-ca2c4cafb899": {
+"sr-RS": "muški frizer",
+"sv-SE": "herrfrisör",
+"nb-NO": "herrefrisør"
+},
+"88cc92f1-2434-4914-9d97-2c7dc2e42776": {
+"sr-RS": "pedikir",
+"sv-SE": "pedikyr",
+"nb-NO": "pedikyr"
+},
+"8c7c87ad-59c6-4c69-8cb1-60f8173b0dbf": {
+"sr-RS": "trajna šminka",
+"sv-SE": "permanent makeup",
+"nb-NO": "permanent makeup"
+},
+"8fa863f4-c4d9-403b-8b4f-497f985d90c8": {
+"sr-RS": "pilates",
+"sv-SE": "pilates",
+"nb-NO": "pilates"
+},
+"111c052e-3676-4f1a-91cd-6ca968485aa9": {
+"sr-RS": "podolog",
+"sv-SE": "fotterapeut",
+"nb-NO": "fotterapeut"
+},
+"9cf2de73-6f9c-4d89-ab82-432db43b428b": {
+"sr-RS": "nadogradnja kose",
+"sv-SE": "hårförlängning",
+"nb-NO": "hårforlengelse"
+},
+"f2cb1388-e0fa-4b9b-98c4-f16eabbf6f1b": {
+"sr-RS": "psiholog",
+"sv-SE": "psykolog",
+"nb-NO": "psykolog"
+},
+"9f02fc08-f84e-4a62-8fb4-aa310ab73d69": {
+"sr-RS": "grupni treninzi",
+"sv-SE": "gruppträning",
+"nb-NO": "gruppetrening"
+},
+"785ea276-f672-488c-ba5c-a2de2e2fa9a4": {
+"sr-RS": "solarijum",
+"sv-SE": "solarium",
+"nb-NO": "solarium"
+},
+"aa1db93b-3faa-4970-8bd9-d73ba68c732f": {
+"sr-RS": "svečane frizure",
+"sv-SE": "uppsättning brud",
+"nb-NO": "oppsett brud"
+},
+"a2b1f9a9-1579-4bbd-8c74-9f5a57b88030": {
+"sr-RS": "šminka za venčanje",
+"sv-SE": "brudmakeup",
+"nb-NO": "brudesminke"
+},
+"92805055-360a-4875-9635-61fd90e2cdc9": {
+"sr-RS": "kineziološko tejpiranje",
+"sv-SE": "kinesiotejpning",
+"nb-NO": "kinesiotaping"
+},
+"684a72a8-54ac-43d0-9b3c-3c48abd3168f": {
+"sr-RS": "TRX trening",
+"sv-SE": "TRX träning",
+"nb-NO": "TRX trening"
+},
+"4902fb45-9713-4636-95f3-89e6a1b1ff28": {
+"sr-RS": "oblikovanje obrva",
+"sv-SE": "bryn och frans",
+"nb-NO": "bryn og vipper"
+},
+"1c871173-e6b9-4aaa-8cab-45522b0a893c": {
+"sr-RS": "nutricionista",
+"sv-SE": "dietist",
+"nb-NO": "ernæringsfysiolog"
+}
+}

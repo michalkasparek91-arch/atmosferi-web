@@ -88,30 +88,70 @@ def load(release, database, countries, mapping, min_confidence, source=None):
                array_to_string(p.datasets, ', '), p.confidence
         from picked p join m on m.category = p.category
     """, [files, xmin, xmax, ymin, ymax, min_confidence])
+    # 1) The new list goes into its own staging file: no other process waits for it.
+    staging = Path(str(database) + ".load-" + "-".join(countries) + ".sqlite")
+    staging.unlink(missing_ok=True)
+    stage = sqlite3.connect(staging, isolation_level=None)
+    stage.executescript("""pragma journal_mode=off; pragma synchronous=off;
+      create table found(place_id text primary key, country text, service text, category text, name text, email text, phone text,
+        website text, city text, postcode text, street text, lat real, lon real, datasets text, confidence real)""")
     result = con.execute("select * from found")
-    db = sqlite3.connect(database, timeout=60)
-    db.executescript("pragma journal_mode=WAL;" + SCHEMA)
-    db.execute("update places set seen=0 where country in (%s)" % ",".join("?" * len(countries)), countries)
-    upsert = """insert into places(place_id,country,service,category,name,email,phone,website,city,postcode,street,lat,lon,datasets,confidence,release,seen)
-      values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)
+    stage.execute("begin")
+    while chunk := result.fetchmany(5000):
+        stage.executemany("insert or replace into found values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", chunk)
+    stage.execute("commit")
+    counts = {c: 0 for c in countries}
+    counts.update(dict(stage.execute("select country, count(*) from found group by country").fetchall()))
+    last = stage.execute("select coalesce(max(rowid), 0) from found").fetchone()[0]
+    stage.close()
+    con.close()
+    try:
+        merge(database, staging, countries, release, counts, last)
+    finally:
+        staging.unlink(missing_ok=True)
+    print(json.dumps({"release": release, "rows": counts}), flush=True)
+
+
+def merge(database, staging, countries, release, counts, last, step=5000, pause=0.05):
+    """2) Merge into the shared catalogue in short transactions, writing only rows that changed.
+
+    Unchanged places are not rewritten (a full rewrite of Germany grew the write-ahead log by gigabytes),
+    and the lock is released after every few thousand rows so the dashboard keeps writing its web checks.
+    """
+    import time
+    db = sqlite3.connect(database, timeout=60, isolation_level=None)
+    db.executescript("pragma journal_mode=WAL; pragma busy_timeout=60000;" + SCHEMA)
+    db.execute("attach database ? as s", (str(staging),))
+    columns = "country,service,category,name,email,phone,website,city,postcode,street,lat,lon,datasets,confidence"
+    changed = " or ".join(f"places.{c} is not excluded.{c}" for c in columns.split(","))
+    upsert = f"""insert into places(place_id,{columns},release,seen)
+      select place_id,{columns},?,1 from s.found where rowid between ? and ? order by rowid
       on conflict(place_id) do update set country=excluded.country, service=excluded.service, category=excluded.category, name=excluded.name,
         email=excluded.email, phone=excluded.phone, city=excluded.city, postcode=excluded.postcode, street=excluded.street,
         lat=excluded.lat, lon=excluded.lon, datasets=excluded.datasets, confidence=excluded.confidence, release=excluded.release, seen=1,
         web_status=case when excluded.website is not places.website then null else places.web_status end,
-        website=excluded.website"""
-    counts = {c: 0 for c in countries}
-    while chunk := result.fetchmany(5000):
-        db.executemany(upsert, [(*row, release) for row in chunk])
-        for row in chunk:
-            counts[row[1]] = counts.get(row[1], 0) + 1
-        db.commit()
-    # Places that left the catalogue are dropped; their website checks go with them.
-    db.execute("delete from places where seen=0 and country in (%s)" % ",".join("?" * len(countries)), countries)
+        website=excluded.website
+      where {changed}"""
+    for low in range(1, last + 1, step):
+        db.execute("begin immediate")
+        db.execute(upsert, (release, low, low + step - 1))
+        db.execute("commit")
+        time.sleep(pause)
+    # Places that left the catalogue are dropped, in the same small steps; their website checks go with them.
+    marks = ",".join("?" * len(countries))
+    top = db.execute("select coalesce(max(rowid), 0) from places").fetchone()[0]
+    for low in range(1, top + 1, step * 4):
+        db.execute("begin immediate")
+        db.execute(f"""delete from places where rowid between ? and ? and country in ({marks})
+          and not exists(select 1 from s.found f where f.place_id=places.place_id)""", (low, low + step * 4 - 1, *countries))
+        db.execute("commit")
+        time.sleep(pause)
+    db.execute("begin immediate")
     for country in countries:
         db.execute("insert or replace into loads values (?,?,?,strftime('%s','now')*1000)", (country, release, counts.get(country, 0)))
-    db.commit()
+    db.execute("commit")
+    db.execute("detach database s")
     db.close()
-    print(json.dumps({"release": release, "rows": counts}), flush=True)
 
 
 if __name__ == "__main__":

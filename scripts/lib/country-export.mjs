@@ -5,6 +5,24 @@ const csv = rows => '﻿' + rows.map(row => row.map(csvCell).join(';')).join('\r
 const statusName = { added: 'Přidáno do adminu', duplicate: 'Už v adminu', partial: 'Částečně přidáno', waiting: 'Čeká na import', sent: 'Odesláno do adminu' };
 const kindName = { marketing: 'Marketingová agentura', architect: 'Architektonické studio', developer: 'Realitní developer' };
 
+export function* mapCardsCsv(db,country) {
+  yield csv([['Bing ID','Firma','E-mail na kartě','Telefon','Web','Adresa','Kategorie na kartě','Popis na kartě','Šířka','Délka','Otevírací doba','Recenze na kartě']]);
+  const page=db.prepare(`select p.id,p.card from bing_map_places p where p.id>? and exists
+    (select 1 from bing_map_matches b join municipalities m using(ags) where b.id=p.id and m.country=?)
+    order by p.id limit 300`);
+  let cursor='';
+  for (;;) {
+    const rows=page.all(cursor,country);
+    if (!rows.length) break;
+    for (const {id,card} of rows) {
+      const c=JSON.parse(card);
+      yield [id,c.name,c.email,c.phone,c.website,c.address,c.category,c.description,c.latitude,c.longitude,c.hours,c.reviews]
+        .map(csvCell).join(';')+'\r\n';
+    }
+    cursor=rows.at(-1).id;
+  }
+}
+
 export function atmosferiCountryCsv(db, country) {
   const rows = db.prepare(`select l.*, r.inserted, b.n batch_size, f.folder from lead_index l
       join (select batch, count(*) n from lead_index group by batch) b on b.batch=l.batch

@@ -21,6 +21,10 @@ export function initAdminMirror(db) {
       pass integer, full_running integer, status text, detail text);`);
   const columns = new Set(db.prepare('pragma table_info(places)').all().map(c => c.name));
   if (!columns.has('admin_lead')) db.exec('alter table places add column admin_lead text');
+  // Admin contacts' own coordinates, for the territory view. Mirrors made before this read everything once more.
+  const adminColumns = new Set(db.prepare('pragma table_info(admin_leads)').all().map(c => c.name));
+  if (!adminColumns.has('lat')) db.exec(`alter table admin_leads add column lat real; alter table admin_leads add column lon real;
+    update admin_sync set full_at=null, full_running=0 where country<>'*'; delete from admin_sync where country='*';`);
 }
 
 // Keys a business is recognised by in both databases.
@@ -87,7 +91,9 @@ export async function keyFromCli() {
 export async function storeAdminKey(key, fetcher = fetch) {
   key = String(key || '').trim();
   if (!validKey(key)) throw new Error('Tohle nevypadá jako service_role (secret) klíč Zrobee.');
-  await restClient({ url: zrobeeProject, key }, fetcher)('akvizice_kontakty', { select: 'lead_id', limit: '1' });
+  // Checking the key: one tiny request. A timeout here means the panel (or the network) was busy, not a wrong key.
+  try { await restClient({ url: zrobeeProject, key }, fetcher, 90000)('akvizice_kontakty', { select: 'lead_id', limit: '1' }); }
+  catch (error) { throw /abort|timeout/i.test(error.message) ? new Error('Supabase neodpověděl včas (nebo byl panel zaneprázdněný). Zkus to prosím znovu.') : error; }
   const file = keyFile();
   if (!file) throw new Error('Klíč jde uložit jen ve Windows.');
   const child = execFile('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command',
@@ -99,11 +105,11 @@ export async function storeAdminKey(key, fetcher = fetch) {
   stored = { until: Date.now() + 15 * 60000, connection: { url: zrobeeProject, key } };
 }
 
-function restClient({ url, key }, fetcher = fetch) {
+function restClient({ url, key }, fetcher = fetch, timeout = 30000) {
   return async (table, params) => {
     const response = await fetcher(`${url}/rest/v1/${table}?${new URLSearchParams(params)}`, {
       headers: authHeaders(key), redirect: 'error',
-      signal: AbortSignal.timeout(30000) });
+      signal: AbortSignal.timeout(timeout) });
     if (!response.ok) {
       const body = await response.text().catch(() => '');
       throw new Error(`Admin Zrobee HTTP ${response.status}${/message/.test(body) ? ': ' + (JSON.parse(body).message || '').slice(0, 160) : ''}`);
@@ -130,11 +136,11 @@ async function write(db, apply) {
 
 // Pull contacts changed since the last run (keyset on aktualizovano_at, lead_id). Once a week a full
 // pass re-reads the market and drops contacts the admin no longer lists for it.
-export async function syncAdmin(db, country, connection, { fetcher = fetch, pageSize = 1000, maxPages = 40, now = Date.now() } = {}) {
+export async function syncAdmin(db, country, connection, { fetcher = fetch, pageSize = 1000, maxPages = 40, now = Date.now(), fullEvery = 7 * 86400000, pause = 0 } = {}) {
   const get = restClient(connection, fetcher);
   const state = db.prepare('select * from admin_sync where country=?').get(country) || {};
   let pass = state.pass || 0, fullRunning = Boolean(state.full_running), cursorAt = state.cursor_at || null, cursorId = state.cursor_id || null;
-  if (!fullRunning && (!state.full_at || now - state.full_at > 7 * 86400000)) { pass++; fullRunning = true; cursorAt = cursorId = null; }
+  if (!fullRunning && (!state.full_at || now - state.full_at > fullEvery)) { pass++; fullRunning = true; cursorAt = cursorId = null; }
   const save = (status, extra = {}) => db.prepare(`insert into admin_sync(country,cursor_at,cursor_id,at,pass,full_running,full_at,status,detail)
       values(?,?,?,?,?,?,?,?,null) on conflict(country) do update set cursor_at=excluded.cursor_at,cursor_id=excluded.cursor_id,at=excluded.at,
       pass=excluded.pass,full_running=excluded.full_running,full_at=excluded.full_at,status=excluded.status,detail=null`)
@@ -150,14 +156,14 @@ export async function syncAdmin(db, country, connection, { fetcher = fetch, page
         const leads = [];
         for (let i = 0; i < page.length; i += 100) {
           const ids = page.slice(i, i + 100).map(r => r.lead_id);
-          leads.push(...await get('marketing_leads', { select: 'id,email,phone,phone_norm,website,subcategory_ids,marketing_notifications', id: `in.(${ids.join(',')})` }));
+          leads.push(...await get('marketing_leads', { select: 'id,email,phone,phone_norm,website,subcategory_ids,marketing_notifications,latitude,longitude', id: `in.(${ids.join(',')})` }));
         }
         const byId = new Map(leads.map(l => [l.id, l]));
         cursorAt = page.at(-1).aktualizovano_at; cursorId = page.at(-1).lead_id;
         changed += await write(db, () => {
-          const put = db.prepare(`insert into admin_leads(lead_id,country,email,phone,host,subs,marketing,updated,pass) values(?,?,?,?,?,?,?,?,?)
+          const put = db.prepare(`insert into admin_leads(lead_id,country,email,phone,host,subs,marketing,updated,pass,lat,lon) values(?,?,?,?,?,?,?,?,?,?,?)
             on conflict(lead_id) do update set country=excluded.country,email=excluded.email,phone=excluded.phone,host=excluded.host,
-            subs=excluded.subs,marketing=excluded.marketing,updated=excluded.updated,pass=excluded.pass`);
+            subs=excluded.subs,marketing=excluded.marketing,updated=excluded.updated,pass=excluded.pass,lat=excluded.lat,lon=excluded.lon`);
           let n = 0;
           for (const row of page) {
             const lead = byId.get(row.lead_id);
@@ -165,7 +171,7 @@ export async function syncAdmin(db, country, connection, { fetcher = fetch, page
             const host = hostKey(lead.website);
             put.run(row.lead_id, country, emailKey(lead.email), phoneKey(lead.phone_norm || lead.phone), host && !sharedHosts.test(host) ? host : null,
               JSON.stringify(Array.isArray(lead.subcategory_ids) ? lead.subcategory_ids : []), lead.marketing_notifications === false ? 0 : 1,
-              row.aktualizovano_at, pass);
+              row.aktualizovano_at, pass, Number.isFinite(lead.latitude) ? lead.latitude : null, Number.isFinite(lead.longitude) ? lead.longitude : null);
             n++;
           }
           save('running');
@@ -173,6 +179,7 @@ export async function syncAdmin(db, country, connection, { fetcher = fetch, page
         });
       }
       if (page.length < pageSize) { finished = true; break; }
+      if (pause) await new Promise(r => setTimeout(r, pause)); // a breather for the admin database between pages
     }
     await write(db, () => {
       let fullAt;
@@ -188,6 +195,86 @@ export async function syncAdmin(db, country, connection, { fetcher = fetch, page
       .run(country, now, error.message.slice(0, 240));
     throw error;
   }
+}
+
+// The gentle variant the panel uses: one request for all switched-on countries ("what changed since the
+// last time?"), and a full re-read of one country at a time only once a month (or for a new country).
+// Returns the countries whose mirror changed.
+export async function syncAdminAll(db, countries, connection, { fetcher = fetch, pageSize = 1000, maxPages = 20, now = Date.now(), fullEvery = 30 * 86400000, pause = 0 } = {}) {
+  const list = [...new Set(countries)].filter(c => /^[A-Z]{2}$/.test(c)).sort();
+  if (!list.length) return { changed: [] };
+  const changedCountries = new Set();
+  const states = new Map(db.prepare(`select * from admin_sync where country in (${list.map(() => '?').join(',')})`).all(...list).map(r => [r.country, r]));
+  // 1) At most one full pass per run: a new country first, then the one whose last full pass is oldest.
+  const due = list.filter(c => { const s = states.get(c); return !s?.full_at || s.full_running || now - s.full_at > fullEvery; })
+    .sort((a, b) => (states.get(a)?.full_at || 0) - (states.get(b)?.full_at || 0))[0];
+  if (due) {
+    const result = await syncAdmin(db, due, connection, { fetcher, pageSize, maxPages, now, fullEvery, pause });
+    if (result.changed) changedCountries.add(due);
+    if (!result.finished) return { changed: [...changedCountries], full: due, pending: true };
+  }
+  // 2) One shared incremental read for every country that has finished its first full pass.
+  const ready = list.filter(c => db.prepare('select full_at from admin_sync where country=?').get(c)?.full_at);
+  if (!ready.length) return { changed: [...changedCountries], pending: list.length > 0 };
+  const shared = db.prepare("select * from admin_sync where country='*'").get();
+  const key = ready.join(',');
+  let cursorAt = shared?.detail === key ? shared.cursor_at : null, cursorId = shared?.detail === key ? shared.cursor_id : null;
+  if (!cursorAt) {
+    // A new set of countries: continue from the oldest point any of them has reached.
+    const oldest = db.prepare(`select cursor_at,cursor_id from admin_sync where country in (${ready.map(() => '?').join(',')}) and cursor_at is not null
+      order by cursor_at,cursor_id limit 1`).get(...ready);
+    cursorAt = oldest?.cursor_at || null; cursorId = oldest?.cursor_id || null;
+  }
+  const get = restClient(connection, fetcher);
+  const passes = new Map(ready.map(c => [c, db.prepare('select pass from admin_sync where country=?').get(c)?.pass || 0]));
+  let pages = 0;
+  try {
+    while (pages < maxPages) {
+      const params = { select: 'lead_id,zeme,aktualizovano_at', zeme: `in.(${ready.join(',')})`, order: 'aktualizovano_at.asc,lead_id.asc', limit: String(pageSize) };
+      if (cursorAt) params.or = `(aktualizovano_at.gt."${cursorAt}",and(aktualizovano_at.eq."${cursorAt}",lead_id.gt.${cursorId}))`;
+      const page = await get('akvizice_kontakty', params);
+      pages++;
+      if (page.length) {
+        const leads = [];
+        for (let i = 0; i < page.length; i += 100) {
+          const ids = page.slice(i, i + 100).map(r => r.lead_id);
+          leads.push(...await get('marketing_leads', { select: 'id,email,phone,phone_norm,website,subcategory_ids,marketing_notifications,latitude,longitude', id: `in.(${ids.join(',')})` }));
+        }
+        const byId = new Map(leads.map(l => [l.id, l]));
+        cursorAt = page.at(-1).aktualizovano_at; cursorId = page.at(-1).lead_id;
+        await write(db, () => {
+          const put = db.prepare(`insert into admin_leads(lead_id,country,email,phone,host,subs,marketing,updated,pass,lat,lon) values(?,?,?,?,?,?,?,?,?,?,?)
+            on conflict(lead_id) do update set country=excluded.country,email=excluded.email,phone=excluded.phone,host=excluded.host,
+            subs=excluded.subs,marketing=excluded.marketing,updated=excluded.updated,pass=excluded.pass,lat=excluded.lat,lon=excluded.lon`);
+          for (const row of page) {
+            const lead = byId.get(row.lead_id);
+            if (!lead || !passes.has(row.zeme)) continue;
+            const host = hostKey(lead.website);
+            put.run(row.lead_id, row.zeme, emailKey(lead.email), phoneKey(lead.phone_norm || lead.phone), host && !sharedHosts.test(host) ? host : null,
+              JSON.stringify(Array.isArray(lead.subcategory_ids) ? lead.subcategory_ids : []), lead.marketing_notifications === false ? 0 : 1,
+              row.aktualizovano_at, passes.get(row.zeme), Number.isFinite(lead.latitude) ? lead.latitude : null, Number.isFinite(lead.longitude) ? lead.longitude : null);
+            changedCountries.add(row.zeme);
+          }
+          db.prepare(`insert into admin_sync(country,cursor_at,cursor_id,at,status,detail) values('*',?,?,?,'running',?)
+            on conflict(country) do update set cursor_at=excluded.cursor_at,cursor_id=excluded.cursor_id,at=excluded.at,status=excluded.status,detail=excluded.detail`)
+            .run(cursorAt, cursorId, now, key);
+        });
+      }
+      if (page.length < pageSize) break;
+    }
+    await write(db, () => {
+      db.prepare(`insert into admin_sync(country,cursor_at,cursor_id,at,status,detail) values('*',?,?,?,'ready',?)
+        on conflict(country) do update set cursor_at=excluded.cursor_at,cursor_id=excluded.cursor_id,at=excluded.at,status=excluded.status,detail=excluded.detail`)
+        .run(cursorAt, cursorId, now, key);
+      // Each country shows when it was last brought up to date.
+      db.prepare(`update admin_sync set at=?,status='ready',detail=null where country in (${ready.map(() => '?').join(',')}) and coalesce(full_running,0)=0`).run(now, ...ready);
+    });
+  } catch (error) {
+    db.prepare(`update admin_sync set at=?,status='error',detail=? where country in (${ready.map(() => '?').join(',')})`).run(now, error.message.slice(0, 240), ...ready);
+    throw error;
+  }
+  // Some country still waits for its first full read: the caller comes back soon instead of in an hour.
+  return { changed: [...changedCountries], pages, pending: ready.length < list.length };
 }
 
 // Link every catalogue business to the admin contact it already is (same e-mail, phone or website).
