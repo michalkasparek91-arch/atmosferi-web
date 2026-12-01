@@ -5,7 +5,7 @@ import { briefOverview } from "@/lib/briefOverview.mjs";
 type Lead = {
   created_at: string; sales_stage: string; mode: string; source: string;
   guide_origin: string | null; pricing_package: string | null;
-  language: string | null; won_amount_eur: number | null; selected_needs: string[] | null;
+  language: string | null; won_amount_eur: number | null; selected_needs: string[] | null; discovery_source: string | null;
 };
 type Period = "30" | "90" | "all";
 type Row = { key: string; label: string; submissions: number; proposals: number; won: number; valuedWins: number; wonCents: number };
@@ -76,15 +76,16 @@ export function BriefSourceOverview({ briefs }: { briefs: Lead[] }) {
           <p className="text-xs text-muted-foreground mt-1">EUR bez DPH, jen ručně zadané částky.</p>
         </CardContent></Card>
       </div>
-      <div className="grid gap-3 lg:grid-cols-3">
+      <div className="grid gap-3 lg:grid-cols-2">
         <GroupTable title="Podle služby" rows={groups.service} />
         <GroupTable title="Podle zachycené cesty" rows={groups.route} />
         <GroupTable title="Podle jazyka" rows={groups.language} />
+        <GroupTable title="Jak nás klient našel (vlastní odpověď)" rows={groups.discovery} />
       </div>
       <p className="text-xs text-muted-foreground">
         Zachycená cesta znamená předaný kód z průvodce nebo ceníku.
         Není důkazem organické návštěvy z Googlu ani úplným atribučním modelem.
-        Starší formuláře mohly zdroj vynechávat. Souhrn vychází z nejnovějších maximálně 300 záznamů.
+        Zdroj podle vlastní odpovědi klienta je nepovinný a není měřením návštěvnosti ani potvrzením doporučení AI. Starší formuláře mohly zdroj vynechávat. Souhrn vychází z nejnovějších maximálně 300 záznamů.
       </p>
     </section>
   );

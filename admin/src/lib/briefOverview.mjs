@@ -12,6 +12,20 @@ export const languageLabels = {
   cs: "Čeština", en: "Angličtina", de: "Němčina",
   nb: "Norština", fr: "Francouzština", other: "Neuvedeno"
 };
+export const discoveryLabels = {
+  "chatgpt": "ChatGPT",
+  "gemini": "Gemini",
+  "perplexity": "Perplexity",
+  "claude": "Claude",
+  "copilot": "Microsoft Copilot",
+  "other_ai": "Jiný AI asistent",
+  "search": "Vyhledávač",
+  "recommendation": "Osobní doporučení",
+  "social": "Sociální sítě",
+  "other": "Jiný zdroj",
+  "unknown": "Neuvedeno"
+};
+export const briefDiscovery = b => Object.hasOwn(discoveryLabels, b.discovery_source || "") ? b.discovery_source : "unknown";
 const allowedGuides = new Set([
   "guide_article", "guide_digital", "guide_visualisation", "guide_development",
   "guide_technical", "guides_hub", "guides_digital", "guides_visualisation",
@@ -65,6 +79,7 @@ export function briefOverview(briefs, period = "30", now = Date.now()) {
     submissions: included.length,
     service: aggregate(briefService, serviceLabels),
     route: aggregate(briefRoute, routeLabels),
-    language: aggregate(briefLanguage, languageLabels)
+    language: aggregate(briefLanguage, languageLabels),
+    discovery: aggregate(briefDiscovery, discoveryLabels)
   };
 }

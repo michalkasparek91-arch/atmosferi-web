@@ -4,6 +4,13 @@
   'use strict';
   var D = window.I18N_DICT = window.I18N_DICT || {};
   D.nb = Object.assign(D.nb || {}, {
+"How did you find Atmosferi? (optional)": "Hvordan fant du Atmosferi? (valgfritt)",
+"Prefer not to say": "Ønsker ikke å svare",
+"Another AI assistant": "En annen KI-assistent",
+"Search engine": "Søkemotor",
+"Personal recommendation": "Personlig anbefaling",
+"Social media": "Sosiale medier",
+"Other source": "Annen kilde",
   "Skip to the form": "Gå til skjemaet",
   "Close": "Lukk",
   "Tell me": "Fortell meg",

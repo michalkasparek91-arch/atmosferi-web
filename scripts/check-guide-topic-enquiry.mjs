@@ -191,3 +191,18 @@ assert(!ordinary[0].includes('via='), 'non-editorial lead must not acquire an or
 
 console.log('Article-topic enquiry attribution OK: '+all.size+
   ' real published Articles classified identically to the four guide archive categories; multi-hop forms, old codes, locale and privacy validated.');
+
+const partnerGuide='architecture-website-and-visualisation-partner-guide.html';
+const partnerHtml=read(partnerGuide);
+assert.equal(all.get(partnerGuide),'digital','Cross-service buying guide uses digital topic');
+assert(partnerHtml.includes('€2,400 for a compact architecture portfolio website')&&partnerHtml.includes('€400 per architectural still'),'Current studio starting prices');
+assert(partnerHtml.includes('Fictional example, not a completed client project'),'Honest example');
+for(const service of ['websites-for-architects.html','architectural-visualisation-services-for-architects.html','property-development-websites-and-visualisations.html']) {
+ assert(read(service).includes('href="'+partnerGuide+'"'),service+': incoming buying guide link');
+ assert(partnerHtml.includes('href="'+service+'"'),service+': outgoing service link');
+}
+assert(read('sitemap.xml').includes('<loc>'+host+'/'+partnerGuide+'</loc>'),'Buying guide discoverable');
+const partnerSchemas=[...partnerHtml.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m=>m[1]);
+const partnerEnquiry=new URL(simulate('/'+partnerGuide,['site'],partnerSchemas,['start.html'])[0],host);
+assert.equal(partnerEnquiry.searchParams.get('via'),'guide_digital');
+assert.equal(partnerEnquiry.searchParams.get('from'),null,'Do not force one service for a mixed brief');
