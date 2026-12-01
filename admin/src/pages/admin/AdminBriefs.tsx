@@ -22,6 +22,7 @@ type Brief = {
   quoted_amount_eur: number | null;
   won_amount_eur: number | null;
   selected_needs: string[] | null;
+  discovery_source: string | null;
 };
 const labels: Record<Stage, string> = {
   new: "Nová", contacted: "Kontaktováno", proposal: "Nabídka odeslána",
@@ -54,7 +55,7 @@ export default function AdminBriefs() {
     queryFn: async (): Promise<Brief[]> => {
       // security_invoker view respects owner-only RLS and excludes IP hashes.
       const { data, error } = await client.from("atmosferi_brief_pipeline")
-        .select("id,created_at,name,email,mode,summary,source,status,sales_stage,sales_notes,sales_updated_at,pricing_package,guide_origin,language,next_action_on,quoted_amount_eur,won_amount_eur,selected_needs")
+        .select("id,created_at,name,email,mode,summary,source,status,sales_stage,sales_notes,sales_updated_at,pricing_package,guide_origin,language,next_action_on,quoted_amount_eur,won_amount_eur,selected_needs,discovery_source")
         .order("created_at", { ascending: false }).limit(300);
       if (error) throw error;
       return (data || []) as Brief[];

@@ -690,5 +690,6 @@
 "Zkontrolujte prosím e-mail a zprávu.": "Vérifiez votre e-mail et votre message.",
 "Zpráva se uložila, ale upozornění neodešlo. Napište prosím i na info@atmosferi.com.": "Votre message est enregistré mais la notification a échoué. Écrivez aussi à info@atmosferi.com."
 };
+  Object.assign(fr, {"How did you find Atmosferi? (optional)":"Comment avez-vous découvert Atmosferi ? (facultatif)","Prefer not to say":"Je préfère ne pas répondre","Another AI assistant":"Un autre assistant IA","Search engine":"Moteur de recherche","Personal recommendation":"Recommandation personnelle","Social media":"Réseaux sociaux","Other source":"Autre source"});
   Object.keys(fr).forEach(function (k) { if (!(k in D.fr)) D.fr[k] = fr[k]; });
 })();

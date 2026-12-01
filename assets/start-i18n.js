@@ -4,6 +4,13 @@
   var D = window.I18N_DICT = window.I18N_DICT || {};
   D.de = D.de || {}; D.cs = D.cs || {};
   var rows = [
+["How did you find Atmosferi? (optional)","Wie haben Sie Atmosferi gefunden? (optional)","Jak jste nás našli? (nepovinné)"],
+["Prefer not to say","Keine Angabe","Nechci uvádět"],
+["Another AI assistant","Ein anderer KI-Assistent","Jiný AI asistent"],
+["Search engine","Suchmaschine","Internetový vyhledávač"],
+["Personal recommendation","Persönliche Empfehlung","Osobní doporučení"],
+["Social media","Soziale Medien","Sociální sítě"],
+["Other source","Andere Quelle","Jiný zdroj"],
 [
 "Skip to the form",
 "Zum Formular springen",

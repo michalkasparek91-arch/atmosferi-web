@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { briefOverview, briefRoute, briefService } from "../admin/src/lib/briefOverview.mjs";
+import { briefOverview, briefRoute, briefService, briefDiscovery } from "../admin/src/lib/briefOverview.mjs";
 const lead=(sales_stage,extra={})=>({
   created_at:"2026-11-28T12:00:00Z",sales_stage,mode:"web",
   guide_origin:null,pricing_package:null,language:"cs",won_amount_eur:null,...extra
@@ -74,3 +74,25 @@ assert(component.includes('aria-pressed={period===key}'));
 assert(component.includes("Není důkazem organické návštěvy"));
 assert(!component.includes("localStorage")&&!component.includes("sendBeacon"));
 console.log("First-party source grouping: passed.");
+
+// Self-reported discovery stays separate from internal guide/pricing route.
+const discovered=briefOverview([lead("new",{discovery_source:"chatgpt",guide_origin:"guide_digital"}),lead("won",{discovery_source:"perplexity",won_amount_eur:500}),lead("new",{discovery_source:"untrusted.example"}),lead("new"),lead("test",{discovery_source:"gemini"})],"all");
+assert.equal(discovered.discovery.find(r=>r.key==="chatgpt").submissions,1);
+assert.equal(discovered.discovery.find(r=>r.key==="perplexity").wonCents,50000);
+assert.equal(discovered.discovery.find(r=>r.key==="unknown").submissions,2);
+assert.equal(discovered.discovery.find(r=>r.key==="gemini").submissions,0);
+assert.equal(discovered.route.find(r=>r.key==="guide").submissions,1);
+assert.equal(briefDiscovery({discovery_source:"constructor"}),"unknown");
+const select=form.match(/<select name="discovery_source">([\s\S]*?)<\/select>/);
+assert(select&&select[1].startsWith('<option value="">Prefer not to say</option>'));
+assert(!select[0].includes("required")&&!select[0].includes("selected"));
+const discoveryFn=form.match(/function discoverySource\(value\) \{[\s\S]*?\n    \}/);
+const classify=new Function(discoveryFn[0]+"; return discoverySource;")();
+for(const k of ["chatgpt","gemini","perplexity","claude","copilot","other_ai","search","recommendation","social","other"])assert.equal(classify(k),k);
+for(const k of ["",null,"https://example.test","constructor"])assert.equal(classify(k),undefined);
+assert(form.includes('discovery_source: discoverySource(data.get("discovery_source"))'));
+assert(page.includes("selected_needs,discovery_source"));
+assert(component.includes("vlastní odpověď")&&component.includes("není měřením návštěvnosti"));
+const sourceSql=fs.readFileSync("supabase/migrations/20261201105740_atmosferi_brief_self_reported_discovery.sql","utf8");
+assert(sourceSql.includes("security_invoker = true")&&sourceSql.includes("ELSE NULL END AS discovery_source"));
+console.log("Optional self-reported AI discovery and enquiry grouping: passed.");
