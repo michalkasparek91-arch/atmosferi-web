@@ -222,3 +222,18 @@ const compSchemas=[...competitionHtml.matchAll(/<script type="application\/ld\+j
 const compEnquiry=new URL(simulate('/'+competitionGuide,['site'],compSchemas,['start.html?lang=en&from=viz'])[0],host);
 assert.equal(compEnquiry.searchParams.get('via'),'guide_visualisation');
 assert.equal(compEnquiry.searchParams.get('from'),'viz');
+
+const outsourcingGuide='architectural-visualisation-outsourcing-guide.html', outsourcingHtml=read(outsourcingGuide);
+assert.equal(all.get(outsourcingGuide),'visualisation');
+assert(outsourcingHtml.includes('href="studio.html#founder"')&&outsourcingHtml.includes('€400 per architectural still, excluding VAT'),'Author and starting price');
+for(const [lang,file] of Object.entries({"en":"architectural-visualisation-services-for-architects.html","cs":"architektonicke-vizualizace-pro-architekty.html","de":"architekturvisualisierung-fuer-architekten.html","nb":"arkitekturvisualisering-for-arkitekter.html","fr":"visualisation-architecturale-pour-architectes.html"})){
+ const html=read(file), block=html.match(/<section id="outsourcing">([\s\S]*?)<\/section>/)?.[1]||'';
+ assert(block.includes('href="'+outsourcingGuide+'" hreflang="en"'),'Localized guide link '+lang);
+ assert(block.includes('href="start.html?lang='+lang+'&amp;from=viz"'),'Localized outsourcing CTA '+lang);
+ assert(outsourcingHtml.includes('href="'+file+'#outsourcing"'),'Reciprocal outsourcing service '+lang);
+}
+assert(read('sitemap.xml').includes('<loc>'+host+'/'+outsourcingGuide+'</loc>'),'Outsourcing guide sitemap');
+const outsourcingSchemas=[...outsourcingHtml.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m=>m[1]);
+const outsourcingEnquiry=new URL(simulate('/'+outsourcingGuide,['site'],outsourcingSchemas,['start.html?lang=en&from=viz'])[0],host);
+assert.equal(outsourcingEnquiry.searchParams.get('via'),'guide_visualisation');
+assert.equal(outsourcingEnquiry.searchParams.get('from'),'viz');
