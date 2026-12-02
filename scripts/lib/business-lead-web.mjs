@@ -1,3 +1,4 @@
+import {directoryHost} from './lead-quality.mjs';
 import { lookup } from 'node:dns/promises';
 import { request as httpRequest, Agent as HttpAgent } from 'node:http';
 import { request as httpsRequest, Agent as HttpsAgent } from 'node:https';
@@ -23,6 +24,8 @@ const ignoredDomains = new Set([
   'agenturtipp.de', 'omr.com', 'influencermarketinghub.com', 'werkenntdenbesten.de', '11880.com', 'gelbeseiten.de',
   'dastelefonbuch.de', 'agenturmatching.de', 'agentur.de', 'agentur-matching.de',
   'fiabci.de', 'fiabci.org',
+  'booking.com', 'readytotrip.com', 'a-hotel.com', 'postleitzahl.net', 'presseportal.de',
+  'wikimedia.org', 'wikivoyage.org', 'geocaching.com', 'kleinanzeigen.de', 'ohne-makler.net',
 ]);
 
 export function websiteUrl(value, base) {
@@ -32,7 +35,7 @@ export function websiteUrl(value, base) {
     if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.port ||
         !hostname.includes('.') || isIP(hostname) || /(?:^|\.)(?:google|sortlist|yelp)\.[a-z.]+$/.test(hostname)) return null;
     const labels = hostname.split('.');
-    if (labels.some((_, index) => ignoredDomains.has(labels.slice(index).join('.')))) return null;
+    if (directoryHost(hostname) || labels.some((_, index) => ignoredDomains.has(labels.slice(index).join('.')))) return null;
     url.hostname = hostname;
     url.hash = '';
     return url;
@@ -611,12 +614,15 @@ export function foreignDomain(url, country) {
 
 export async function findSiteContact(candidate, { read = readPage, classify = classifyLeadTerm, parse = parseContactPage, cache } = {}) {
   const reject = reason => { candidate.webOutcome = reason; return null; };
+  const excluded = url => !websiteUrl(url.href) || (candidate.type==='marketing' && /(?:^|\.)meetergo\.com$/.test(hostKey(url)));
+  if (excluded(candidate.url)) return reject('identity');
   if (foreignDomain(candidate.url, candidate.country)) return reject('country');
   const {locality,matches,postalMatches} = siteLocality(candidate);
   const robots = new Map();
   const load=url=>read(url,robots,candidate,cache);
   const start = await load(candidate.url);
   const home = new URL('/', start?.url ?? candidate.url);
+  if (excluded(home)) return reject('identity');
   const homepage = (start?.url ?? candidate.url).href === home.href ? start : await load(home);
   const pages = new Map();
   if (homepage?.body || homepage?.details) pages.set(homepage.url.href, homepage);
@@ -731,7 +737,9 @@ export async function findSiteContact(candidate, { read = readPage, classify = c
   }
   // A catalogue business (e.g. Overture Places for Zrobee) is already identified and placed:
   // only its published contact and the text of its own pages are needed.
+  if (/\b(?:inzertni (?:server|portal)|katalog (?:firem|nabidek)|branchenverzeichnis)\b/i.test(folded(identity)))return reject('identity');
   if (candidate.trustCatalog) {
+    candidate.offerText = services;
     candidate.siteText = services + '\n' + evidence;
     // An address on another domain counts only as a free mailbox, a related name, or from the business's contact page.
     const names = folded(`${candidate.title || ''} ${hostKey(home)}`).split(/[^a-z0-9]+/).filter(t => t.length >= 4);

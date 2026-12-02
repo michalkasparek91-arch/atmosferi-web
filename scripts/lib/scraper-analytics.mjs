@@ -1,3 +1,4 @@
+import {qualifiedSearch} from './lead-quality.mjs';
 import { overtureJob } from './de-agency-plan.mjs';
 import { leadKinds } from './business-lead-taxonomy.mjs';
 
@@ -44,7 +45,7 @@ export function scraperAnalytics(db,project,catalog,now=new Date()) {
     where r.at>=? and m.inserted is not null group by day`).all(since),null);
   const categories=new Map(catalog.categories.map(c=>[c.id,c.category]));
   const groups=db.prepare(`select r.service,p.name profile,json_extract(p.config,'$.engine') source,count(*) n
-    from scraper_results r join scraper_profiles p on p.id=r.profile group by r.service,p.id`).all();
+    from ${qualifiedSearch} r join scraper_profiles p on p.id=r.profile group by r.service,p.id`).all();
   return {days,breakdowns:{category:groupTotals(groups,r=>categories.get(r.service) ?? 'Mimo aktuální katalog'),
     source:groupTotals(groups,r=>({bing:'Bing',seznam:'Seznam'})[r.source] ?? r.source),
     profile:groupTotals(groups,r=>r.profile)}};

@@ -102,6 +102,7 @@ function initializePlan(db) {
     add.run('DE', 'marketing', overtureJob);
     writeSetting(db, 'scope_ready', true);
   });
+  db.exec('create index if not exists run_history_finished on run_history(finished,ags,term,engine,fetched,contacts)');
   scopedJobsView(db);
   const taxonomy = JSON.stringify(termsByKind);
   if (readSetting(db, 'taxonomy') !== taxonomy) changes(db, () => {

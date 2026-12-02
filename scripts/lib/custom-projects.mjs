@@ -1,3 +1,4 @@
+import {qualifiedSearch} from './lead-quality.mjs';
 // Projects created from the dashboard wizard ("+" next to Atmosferi/Zrobee). Each project collects
 // businesses of its chosen trades (obory) in its countries: Overture Places catalogue, e-mails from the
 // businesses' own websites, optional search engines, CSV, and an optional nightly import into the
@@ -194,7 +195,7 @@ export function ensureSearchProfiles(db, project, pdb) {
 }
 
 export function searchCounts(db, slug, country) {
-  return new Map(db.prepare(`select r.service, count(*) n, sum(r.email is not null) emails from scraper_results r join scraper_profiles p on p.id=r.profile
+  return new Map(db.prepare(`select r.service, count(*) n, sum(r.email is not null) emails from ${qualifiedSearch} r join scraper_profiles p on p.id=r.profile
     where json_extract(p.config,'$.project')=? and json_extract(p.config,'$.country')=? group by r.service`).all(slug, country).map(r => [r.service, r]));
 }
 
@@ -226,7 +227,7 @@ export function* projectCsv(db, pdb, project, country) {
       'Overture Places', r.email ? 'katalog' : r.web_source, r.admin_lead ? 'ano' : ''].map(csvCell).join(';') + '\r\n';
     if (buffer.length > 65536) { yield buffer; buffer = ''; }
   }
-  for (const r of db.prepare(`select r.* from scraper_results r join scraper_profiles p on p.id=r.profile
+  for (const r of db.prepare(`select r.* from ${qualifiedSearch} r join scraper_profiles p on p.id=r.profile
       where json_extract(p.config,'$.project')=? and json_extract(p.config,'$.country')=? order by r.service, r.company`).iterate(project.slug, country)) {
     buffer += [names.get(r.service), r.company, r.email, r.phone, r.website, r.city, '', '', country, 'Vyhledávání', r.evidence, '']
       .map(csvCell).join(';') + '\r\n';

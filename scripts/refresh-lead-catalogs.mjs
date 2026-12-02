@@ -67,29 +67,33 @@ export async function refreshZrobeeCatalog(db) {
   const status = read(db,'zrobee_overture_status');
   const lease = read(db,'zrobee_overture_lease');
   // A lease only holds while the worker that took it is alive (a dashboard restart kills it mid-load).
-  if (status?.retryAt > Date.now() || (lease?.until > Date.now() && alive(lease.pid))) return;
+  if (lease?.until > Date.now() && alive(lease.pid)) return;
+  const retries=read(db,'zrobee_overture_retries')||{};
+  if(status?.retryAt>Date.now())for(const c of status.countries||[])retries[c]??=status.retryAt;
   const release = await latestRelease(db);
-  const catalog = openZrobeeCatalog();
+  const catalog = openZrobeeCatalog(undefined,{reader:true,busy:2000});
   let due;
   try {
-    const loaded = new Map(catalog.prepare('select country,release from loads').all().map(r => [r.country,r.release]));
-    due = countries.filter(c => loaded.get(c) !== release);
+    const loaded = new Map((catalog.prepare("select 1 from sqlite_master where type='table' and name='loads'").get()?catalog.prepare('select country,release from loads').all():[]).map(r => [r.country,r.release]));
+    due = countries.filter(c => loaded.get(c) !== release && !(retries[c]>Date.now()));
   } finally { catalog.close(); }
   if (!due.length) return;
   // One country at a time, Austria first: a small market is usable within minutes, not after Germany.
   due.sort((a, b) => (a === 'AT' ? -1 : b === 'AT' ? 1 : 0));
   try {
     for (const country of due) {
-      save(db,'zrobee_overture_lease',{until:Date.now()+2*3600000,countries:[country],pid:process.pid});
+      save(db,'zrobee_overture_lease',{until:Date.now()+8*3600000,countries:[country],pid:process.pid});
       save(db,'zrobee_overture_status',{status:'loading',countries:[country],release,at:Date.now()});
       try {
-        const {stdout} = await run(pythonCommand(),[zrobeeExporter,release,catalogFile,'--countries',country],{windowsHide:true,timeout:2*3600000,env:pythonEnv(),maxBuffer:1<<20});
+        const {stdout} = await run(pythonCommand(),[zrobeeExporter,release,catalogFile,'--countries',country],{windowsHide:true,timeout:8*3600000,env:pythonEnv(),maxBuffer:1<<20});
         save(db,'zrobee_overture_status',{status:'ready',countries:[country],release,at:Date.now(),result:stdout.trim().split('\n').at(-1)});
         console.log('Zrobee katalog:',stdout.trim());
       } catch (error) {
-        save(db,'zrobee_overture_status',{status:'error',countries:[country],release,at:Date.now(),retryAt:Date.now()+2*3600000,
+        retries[country]=Date.now()+30*60000;
+        save(db,'zrobee_overture_retries',retries);
+        save(db,'zrobee_overture_status',{status:'error',countries:[country],release,at:Date.now(),retryAt:retries[country],
           detail:String(error.stderr || error.message).trim().split('\n').at(-1).slice(0,240)});
-        throw error;
+        console.warn('Katalog '+country+': '+String(error.stderr||error.message).trim().split('\n').at(-1).slice(0,240));
       }
     }
   } finally { db.prepare('delete from settings where key=?').run('zrobee_overture_lease'); }

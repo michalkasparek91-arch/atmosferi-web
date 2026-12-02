@@ -1,3 +1,4 @@
+import {qualifiedPlaces,qualifiedTrade,confirmedTrade,needsTradeEvidence,ambiguousCategories} from './lead-quality.mjs';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
@@ -47,7 +48,7 @@ function setupCatalog(db, busy = 5000) {
     create index if not exists places_queue on places(web_status, country);
     create index if not exists places_website on places(website);
     create table if not exists loads(country text primary key, release text, rows integer, loaded_at integer);
-    update places set web_status=null where web_status='running';`);
+`);
   initAdminMirror(db);
   initImport(db);
 }
@@ -78,22 +79,38 @@ async function write(db, apply) {
 const socialHost = /(?:^|\.)(?:facebook|instagram|youtube|youtu|tiktok|linkedin|twitter|x|pinterest|google|goo|linktr|wa)\.(?:com|be|gl|ee|me)$/i;
 // Visit websites of catalogue businesses: published e-mail/phone and the services they list.
 // Businesses without an e-mail go first; no database access while pages load.
+const nextCountry=new WeakMap();
 export async function enrichCatalogBatch(db, { countries, categories, limit = 6, crawl = findSiteContact, timeout = 120000 } = {}) {
   if (!countries.length) return 0;
-  const slots = countries.map(() => '?').join(',');
-  const rows = await write(db, () => {
+  const offset=(nextCountry.get(db)||0)%countries.length;
+  const ordered=[...countries.slice(offset),...countries.slice(0,offset)];
+  nextCountry.set(db,offset+1);
+  const claimedAt=Date.now();
+  const candidates = (() => {
     // Countries take turns, so a small market is not stuck behind Germany's hundreds of thousands of sites.
     const next = db.prepare(`select * from places where web_status is null and website is not null and country=?
       order by (email is null) desc, confidence desc limit ?`);
-    const lists = countries.map(country => next.all(country, limit));
+    // Spend one slot per batch on older ambiguous records which predate the evidence check.
+    const recheck=db.prepare(`select * from places where country=? and category in (${ambiguousCategories})
+      and web_services is null and web_status in ('email','phoneOnly','noContact') and website is not null and not coalesce(${qualifiedTrade},0) limit 1`);
+    const abandoned=db.prepare("select * from places where country=? and web_status='running' and (checked_at is null or checked_at<?) limit 1");
     const picked = [];
+    for(const country of ordered){
+      const legacy=abandoned.get(country,claimedAt-Math.max(timeout*2,600000)) || recheck.get(country);
+      if(legacy){picked.push(legacy);break;}
+    }
+    const lists=ordered.map(country=>next.all(country,limit));
     for (let i = 0; picked.length < limit && lists.some(list => list[i]); i++) for (const list of lists) if (list[i] && picked.length < limit) picked.push(list[i]);
-    const claim = db.prepare("update places set web_status='running' where place_id=?");
-    for (const row of picked) claim.run(row.place_id);
     return picked;
+  })();
+  if(!candidates.length)return 0;
+  const rows=await write(db,()=>{
+    const claim=db.prepare("update places set web_status='running',checked_at=? where place_id=? and web_status is ? and checked_at is ?");
+    return candidates.filter(r=>claim.run(claimedAt,r.place_id,r.web_status,r.checked_at).changes);
   });
   if (!rows.length) return 0;
   const match = serviceMatcher(categories);
+  const byId=new Map(categories.map(c=>[c.id,c]));
   const results = await Promise.all(rows.map(async row => {
     let url;
     try { url = new URL(/^https?:\/\//i.test(row.website) ? row.website : 'https://' + row.website); }
@@ -107,18 +124,24 @@ export async function enrichCatalogBatch(db, { countries, categories, limit = 6,
       const lead = await Promise.race([crawl(site, { classify: () => ({ term: '' }) }),
         new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), timeout); })]);
       const services = match(site.siteText || '').filter(id => id !== row.service);
+      if(confirmedTrade(row,site.offerText,byId.get(row.service)))services.push(row.service);
       return [row, site.webOutcome || (lead?.email ? 'email' : lead ? 'phoneOnly' : 'noContact'), lead, services];
     } catch (error) {
       return [row, error.message === 'timeout' ? 'timeout' : 'error', null];
     } finally { clearTimeout(timer); }
   }));
   await write(db, () => {
-    const save = db.prepare(`update places set web_status=?, web_email=?, web_phone=?, web_services=?, web_source=?, checked_at=? where place_id=?`);
+    const save = db.prepare(`update places set web_status=?, web_email=?, web_phone=?, web_services=?, web_source=?, checked_at=? where place_id=? and web_status='running' and checked_at=? and website is ? and service=?`);
     // Branches of one chain share a website: one visit answers for all of them.
     const same = db.prepare(`update places set web_status=?, web_email=?, web_phone=?, web_source=?, checked_at=? where website=? and web_status is null and place_id<>?`);
     for (const [row, status, lead, services] of results) {
-      save.run(status, lead?.email?.value ?? null, lead?.phone?.value ?? null, services?.length ? JSON.stringify(services) : null,
-        lead?.email?.source || lead?.phone?.source || null, Date.now(), row.place_id);
+      const previous=row.web_status!==null && status!=='identity';
+      const email=lead?.email?.value || (previous?row.web_email:null);
+      const phone=lead?.phone?.value || (previous?row.web_phone:null);
+      const source=lead?.email?.source || (email?row.web_source:lead?.phone?.source) || (previous?row.web_source:null);
+      const tags=services && (services.length || previous || needsTradeEvidence(row))?JSON.stringify(services):previous?row.web_services:null;
+      const saved=save.run(status,email,phone,tags,source,Date.now(),row.place_id,claimedAt,row.website,row.service);
+      if(!saved.changes)continue;
       same.run(status, lead?.email?.value ?? null, lead?.phone?.value ?? null, lead?.email?.source || lead?.phone?.source || null, Date.now(), row.website, row.place_id);
     }
   });
@@ -132,10 +155,10 @@ export function catalogCoverage(db, country, categories, searchCounts = new Map(
   const anchors = new Map(db.prepare(`select service, count(*) places, sum(coalesce(email, web_email) is not null) emails,
       sum(admin_lead is null) newPlaces, sum(admin_lead is null and coalesce(email, web_email) is not null) newEmails,
       sum(phone is not null or web_phone is not null) phones, sum(website is not null) websites, sum(web_email is not null and email is null) webEmails,
-      sum(web_status is not null and web_status<>'running') checked from places where country=? group by service`).all(country)
+      sum(web_status is not null and web_status<>'running') checked from ${qualifiedPlaces} where country=? group by service`).all(country)
     .map(r => [r.service, r]));
-  const fromWeb = new Map(db.prepare(`select j.value service, count(*) n from places p, json_each(p.web_services) j
-      where p.country=? and p.web_services is not null and p.admin_lead is null group by j.value`).all(country).map(r => [r.service, r.n]));
+  const fromWeb = new Map(db.prepare(`select j.value service, count(*) n from ${qualifiedPlaces} p, json_each(p.web_services) j
+      where p.country=? and j.value<>p.service and p.web_services is not null and p.admin_lead is null group by j.value`).all(country).map(r => [r.service, r.n]));
   const zero = { firms: 0, emails: 0, marketing: 0 };
   const groups = new Map();
   for (const c of categories) {
@@ -168,7 +191,7 @@ export function catalogPlaces(db, { country, service, services, query, limit = 3
   if (service) { filters.push(`(service=? or exists (select 1 from json_each(places.web_services) where value=?))`); params.push(service, service); }
   else if (services?.length) { filters.push(`service in (${services.map(() => '?').join(',')})`); params.push(...services); }
   if (query) { filters.push('(name like ? or email like ? or web_email like ? or website like ? or city like ?)'); params.push(...Array(5).fill('%' + query.replace(/[%_]/g, '') + '%')); }
-  return db.prepare(`select * from places where ${filters.join(' and ')} order by (coalesce(email, web_email) is not null) desc, confidence desc limit ?`)
+  return db.prepare(`select * from ${qualifiedPlaces} as places where ${filters.join(' and ')} order by (coalesce(email, web_email) is not null) desc, confidence desc limit ?`)
     .all(...params, Math.min(1000, limit));
 }
 
@@ -177,16 +200,16 @@ export function* catalogCsv(db, country, categories, { group } = {}) {
   const byId = new Map(categories.map(c => [c.id, c]));
   const ids = group ? categories.filter(c => c.category === group).map(c => c.id) : null;
   yield '﻿' + ['ID podkategorie', 'Kategorie', 'Podkategorie', 'Další podkategorie z webu', 'Firma', 'E-mail', 'Telefon', 'Web', 'Město', 'PSČ',
-    'Adresa', 'Země', 'Zdroj', 'Zdroj e-mailu', 'Spolehlivost katalogu'].map(csvCell).join(';') + '\r\n';
+    'Adresa', 'Země', 'Zdroj', 'Zdroj e-mailu', 'Spolehlivost katalogu','Kontrola kontaktu'].map(csvCell).join(';') + '\r\n';
   const filter = ids ? ` and service in (${ids.map(() => '?').join(',')})` : '';
-  const rows = db.prepare(`select * from places where country=? and (coalesce(email, web_email) is not null or phone is not null or web_phone is not null)${filter}
+  const rows = db.prepare(`select * from ${qualifiedPlaces} where country=? and (coalesce(email, web_email) is not null or phone is not null or web_phone is not null)${filter}
     order by service, name`).iterate(country, ...(ids || []));
   let buffer = '';
   for (const r of rows) {
     const c = byId.get(r.service);
-    const extra = r.web_services ? JSON.parse(r.web_services).map(id => byId.get(id)?.name).filter(Boolean).join(', ') : '';
+    const extra = r.web_services ? JSON.parse(r.web_services).filter(id=>id!==r.service).map(id => byId.get(id)?.name).filter(Boolean).join(', ') : '';
     buffer += [r.service, c?.category, c?.name, extra, r.name, r.email || r.web_email, r.phone || r.web_phone, r.website, r.city, r.postcode,
-      r.street, r.country, 'Overture Places (' + (r.datasets || '') + ')', r.email ? 'katalog' : r.web_source, r.confidence].map(csvCell).join(';') + '\r\n';
+      r.street, r.country, 'Overture Places (' + (r.datasets || '') + ')', r.email ? 'katalog' : r.web_source, r.confidence,''].map(csvCell).join(';') + '\r\n';
     if (buffer.length > 65536) { yield buffer; buffer = ''; }
   }
   if (buffer) yield buffer;

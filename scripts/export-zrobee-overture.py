@@ -4,7 +4,9 @@ Each place keeps the Zrobee subcategory of its business type (zrobee-overture-ma
 done later by the dashboard (web_* columns) survive a refresh. Requires DuckDB with httpfs.
 """
 
+from contextlib import closing
 import argparse
+import hashlib
 from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
@@ -12,6 +14,8 @@ import re
 import sqlite3
 from urllib.parse import urljoin
 from urllib.request import urlopen
+from urllib.error import HTTPError
+from time import sleep
 
 import duckdb
 
@@ -31,8 +35,14 @@ create table if not exists loads(country text primary key, release text, rows in
 
 
 def get_json(url):
-    with urlopen(url, timeout=45) as response:
-        return json.load(response)
+    for attempt in range(4):
+        try:
+            with urlopen(url, timeout=45) as response:
+                return json.load(response)
+        except OSError as error:
+            if attempt == 3 or (isinstance(error, HTTPError) and error.code not in (408, 429, 500, 502, 503, 504)):
+                raise
+            sleep(2 ** attempt)
 
 
 def partitions(release, countries):
@@ -53,6 +63,20 @@ def partitions(release, countries):
 def load(release, database, countries, mapping, min_confidence, source=None):
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}\.\d+", release):
         raise ValueError("Expected YYYY-MM-DD.N release")
+    source_key = [(str(p), Path(p).stat().st_mtime_ns) for p in source] if source else None
+    fingerprint = hashlib.sha256(json.dumps([2, release, countries, mapping, min_confidence, source_key,
+        [MIN_CONFIDENCE.get(c) for c in countries], [BOUNDS[c] for c in countries]], sort_keys=True).encode()).hexdigest()
+    staging = Path(str(database) + ".load-" + "-".join(countries) + ".sqlite")
+    if staging.exists():
+        with closing(sqlite3.connect(staging)) as previous:
+            has_meta = previous.execute("select 1 from sqlite_master where name='completed_download'").fetchone()
+            saved = previous.execute("select counts,last from completed_download where fingerprint=?", (fingerprint,)).fetchone() if has_meta else None
+        if saved:
+            counts = json.loads(saved[0])
+            merge(database, staging, countries, release, counts, saved[1])
+            staging.unlink(missing_ok=True)
+            print(json.dumps({"release": release, "rows": counts, "resumed": True}), flush=True)
+            return
     files = source or partitions(release, countries)
     xmin = min(BOUNDS[c][0] for c in countries); ymin = min(BOUNDS[c][1] for c in countries)
     xmax = max(BOUNDS[c][2] for c in countries); ymax = max(BOUNDS[c][3] for c in countries)
@@ -85,30 +109,30 @@ def load(release, database, countries, mapping, min_confidence, source=None):
         )
         select p.id, upper(p.a.country), m.service, p.category, p.name, p.emails[1], p.phones[1], p.websites[1],
                p.a.locality, p.a.postcode, p.a.freeform, cast(p.bbox.ymin as double), cast(p.bbox.xmin as double),
-               array_to_string(p.datasets, ', '), p.confidence
+               array_to_string(p.datasets, ', '), cast(p.confidence as double)
         from picked p join m on m.category = p.category
     """, [files, xmin, xmax, ymin, ymax, min_confidence])
     # 1) The new list goes into its own staging file: no other process waits for it.
-    staging = Path(str(database) + ".load-" + "-".join(countries) + ".sqlite")
-    staging.unlink(missing_ok=True)
-    stage = sqlite3.connect(staging, isolation_level=None)
-    stage.executescript("""pragma journal_mode=off; pragma synchronous=off;
-      create table found(place_id text primary key, country text, service text, category text, name text, email text, phone text,
-        website text, city text, postcode text, street text, lat real, lon real, datasets text, confidence real)""")
-    result = con.execute("select * from found")
-    stage.execute("begin")
-    while chunk := result.fetchmany(5000):
-        stage.executemany("insert or replace into found values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", chunk)
-    stage.execute("commit")
-    counts = {c: 0 for c in countries}
-    counts.update(dict(stage.execute("select country, count(*) from found group by country").fetchall()))
-    last = stage.execute("select coalesce(max(rowid), 0) from found").fetchone()[0]
-    stage.close()
+    building = staging.with_suffix(".building")
+    building.unlink(missing_ok=True)
+    with closing(sqlite3.connect(building, isolation_level=None)) as stage:
+        stage.executescript("""pragma journal_mode=off; pragma synchronous=off;
+          create table found(place_id text primary key, country text, service text, category text, name text, email text, phone text,
+            website text, city text, postcode text, street text, lat real, lon real, datasets text, confidence real)""")
+        result = con.execute("select * from found")
+        stage.execute("begin")
+        while chunk := result.fetchmany(5000):
+            stage.executemany("insert or replace into found values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", chunk)
+        stage.execute("commit")
+        counts = {c: 0 for c in countries}
+        counts.update(dict(stage.execute("select country, count(*) from found group by country").fetchall()))
+        last = stage.execute("select coalesce(max(rowid), 0) from found").fetchone()[0]
+        stage.execute("create table completed_download(fingerprint text, counts text, last integer)")
+        stage.execute("insert into completed_download values(?,?,?)", (fingerprint, json.dumps(counts), last))
     con.close()
-    try:
-        merge(database, staging, countries, release, counts, last)
-    finally:
-        staging.unlink(missing_ok=True)
+    building.replace(staging)
+    merge(database, staging, countries, release, counts, last)
+    staging.unlink(missing_ok=True)
     print(json.dumps({"release": release, "rows": counts}), flush=True)
 
 
@@ -118,40 +142,76 @@ def merge(database, staging, countries, release, counts, last, step=5000, pause=
     Unchanged places are not rewritten (a full rewrite of Germany grew the write-ahead log by gigabytes),
     and the lock is released after every few thousand rows so the dashboard keeps writing its web checks.
     """
+    with closing(sqlite3.connect(database, timeout=60, isolation_level=None)) as db:
+        merge_batches(db, staging, countries, release, counts, last, step, pause)
+
+
+def merge_batches(db, staging, countries, release, counts, last, step, pause):
     import time
-    db = sqlite3.connect(database, timeout=60, isolation_level=None)
     db.executescript("pragma journal_mode=WAL; pragma busy_timeout=60000;" + SCHEMA)
     db.execute("attach database ? as s", (str(staging),))
     columns = "country,service,category,name,email,phone,website,city,postcode,street,lat,lon,datasets,confidence"
     changed = " or ".join(f"places.{c} is not excluded.{c}" for c in columns.split(","))
+    source_changed = "excluded.website is not places.website or excluded.service is not places.service or excluded.category is not places.category"
+    clear_proof = ", ".join(f"{col}=case when {source_changed} then null else places.{col} end" for col in ("web_status", "web_services", "checked_at"))
     upsert = f"""insert into places(place_id,{columns},release,seen)
       select place_id,{columns},?,1 from s.found where rowid between ? and ? order by rowid
       on conflict(place_id) do update set country=excluded.country, service=excluded.service, category=excluded.category, name=excluded.name,
         email=excluded.email, phone=excluded.phone, city=excluded.city, postcode=excluded.postcode, street=excluded.street,
         lat=excluded.lat, lon=excluded.lon, datasets=excluded.datasets, confidence=excluded.confidence, release=excluded.release, seen=1,
-        web_status=case when excluded.website is not places.website then null else places.web_status end,
+        {clear_proof},
+        web_email=case when excluded.website is not places.website then null else places.web_email end,
+        web_phone=case when excluded.website is not places.website then null else places.web_phone end,
+        web_source=case when excluded.website is not places.website then null else places.web_source end,
         website=excluded.website
       where {changed}"""
-    for low in range(1, last + 1, step):
-        db.execute("begin immediate")
-        db.execute(upsert, (release, low, low + step - 1))
-        db.execute("commit")
-        time.sleep(pause)
-    # Places that left the catalogue are dropped, in the same small steps; their website checks go with them.
+    # Keep the writer lock short even when the shared disk is busy building indexes.
+    scope = ",".join(sorted(countries))
+    fingerprint = db.execute("select fingerprint from s.completed_download").fetchone()[0]
+    # A rebuilt stage can contain the same input in a different row order.
+    signature = f"{fingerprint}:{Path(staging).stat().st_mtime_ns}"
+    db.execute("""create table if not exists catalog_merge_progress(scope text primary key, signature text,
+        phase text, after_row integer, updated_at integer)""")
+    progress = db.execute("select phase,after_row from catalog_merge_progress where scope=? and signature=?",
+                          (scope, signature)).fetchone()
+
+    def batches(phase, top, apply):
+        if progress and phase == "merge" and progress[0] == "prune":
+            return
+        low = progress[1] + 1 if progress and progress[0] == phase else 1
+        size = min(250, step)
+        while low <= top:
+            high = min(top, low + size - 1)
+            db.execute("begin immediate")
+            started = time.monotonic()
+            try:
+                apply(low, high)
+                db.execute("insert or replace into catalog_merge_progress values(?,?,?,?,?)",
+                           (scope, signature, phase, high, int(time.time())))
+                db.execute("commit")
+            except Exception:
+                db.rollback()
+                raise
+            elapsed = time.monotonic() - started
+            low = high + 1
+            if elapsed > 0.5:
+                size = max(min(25, step), size // 2)
+            elif elapsed < 0.15:
+                size = min(step, size * 2)
+            time.sleep(pause)
+
+    batches("merge", last, lambda low, high: db.execute(upsert, (release, low, high)))
     marks = ",".join("?" * len(countries))
     top = db.execute("select coalesce(max(rowid), 0) from places").fetchone()[0]
-    for low in range(1, top + 1, step * 4):
-        db.execute("begin immediate")
-        db.execute(f"""delete from places where rowid between ? and ? and country in ({marks})
-          and not exists(select 1 from s.found f where f.place_id=places.place_id)""", (low, low + step * 4 - 1, *countries))
-        db.execute("commit")
-        time.sleep(pause)
+    prune = f"""delete from places where rowid between ? and ? and country in ({marks})
+        and not exists(select 1 from s.found f where f.place_id=places.place_id)"""
+    batches("prune", top, lambda low, high: db.execute(prune, (low, high, *countries)))
     db.execute("begin immediate")
     for country in countries:
         db.execute("insert or replace into loads values (?,?,?,strftime('%s','now')*1000)", (country, release, counts.get(country, 0)))
+    db.execute("delete from catalog_merge_progress where scope=? and signature=?", (scope, signature))
     db.execute("commit")
     db.execute("detach database s")
-    db.close()
 
 
 if __name__ == "__main__":

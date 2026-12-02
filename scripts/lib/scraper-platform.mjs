@@ -1,3 +1,4 @@
+import {qualifiedSearch,markSharedPhones} from './lead-quality.mjs';
 import {control,collectorStatus,currentMunicipality,readProjectSetting,scopeConfig} from './de-agency-plan.mjs';
 import {leadKinds} from './business-lead-taxonomy.mjs';
 import {markets} from './business-lead-markets.mjs';
@@ -145,7 +146,7 @@ function hourly(rows){
 function zrobeeView(db,settings,now,since,catalog){
   const names=new Map((catalog?.categories||[]).map(c=>[c.id,{name:c.name,category:c.category}]));
   const rows=db.prepare(`select p.id,p.name,p.config,p.enabled,p.message,t.service,t.term,t.pages,t.done,
-      (select count(*) from scraper_results r where r.profile=p.id and r.service=t.service) leads
+      (select count(*) from ${qualifiedSearch} r where r.profile=p.id and r.service=t.service) leads
     from scraper_profiles p left join scraper_tasks t on t.profile=p.id where json_extract(p.config,'$.project') is null order by p.id desc`).all();
   const traffic=db.prepare(`select r.profile,coalesce(json_extract(p.config,'$.engine'),'Původní zdroj') source,
       sum(case when c.reason!='foundEmail' then c.n else 0 end) checks,sum(case when c.reason in ('email','phoneOnly') then c.n else 0 end) contacts
@@ -186,7 +187,7 @@ function zrobeeView(db,settings,now,since,catalog){
     from scraper_runs r join scraper_profiles p on p.id=r.profile join scraper_web_counts c on c.run=r.id
     where r.at>=? and json_extract(p.config,'$.project') is null group by ago`).all(now,since));
   return {phase:!settings.on?'paused':active?'working':'idle',active,heartbeat:lastRun,countries,natives:list.filter(p=>p.native),pulse,
-    kpis:[['Záznamy v exportech',db.prepare("select count(*) n from scraper_results r join scraper_profiles p on p.id=r.profile where json_extract(p.config,'$.project') is null").get().n],['Prověřené weby',checks],['Nalezené kontakty',contacts],['Úspěšnost',checks?contacts/checks:null,'pct']],
+    kpiNote:'Hledání · posledních 24 h',kpis:[['Výsledky hledání celkem',db.prepare(`select count(*) n from ${qualifiedSearch} r join scraper_profiles p on p.id=r.profile where json_extract(p.config,'$.project') is null`).get().n],['Prověřené weby',checks],['Nalezené kontakty',contacts],['Úspěšnost',checks?contacts/checks:null,'pct']],
     sources:[...sources].sort((a,b)=>b[1]-a[1])};
 }
 
@@ -212,8 +213,10 @@ export function zrobeeLeads(db,{profile,service,query},catalog){
   const filters=['r.profile=?'],params=[profile];
   if(service){filters.push('r.service=?');params.push(service);}
   if(query){filters.push('(r.company like ? or r.email like ? or r.website like ? or r.city like ?)');params.push(...Array(4).fill('%'+query.replace(/[%_]/g,'')+'%'));}
-  return db.prepare(`select r.*,t.term from scraper_results r left join scraper_tasks t on t.profile=r.profile and t.service=r.service
+  const country=JSON.parse(db.prepare('select config from scraper_profiles where id=?').get(profile)?.config||'{}').country;
+  const shared=new Set(markSharedPhones(db.prepare(`select host,phone from ${qualifiedSearch} where profile=?`).all(profile),country).filter(r=>r.sharedPhone).map(r=>r.host+'|'+r.phone));
+  return db.prepare(`select r.*,t.term from ${qualifiedSearch} r left join scraper_tasks t on t.profile=r.profile and t.service=r.service
     where ${filters.join(' and ')} order by r.rowid desc limit 500`).all(...params).map(r=>({
     company:r.company,email:r.email,phone:r.phone,website:r.website,city:r.city,term:r.term,
-    specialty:names.get(r.service)?.name||'',kindName:names.get(r.service)?.category||'',status:'exported',emailSource:r.evidence}));
+    specialty:names.get(r.service)?.name||'',kindName:names.get(r.service)?.category||'',status:'exported',sharedPhone:shared.has(r.host+'|'+r.phone),emailSource:r.evidence}));
 }

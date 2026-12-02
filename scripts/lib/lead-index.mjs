@@ -59,6 +59,7 @@ let lastRefresh = 0, refreshing = null;
 export function refreshLeadIndex(db, workDir, { force = false } = {}) {
   if (refreshing) return refreshing;
   if (!force && Date.now() - lastRefresh < 30000) return Promise.resolve(0);
+  lastRefresh = Date.now(); // Back off after a busy writer even if the refresh fails.
   refreshing = (async () => {
     const folders = ['pending', 'imported'].map(name => join(workDir, name));
     const files = new Map(db.prepare('select batch, folder from lead_index_files').all().map(r => [r.batch, r.folder]));

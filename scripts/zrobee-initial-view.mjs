@@ -17,9 +17,9 @@ try {
   for(const country of state.view.countries)if(adminCountries.includes(country.code)){
     country.coverageStatus='loading';
     // The last coverage the panel computed (kept on disk), so the first view is not empty.
-    try{const saved=JSON.parse(readFileSync(join(workerData.workDir,'coverage-'+country.code+'.json'),'utf8'));if(saved?.totals)country.coverage=saved;}catch{/* not computed yet */}
+    try{const saved=JSON.parse(readFileSync(join(workerData.workDir,'coverage-v2-'+country.code+'.json'),'utf8'));if(saved?.totals)country.coverage=saved;}catch{/* not computed yet */}
   }
   state.preliminary=true;
-  parentPort.postMessage(JSON.stringify(addProjectTabs(db,state)));
+  parentPort.postMessage(JSON.stringify(addProjectTabs(db,state,workerData.projectWebBusy)));
 } finally {db.close();}
 

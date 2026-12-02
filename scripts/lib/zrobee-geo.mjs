@@ -1,3 +1,4 @@
+import {qualifiedTrade} from './lead-quality.mjs';
 // Where in a country the Zrobee contacts are: the country split into squares of roughly 25–35 km,
 // per square the businesses already in the admin and those downloaded but not yet in the admin.
 //
@@ -45,7 +46,7 @@ export function geoAggregate(db, country, categories, found = []) {
   };
   // Downloaded businesses not yet in the admin (one subcategory each), and every place as activity.
   const placeActivity = new Map();
-  for (const r of db.prepare(`select service, ${cell('lat', 'lon')} c, count(*) n, sum(admin_lead is null) d from places
+  for (const r of db.prepare(`select service, ${cell('lat', 'lon')} c, count(*) n, sum(case when admin_lead is null and ${qualifiedTrade} then 1 else 0 end) d from places
       where country=? and lat is not null and ${inside('lat', 'lon')} group by service, c`).iterate(country)) {
     placeActivity.set(r.c, (placeActivity.get(r.c) || 0) + r.n);
     if (!r.d) continue;

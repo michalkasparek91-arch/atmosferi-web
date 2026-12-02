@@ -1,3 +1,4 @@
+import {qualifiedSearch,markSharedPhones} from './lead-quality.mjs';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -129,7 +130,7 @@ function nativeStats(native) {
 export function libraryState(db) {
   const profiles=db.prepare(`select p.*,(select count(*) from scraper_tasks where profile=p.id) total,
     (select count(*) from scraper_tasks where profile=p.id and done=1) done,
-    (select count(*) from scraper_results where profile=p.id) results from scraper_profiles p where json_extract(p.config,'$.project') is null order by id desc`).all()
+    (select count(*) from ${qualifiedSearch} where profile=p.id) results from scraper_profiles p where json_extract(p.config,'$.project') is null order by id desc`).all()
     .map(p=>({...p,config:JSON.parse(p.config)}));
   const since=Date.now()-86400000;
   const outcomes=db.prepare('select reason as outcome,sum(n) n from scraper_web_counts c join scraper_runs r on r.id=c.run where r.at>=? group by reason').all(since);
@@ -362,7 +363,8 @@ export async function runMapPage(db,catalog,{scan=scanMap,crawl=findSiteContact,
     const seen=new Set(), results=[], counts={}, checks=[], candidates=[];
     const known=db.prepare('select 1 from scraper_seen where profile=? and service=? and host=?');
     for(const card of found){
-      const site=card.website && websiteUrl(card.website);
+      const site=card.website && websiteUrl(/^https?:\/\//i.test(card.website)?card.website:'https://'+card.website);
+      if(card.website && !site)continue;
       const host=site?hostKey(site):card.phone?'tel:'+card.phone.replace(/\D/g,''):card.email?'mail:'+card.email.toLowerCase():null;
       if(!host || seen.has(host) || known.get(job.id,job.service,host)) continue;
       seen.add(host);
@@ -379,6 +381,7 @@ export async function runMapPage(db,catalog,{scan=scanMap,crawl=findSiteContact,
         checks.push({host:hostKey(candidate.url),term:job.term,city:cfg.city,outcome:reason,emailFound:candidate.webEmailFound,url:candidate.url.href,
           replay:{...replayInput(candidate,[]),profile:job.id,service:job.service},evidenceUrl:lead?.email?.source || lead?.phone?.source});
         counts[reason]=(counts[reason] || 0)+1;
+        if(candidate.webOutcome==='identity')continue;
         const phone=lead?.phone || (candidate.card.phone && {value:candidate.card.phone,source:'Bing Maps'});
         const email=lead?.email || (candidate.card.email && {value:candidate.card.email,source:'Bing Maps'});
         if(lead || phone || email) results.push({company:lead?.company || candidate.card.name,email,phone,website:lead?.website || candidate.url.origin,city:cfg.city,host:hostKey(candidate.url)});
@@ -420,8 +423,8 @@ export function profileCsv(db,id,catalog) {
   const profile=db.prepare('select config from scraper_profiles where id=?').get(id);
   if(!profile) fail('Profil nebyl nalezen.',404);
   const {country,engine}=JSON.parse(profile.config);
-  const rows=db.prepare('select r.*,t.term from scraper_results r join scraper_tasks t using(profile,service) where profile=? order by service,company').all(id);
-  return '\uFEFF'+[['ID podkategorie','Kategorie','Podkategorie','Firma','E-mail','Telefon','Web','Město','Země','Vyhledávač','Hledaný výraz','Zdroj kontaktu'],
-    ...rows.map(r=>[r.service,byId.get(r.service)?.category,byId.get(r.service)?.name,r.company,r.email,r.phone,r.website,r.city,country,engine,r.term,r.evidence])]
+  const rows=db.prepare(`select r.*,t.term from ${qualifiedSearch} r join scraper_tasks t using(profile,service) where profile=? order by service,company`).all(id);
+  return '\uFEFF'+[['ID podkategorie','Kategorie','Podkategorie','Firma','E-mail','Telefon','Web','Město','Země','Vyhledávač','Hledaný výraz','Zdroj kontaktu','Kontrola kontaktu'],
+    ...markSharedPhones(rows,country).map(r=>[r.service,byId.get(r.service)?.category,byId.get(r.service)?.name,r.company,r.email,r.phone,r.website,r.city,country,engine,r.term,r.evidence,r.sharedPhone?'Sdílený telefon – ověřit firmu':''])]
     .map(row=>row.map(csvCell).join(';')).join('\r\n');
 }

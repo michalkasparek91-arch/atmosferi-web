@@ -46,7 +46,15 @@ function renderHead(){
   } else if(view.custom) text=view.phase==='working'?'Sbírá':'Zapnuto · hotovo, hlídá nové';
   else text=view.active?'Sbírá · '+view.active+' '+(view.active===1?'profil':view.active<5?'profily':'profilů'):'Zapnuto · žádný aktivní profil';
   const status=$('status');status.replaceChildren(node('i',null,'dot '+(!info.on?'off':/^Sbírá/.test(text)?'on':/neodpovídá|selhala/.test(text)?'warn':'idle')),node('span',text));
-  $('kpis').replaceChildren(...view.kpis.map(([label,value,type])=>{
+  const metrics=[...view.kpis];
+  if(project==='Zrobee'){
+    const samples=view.countries.map(c=>c.coverage?.webDay).filter(s=>s && Date.now()-s.at<15*60000);
+    if(samples.length){
+      const complete=samples.length===view.countries.length;
+      metrics.push([complete?'Prověřené záznamy katalogu · 24 h':'Prověřené záznamy katalogu · část zemí',samples.reduce((n,s)=>n+s.records,0)]);
+    }
+  }
+  $('kpis').replaceChildren(...metrics.map(([label,value,type])=>{
     const e=node('div',null,'kpi');e.append(node('b',type==='pct'?(value==null?'—':pct(value)):fmt(value)),node('span',label));return e;}),...(view.pulse?[pulseChart(view.pulse)]:[]),node('span',view.kpiNote||'24 h','kpi-note'));
   const rc=info.recheck;
   $('recheck').hidden=!rc?.total;
@@ -350,6 +358,7 @@ function importBar(c,im=c.coverage?.import,endpoint='/api/zrobee/import',title='
   else if(im.busy)parts.push('právě nahrává…');
   else parts.push(s.on?'každou noc po '+s.hour+':00, nejvýš '+fmt(s.cap)+' firem':'vypnuto');
   parts.push(fmt(im.pending)+' firem s e-mailem čeká');
+  if(im.sharedPhones)parts.push(fmt(im.sharedPhones)+' sdílených čísel k ověření');
   if(im.inserted||im.merged)parts.push('celkem '+fmt(im.inserted)+' nových, '+fmt(im.merged)+' doplněných');
   text.append(node('span',parts.join(' · '),'muted'));
   if(last){
@@ -598,7 +607,7 @@ function loadingView() {
   $('power').disabled=true;$('editCountries').disabled=true;
   $('updated').textContent='Načítám přehled…';
   let cached;
-  try {cached=JSON.parse(sessionStorage.getItem('overview:'+project));}catch{}
+  try {cached=JSON.parse(sessionStorage.getItem('overview-v2:'+project));}catch{}
   if(cached?.project===project && cached.view && cached.projects?.[project]){
     data=cached;
     render();
@@ -628,7 +637,7 @@ async function refresh(force=false){
     $('updated').textContent=(old?'Poslední data · ':'')+new Date(data.at).toLocaleTimeString('cs-CZ',{hour:'2-digit',minute:'2-digit'});
     $('pulse').className=old?'pulse':'pulse ok';$('error').hidden=true;
     $('power').disabled=saving || Boolean(data.preliminary);$('editCountries').disabled=Boolean(data.preliminary);
-    if(['Zrobee','Atmosferi'].includes(project))try{sessionStorage.setItem('overview:'+project,JSON.stringify(payload));}catch{}
+    if(['Zrobee','Atmosferi'].includes(project))try{sessionStorage.setItem('overview-v2:'+project,JSON.stringify(payload));}catch{}
     if(data.preliminary || old || data.view.countries.some(c=>!c.coverage && c.coverageStatus==='loading'))
       retryTimer=setTimeout(()=>{if(!document.hidden)void refresh();},5000);
   }catch(e){
@@ -770,6 +779,7 @@ function leadRow(l){
   const kind=l.kindName||(l.kind==='marketing'?'Marketingová agentura':l.kind==='architect'?'Architektonické studio':l.kind==='developer'?'Realitní developer':'');
   if(kind)cat.append(node('span',kind,'small'));
   for(const s of (l.specialty||'').split(/,\s*/).filter(Boolean))cat.append(node('span',s,'chip'));
+  if(l.sharedPhone)cat.append(node('span','sdílený telefon','chip warn'));
   if(l.review)cat.append(node('span','k ověření','chip warn'));
   for(const x of (l.extra||[]).slice(0,6))cat.append(node('span',x,'chip web'));
   const [label,tone]=statusText[l.status]||[l.status,'muted'];

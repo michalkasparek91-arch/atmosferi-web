@@ -1,4 +1,5 @@
-import { authHeaders } from './zrobee-admin.mjs';
+import {qualifiedPlaces,dialKey} from './lead-quality.mjs';
+import { authHeaders,hostKey } from './zrobee-admin.mjs';
 // Nightly import of catalogue businesses with an e-mail into the Zrobee admin (Austria).
 // Server side: public.commit_katalog_firem(země, řádky) (zrobee migrace 20261201030000; Rakousko i přes starší commit_katalog_firem_at). Acquisition is
 // switched on there by the admin's own trigger for public sources.
@@ -30,17 +31,36 @@ export function setImportSettings(db, patch) {
   return next;
 }
 
-const candidateSql = `from places p left join admin_leads a on a.lead_id=p.admin_lead left join imports i on i.place_id=p.place_id
-  where p.country=? and coalesce(p.email, p.web_email) is not null and (p.admin_lead is null or a.email is null)
+// Check cross-domain telephone reuse once per country, outside the write transaction.
+const phoneAudit=new WeakMap();
+function sharedPhones(db,country,refresh=false){
+  let countries=phoneAudit.get(db);
+  if(!countries){countries=new Map();phoneAudit.set(db,countries);db.function('zrobee_phone_key',dialKey);}
+  const cached=countries.get(country);
+  if(!refresh && cached && Date.now()-cached.at<300000)return cached.json;
+  const owners=new Map(),shared=new Set();
+  for(const row of db.prepare("select coalesce(nullif(phone,''),web_phone) phone,website from places where country=? and website is not null and (phone is not null or web_phone is not null)").iterate(country)){
+    const key=dialKey(row.phone,country),host=hostKey(row.website);
+    if(!key || !host)continue;
+    if(owners.has(key) && owners.get(key)!==host)shared.add(key);
+    else owners.set(key,host);
+  }
+  const json=JSON.stringify([...shared]);countries.set(country,{at:Date.now(),json,count:shared.size});return json;
+}
+
+const candidateSql = `from ${qualifiedPlaces} p left join admin_leads a on a.lead_id=p.admin_lead left join imports i on i.place_id=p.place_id
+  where p.country=? and (coalesce(p.phone,p.web_phone,'')='' or zrobee_phone_key(coalesce(nullif(p.phone,''),p.web_phone),p.country) not in (select value from json_each(?))) and coalesce(p.email, p.web_email) is not null and (p.admin_lead is null or a.email is null)
     and (i.place_id is null or (i.status='failed' and i.at<?) or (i.status='skipped' and i.email is not coalesce(p.email, p.web_email)))`;
 
 // Businesses the admin does not have yet, then admin contacts that only lack the e-mail we found.
 export function importCandidates(db, country, limit, now = Date.now()) {
+  const disputed=sharedPhones(db,country);
   return db.prepare(`select p.* ${candidateSql} order by p.admin_lead is not null, p.email is null, p.confidence desc, p.place_id limit ?`)
-    .all(country, now - 20 * 3600000, limit);
+    .all(country, disputed, now - 20 * 3600000, limit);
 }
 export function pendingCount(db, country, now = Date.now()) {
-  return db.prepare(`select count(*) n ${candidateSql}`).get(country, now - 20 * 3600000).n;
+  const disputed=sharedPhones(db,country);
+  return db.prepare(`select count(*) n ${candidateSql}`).get(country, disputed, now - 20 * 3600000).n;
 }
 
 export function importRow(p) {
@@ -100,6 +120,7 @@ export async function runImport(db, country, connection, { trigger = 'night', ca
   const record = db.prepare(`insert into imports(place_id,country,at,status,lead_id,email,detail) values(?,?,?,?,?,?,?)
     on conflict(place_id) do update set at=excluded.at,status=excluded.status,lead_id=coalesce(excluded.lead_id,imports.lead_id),email=excluded.email,detail=excluded.detail`);
   try {
+    sharedPhones(db,country,true);
     while (totals.sent < cap) {
       const places = importCandidates(db, country, Math.min(batch, cap - totals.sent), now());
       if (!places.length) break;
@@ -135,6 +156,6 @@ export function importState(db, country, connected) {
   const done = db.prepare(`select sum(status='inserted') inserted, sum(status='merged') merged from imports where country=?`).get(country);
   let reasons = {};
   try { reasons = JSON.parse(run?.reasons || '{}'); } catch { /* none */ }
-  return { settings, connected, pending: pendingCount(db, country), inserted: done.inserted || 0, merged: done.merged || 0,
+  return { settings, connected, pending: pendingCount(db, country), sharedPhones:phoneAudit.get(db)?.get(country)?.count||0, inserted: done.inserted || 0, merged: done.merged || 0,
     last: run && { ...run, reasons } };
 }

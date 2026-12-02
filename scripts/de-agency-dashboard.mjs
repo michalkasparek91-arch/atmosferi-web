@@ -1,3 +1,4 @@
+import {qualifiedSearch} from './lib/lead-quality.mjs';
 import {projectOption,projectPhase,addProjectTabs} from './lib/dashboard-project-tabs.mjs';
 import {Worker} from 'node:worker_threads';
 import {once} from 'node:events';
@@ -20,7 +21,7 @@ import {mapCardsCsv,atmosferiCountryCsv,zrobeeSearchCsvRows} from './lib/country
 import {openZrobeeCatalog,enrichCatalogBatch,catalogCoverage,catalogPlaces,catalogCsv,gapServices,catalogCountries,adminCountries} from './lib/zrobee-catalog.mjs';
 import {createGapProfiles,createPlanProfiles,zrobeeRepo,largestCities,runMapPage} from './lib/zrobee-scrapers.mjs';
 import {startFreezeWatch} from './lib/freeze-watch.mjs';
-import {adminConfigured,resolveAdminConnection,keyFromCli,storeAdminKey,syncAdmin,syncAdminAll,markPlacesInAdmin,adminCoverage,adminProgress} from './lib/zrobee-admin.mjs';
+import {adminConfigured,resolveAdminConnection,keyFromCli,storeAdminKey,syncAdmin,syncAdminAll,markPlacesInAdmin,adminCoverage} from './lib/zrobee-admin.mjs';
 import {importCountries,importDue,runImport,importState,setImportSettings} from './lib/zrobee-import.mjs';
 import {readProjectSetting} from './lib/de-agency-plan.mjs';
 import {feedBingMaps} from './lib/catalog-sources.mjs';
@@ -194,6 +195,15 @@ function readView(op,args,fallback){
   readShared.set(key,job);
   return job;
 }
+let progressSnapshot=null,progressRead=null,progressAt=0;
+function cachedAdminProgress(){
+  if(!progressRead && Date.now()-progressAt>10000){
+    progressRead=inCatalogWorker('adminProgress').then(value=>{progressSnapshot=value;})
+      .catch(error=>console.warn('Průběh synchronizace:',error.message))
+      .finally(()=>{progressAt=Date.now();progressRead=null;});
+  }
+  return progressSnapshot;
+}
 const coverageCache=new Map();
 let coverageWorker,coverageId=0;
 function prepareCatalogIndexes() {
@@ -201,7 +211,7 @@ function prepareCatalogIndexes() {
   const worker=new Worker(new URL('./zrobee-coverage-worker.mjs',import.meta.url),{workerData:{indexes:true}});
   worker.on('error',error=>{
     console.error('Indexy pro přehled Zrobee:',error.message);
-    if([5,6].includes(error.errcode))setTimeout(prepareCatalogIndexes,60000).unref();
+    if([5,6].includes(error.errcode & 255))setTimeout(prepareCatalogIndexes,60000).unref();
   });
 }
 function expireCoverage(country) {
@@ -234,7 +244,7 @@ function readCoverage(country) {
 }
 // The last computed coverage of each country is kept on disk: after a restart the panel shows it at once
 // (and quietly recomputes) instead of "Počítám pokrytí země…" for every country.
-const coverageFile=country=>join(workDir,'coverage-'+country+'.json');
+const coverageFile=country=>join(workDir,'coverage-v2-'+country+'.json');
 function rememberedCoverage(country){
   try{const saved=JSON.parse(readFileSync(coverageFile(country),'utf8'));return saved?.totals?saved:null;}catch{return null;}
 }
@@ -275,7 +285,7 @@ function projectDb(p){if(!projectDbs.has(p.slug))projectDbs.set(p.slug,openProje
 function projectProfiles(slug,country,p){
   const names=new Map(p.obory.map(o=>[o.id,o.name]));
   const rows=db.prepare(`select s.id,s.name,s.config,s.enabled,s.message,t.service,t.term,t.pages,t.done,
-      (select count(*) from scraper_results r where r.profile=s.id and r.service=t.service) leads
+      (select count(*) from ${qualifiedSearch} r where r.profile=s.id and r.service=t.service) leads
     from scraper_profiles s left join scraper_tasks t on t.profile=s.id where json_extract(s.config,'$.project')=? and json_extract(s.config,'$.country')=? order by s.id`).all(slug,country);
   const out=new Map();
   for(const r of rows){
@@ -341,7 +351,7 @@ function startWork(){
     if(m.beat){lastWorkBeat=Date.now();return;}
     if(m.log)console.log(m.log);
     if(m.error)console.error(m.error);
-    if(m.state){if('nextPageBusy' in m.state)nextPageBusy=m.state.nextPageBusy;if('projectWebBusy' in m.state)projectWebBusy=m.state.projectWebBusy;}
+    if(m.state){if('nextPageBusy' in m.state)nextPageBusy=m.state.nextPageBusy;if('projectWebBusy' in m.state){projectWebBusy=m.state.projectWebBusy;gateway.postMessage({projectWebBusy});}}
   });
   if(indexWaiting){const options=indexWaiting;indexWaiting=null;void indexLeads(options);}
   workWorker.on('error',error=>console.error('Sběr (vlákno):',error.message));
@@ -439,15 +449,14 @@ const server = createServer(async (req, res) => {
             if(c.state==='empty'&&(c.catalogStatus?.status==='loading'||c.coverage?.totals.places||c.coverage?.admin.firms))c.state=c.catalogStatus?.status==='loading'?'run':'queue';
           }
           // One connection for the whole project: shown next to the project's settings, not under each country.
-          let sync=[];
-          try{sync=zrobeeDb.prepare("select country,at,status,detail from admin_sync where country<>'*' order by at desc").all();}catch{/* table appears with the first sync */}
-          state.view.admin={connected:adminConfigured(zrobeeRepo),sync,progress:adminProgress(zrobeeDb)};
+          const progress=cachedAdminProgress();
+          state.view.admin={connected:adminConfigured(zrobeeRepo),sync:progress?.countries||[],progress};
         }
         return json(addProjectTabs(db,state,projectWebBusy));
       }
       // The admin pairing progress alone: polled every few seconds while the panel's copy of the admin fills.
       if(url.pathname==='/api/zrobee/admin-progress'){
-        return json({connected:adminConfigured(zrobeeRepo),progress:adminProgress(zrobeeDb)});
+        return json({connected:adminConfigured(zrobeeRepo),progress:cachedAdminProgress()});
       }
       // Health of the panel itself: freezes, threads, the catalogue's write-ahead log, queues, recent problems.
       if(url.pathname==='/api/health/detail'){
@@ -837,7 +846,7 @@ async function adminTick(){
     const result=await inCatalogWorker('syncAll',{repo:zrobeeRepo,countries});
     if(result.error)console.error('Admin Zrobee:',result.error);
     // A country still being read for the first time (e.g. just switched on): continue in a minute, page by page.
-    if(result.pending)setTimeout(()=>void adminTick(),60000).unref();
+    if(result.pending || result.error)setTimeout(()=>void adminTick(),60000).unref();
     for(const country of countries){
       const linked=result.linked?.[country];
       if(linked!=null){
@@ -930,11 +939,17 @@ async function importTick(country,trigger='night'){
 }
 setInterval(()=>{
   const {zrobee}=projectSettings(db,zrobeeCountries());
-  if(!zrobee.on)return;
+  if(!zrobee.on || importBusy || adminBusy)return;
+  let waiting=false;
   for(const country of importCountries){
-    let due=false;try{due=importDue(zrobeeDb,country);}catch{/* catalogue busy: next round in 5 minutes */}
-    if(zrobee.countries.includes(country)&&due){void importTick(country).catch(error=>console.error('Import do adminu:',error.message));break;}
+    if(!zrobee.countries.includes(country))continue;
+    try{
+      if(!importDue(zrobeeDb,country))continue;
+      if(importBlocked(country)){waiting=true;continue;}
+    }catch{continue;}
+    void importTick(country).catch(error=>console.error('Import do adminu:',error.message));return;
   }
+  if(waiting)void adminTick();
 },5*60000).unref();
 // Hourly is enough: the import refreshes the mirror right before it sends anything.
 setInterval(()=>void adminTick(),60*60000).unref();

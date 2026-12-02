@@ -35,7 +35,8 @@ export function adminProgress(db) {
   let rows = [];
   try {
     rows = db.prepare(`select s.country,s.status,s.at,s.total,coalesce(s.full_running,0) running,s.full_at,s.detail,
-        (select count(*) from admin_leads a where a.country=s.country and (coalesce(s.full_running,0)=0 or a.pass=s.pass)) read
+        case when s.full_running=1 then (select count(*) from admin_leads a where a.country=s.country and a.pass=s.pass)
+          else (select count(*) from admin_leads a where a.country=s.country) end read
       from admin_sync s where s.country<>'*' order by s.country`).all();
   } catch { /* the mirror appears with the first sync */ }
   const syncing = rows.filter(r => r.running || !r.full_at);
@@ -259,6 +260,7 @@ export async function syncAdminAll(db, countries, connection, { fetcher = fetch,
     cursorAt = oldest?.cursor_at || null; cursorId = oldest?.cursor_id || null;
   }
   const get = restClient(connection, fetcher);
+  let caughtUp=false;
   const passes = new Map(ready.map(c => [c, db.prepare('select pass from admin_sync where country=?').get(c)?.pass || 0]));
   let pages = 0;
   try {
@@ -293,36 +295,39 @@ export async function syncAdminAll(db, countries, connection, { fetcher = fetch,
             .run(cursorAt, cursorId, now, key);
         });
       }
-      if (page.length < pageSize) break;
+      if (page.length < pageSize) {caughtUp=true;break;}
     }
     await write(db, () => {
-      db.prepare(`insert into admin_sync(country,cursor_at,cursor_id,at,status,detail) values('*',?,?,?,'ready',?)
+      const status=caughtUp?'ready':'running';
+      db.prepare(`insert into admin_sync(country,cursor_at,cursor_id,at,status,detail) values('*',?,?,?,?,?)
         on conflict(country) do update set cursor_at=excluded.cursor_at,cursor_id=excluded.cursor_id,at=excluded.at,status=excluded.status,detail=excluded.detail`)
-        .run(cursorAt, cursorId, now, key);
+        .run(cursorAt, cursorId, now, status, key);
       // Each country shows when it was last brought up to date.
-      db.prepare(`update admin_sync set at=?,status='ready',detail=null where country in (${ready.map(() => '?').join(',')}) and coalesce(full_running,0)=0`).run(now, ...ready);
+      db.prepare(`update admin_sync set at=?,status=?,detail=null where country in (${ready.map(() => '?').join(',')}) and coalesce(full_running,0)=0`).run(now, status, ...ready);
     });
   } catch (error) {
     db.prepare(`update admin_sync set at=?,status='error',detail=? where country in (${ready.map(() => '?').join(',')})`).run(now, error.message.slice(0, 240), ...ready);
     throw error;
   }
   // Some country still waits for its first full read: the caller comes back soon instead of in an hour.
-  return { changed: [...changedCountries], pages, pending: ready.length < list.length };
+  return { changed: [...changedCountries], pages, pending: !caughtUp || ready.length < list.length };
 }
 
 // Link every catalogue business to the admin contact it already is (same e-mail, phone or website).
 export async function markPlacesInAdmin(db, country) {
-  const keys = new Map();
+  const keys = new Map(),phoneOwners=new Map();
   for (const a of db.prepare('select lead_id,email,phone,host from admin_leads where country=?').iterate(country)) {
     if (a.email) keys.set('e' + a.email, a.lead_id);
-    if (a.phone) keys.set('p' + a.phone, a.lead_id);
+    if (a.phone) phoneOwners.set(a.phone,phoneOwners.has(a.phone)?null:a);
     if (a.host) keys.set('h' + a.host, a.lead_id);
   }
   const updates = [];
   for (const p of db.prepare('select place_id,email,web_email,phone,web_phone,website,admin_lead from places where country=?').iterate(country)) {
     const host = hostKey(p.website);
-    const lead = keys.get('e' + emailKey(p.email)) || keys.get('e' + emailKey(p.web_email)) || keys.get('p' + phoneKey(p.phone))
-      || keys.get('p' + phoneKey(p.web_phone)) || (host && !sharedHosts.test(host) ? keys.get('h' + host) : null) || null;
+    const phone=phoneOwners.get(phoneKey(p.phone)) || phoneOwners.get(phoneKey(p.web_phone));
+    const matchingPhone=phone && (!host || !phone.host || host===phone.host) ? phone.lead_id : null;
+    const lead = keys.get('e' + emailKey(p.email)) || keys.get('e' + emailKey(p.web_email)) ||
+      (host && !sharedHosts.test(host) ? keys.get('h' + host) : null) || matchingPhone || null;
     if (lead !== p.admin_lead) updates.push([lead, p.place_id]);
   }
   for (let i = 0; i < updates.length; i += 2000) {

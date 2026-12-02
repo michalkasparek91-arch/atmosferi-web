@@ -9,16 +9,40 @@ const {port,assets}=workerData;
 const host='127.0.0.1:'+port;
 const territory=territoryCache(workerData.workDir);
 const mapBounds=JSON.parse(await readFile(new URL('./country-bounds.json',import.meta.url),'utf8')).bounds;
-let backend,preview,pendingPreview;
+let backend,preview,pendingPreview,projectWebBusy;
+// Keep a warm SQLite reader for the larger overview. Only one calculation per revision is in flight.
+let statsWorker,statsId=0;
+const statsCalls=new Map();
+function readAtmosferi(){
+  if(!statsWorker){
+    const worker=new Worker(new URL('./lib/read-worker.mjs',import.meta.url));
+    statsWorker=worker;
+    worker.on('message',({id,result,error})=>{
+      const call=statsCalls.get(id);if(!call)return;
+      statsCalls.delete(id);error?call.reject(Error(error)):call.resolve(result);
+    });
+    const close=error=>{
+      if(worker!==statsWorker)return;
+      statsWorker=null;for(const call of statsCalls.values())call.reject(error);statsCalls.clear();
+    };
+    worker.on('error',close);worker.on('exit',()=>close(Error('Čtení statistik bylo přerušeno.')));
+  }
+  return new Promise((resolve,reject)=>{
+    const id=++statsId;statsCalls.set(id,{resolve,reject});
+    statsWorker.postMessage({id,op:'atmosferiSnapshot',args:{projectWebBusy}});
+  });
+}
+function readLocalOverview(project){
+  return new Promise((resolve,reject)=>{
+    const worker=new Worker(new URL('./zrobee-initial-view.mjs',import.meta.url),{workerData:{project,projectWebBusy,workDir:workerData.workDir}});
+    worker.once('message',resolve);worker.once('error',reject);
+    worker.once('exit',()=>reject(Error('Čtení přehledu skončilo bez výsledku.')));
+  });
+}
 function initialZrobee(){
   if(preview && Date.now()-preview.at<15000)return Promise.resolve(preview);
   if(pendingPreview)return pendingPreview;
-  pendingPreview=new Promise((resolve,reject)=>{
-    const worker=new Worker(new URL('./zrobee-initial-view.mjs',import.meta.url),{workerData:{workDir:workerData.workDir}});
-    worker.once('message',body=>{preview={body,at:Date.now()};resolve(preview);});
-    worker.once('error',reject);
-    worker.once('exit',code=>{if(code)reject(Error('Přehled zatím není k dispozici.'));});
-  }).finally(()=>{pendingPreview=null;});
+  pendingPreview=readLocalOverview('Zrobee').then(body=>{preview={body,at:Date.now()};return preview;}).finally(()=>{pendingPreview=null;});
   return pendingPreview;
 }
 async function firstOverview(project) {
@@ -35,7 +59,7 @@ const snapshots=new Map(), refreshing=new Map();
 let revision=0;
 const persistent=new Set(['Atmosferi','Zrobee']);
 const savedAt=new Map();
-const file=project=>join(workerData.workDir,'overview-'+project+'.json');
+const file=project=>join(workerData.workDir,(project==='Zrobee'?'overview-v2-':'overview-')+project+'.json');
 async function remembered(project) {
   if(revision || snapshots.has(project) || !persistent.has(project))return snapshots.get(project);
   const version=revision;
@@ -52,7 +76,7 @@ async function remember(project,snapshot) {
   const path=file(project),tmp=path+'.'+process.pid+'.tmp';
   try{await writeFile(tmp,snapshot.body);await rename(tmp,path);}catch{/* Memory remains available. */}
 }
-parentPort.on('message',message=>{backend=message.port;});
+parentPort.on('message',message=>{if(message.port)backend=message.port;if('projectWebBusy' in message)projectWebBusy=message.projectWebBusy;});
 
 function json(res,status,body) {
   res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'}).end(JSON.stringify(body));
@@ -63,7 +87,7 @@ function overview(project) {
   if (active) return active;
   const version=revision;
   const promise=(async()=>{
-    const body=await new Promise((resolve,reject)=>{
+    const body=project==='Atmosferi'?await readAtmosferi():await new Promise((resolve,reject)=>{
       const upstream=request({hostname:'127.0.0.1',port:backend,path:'/api/platform?project='+encodeURIComponent(project),
         headers:{Host:host},signal:AbortSignal.timeout(60000)},reply=>{
         if(reply.statusCode!==200){reply.resume();reject(Error('Přehled zatím není dostupný.'));return;}
@@ -133,7 +157,7 @@ const server=createServer(async(req,res)=>{
       if(!/^[a-z0-9-]{1,60}$/i.test(project))return json(res,400,{error:'Neplatný projekt.'});
       const cached=url.searchParams.has('fresh') && backend?null:await remembered(project);
       if(!backend && !cached && project!=='Zrobee')return json(res,503,{error:'Spouští se sběrač.'});
-      if(backend && cached && Date.now()-cached.at>5000)void overview(project).catch(()=>{});
+      if(backend && cached && Date.now()-cached.at>(project==='Atmosferi'?30000:5000))void overview(project).catch(()=>{});
       const snapshot=cached || await (url.searchParams.has('fresh') && backend?overview(project):firstOverview(project));
       res.setHeader('Content-Type','application/json; charset=utf-8');
       res.end(snapshot.body);return;

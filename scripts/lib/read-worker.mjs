@@ -1,3 +1,4 @@
+import {addProjectTabs} from './dashboard-project-tabs.mjs';
 // The panel's heavy read-only views of plan.sqlite run here, on their own read-only connection:
 // the Atmosferi plan (municipalities × search terms), its history and the project overview. The main
 // thread keeps answering and writing meanwhile; the collector writing plan.sqlite never blocks a read.
@@ -16,6 +17,13 @@ const library = () => {
 };
 
 const ops = {
+  atmosferiSnapshot:({projectWebBusy})=>{
+    const d=open();
+    d.exec('begin');
+    try {
+      return JSON.stringify(addProjectTabs(d,platformState(d,undefined,{project:'Atmosferi'}),projectWebBusy));
+    }finally{d.exec('rollback');}
+  },
   plan: options => ({ ...snapshot(open(), options), states }),
   history: ({ before }) => history(open(), before),
   platform: ({ project, custom }) => platformState(open(), library()?.countries || zrobeeFallbackCountries,

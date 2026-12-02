@@ -14,7 +14,8 @@ export function initRecheck(db) {
   db.exec(`create table if not exists web_recheck(id integer primary key, project text not null, key text not null unique,
       host text not null, url text not null, input text not null, old_outcome text, status text not null default 'pending',
       outcome text, email text, city text, attempts integer not null default 0, queued integer, finished integer);
-    create index if not exists web_recheck_queue on web_recheck(project, status);`);
+    create index if not exists web_recheck_queue on web_recheck(project, status);
+    create index if not exists recheck_summary on web_recheck(project,status,outcome);`);
   // A dashboard restart interrupts running checks; they simply go back to the queue.
   if (db.prepare("select 1 from web_recheck where status='running' limit 1").get())
     db.exec("update web_recheck set status='pending' where status='running'");

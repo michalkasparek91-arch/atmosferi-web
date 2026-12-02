@@ -1,3 +1,4 @@
+import {qualifiedSearch} from './lead-quality.mjs';
 // Talking to the Zrobee admin also runs here: its timeouts must not fire just because the panel's main
 // thread was busy for a while (that is what made the key check and the sync fail with "aborted due to timeout").
 // Long writes to the Zrobee catalogue run here, in their own thread with their own connection, so the
@@ -9,7 +10,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { workDir } from './de-agency-plan.mjs';
 import { openZrobeeCatalog, catalogPlaces, catalogFile } from './zrobee-catalog.mjs';
-import { markPlacesInAdmin, resolveAdminConnection, storeAdminKey, syncAdminAll } from './zrobee-admin.mjs';
+import { adminProgress, markPlacesInAdmin, resolveAdminConnection, storeAdminKey, syncAdminAll } from './zrobee-admin.mjs';
 import { runImport, importCandidates, importRow } from './zrobee-import.mjs';
 import { geoAggregate, geoService, geoGapPlan } from './zrobee-geo.mjs';
 import { sendAlert } from './panel-alerts.mjs';
@@ -36,7 +37,7 @@ let plan;
 function searchFinds(country) {
   try {
     plan ??= new DatabaseSync(join(workDir, 'plan.sqlite'), { readOnly: true });
-    return plan.prepare(`select r.service, r.city, count(*) n from scraper_results r join scraper_profiles p on p.id=r.profile
+    return plan.prepare(`select r.service, r.city, count(*) n from ${qualifiedSearch} r join scraper_profiles p on p.id=r.profile
       where json_extract(p.config,'$.country')=? and json_extract(p.config,'$.project') is null and r.city is not null group by r.service, r.city`).all(country);
   } catch { return []; }
 }
@@ -51,6 +52,7 @@ function geo(country, categories, fresh) {
 const ops = {
   // Right after the panel starts: open the catalogue and set its schema up here, not on the panel's thread.
   ready() { open(); return true; },
+  adminProgress() { return adminProgress(open()); },
   // How many catalogue websites still wait for their first visit (panel health).
   queue() { return { websites: open().prepare('select count(*) n from places where web_status is null and website is not null').get().n }; },
   async alert({ repo, kind, predmet, text }) {
@@ -77,7 +79,8 @@ const ops = {
     let changed = [], pending = false, error = null;
     try { ({ changed, pending = false } = await syncAdminAll(d, countries, connection, { pause: 300 })); } catch (e) { error = e.message; }
     const linked = {};
-    for (const country of countries) linked[country] = await link(d, country, changed.includes(country));
+    const ready=d.prepare("select 1 from admin_sync where country=? and status='ready' and full_at is not null");
+    for (const country of countries)if(!error && ready.get(country))linked[country] = await link(d, country, changed.includes(country));
     return { connected: true, changed, linked, pending, error };
   },
   async import({ repo, country, trigger }) {
@@ -108,7 +111,7 @@ const ops = {
 
 // Writes and admin calls one at a time, in arrival order. Quick reads (a list of firms, the territory
 // map) do not queue behind a long admin sync: they run synchronously between its network waits.
-const immediate = new Set(['places', 'geo', 'geoService', 'importPreview']);
+const immediate = new Set(['adminProgress','places', 'geo', 'geoService', 'importPreview']);
 let chain = Promise.resolve();
 parentPort.on('message', ({ id, op, args }) => {
   if (immediate.has(op)) {

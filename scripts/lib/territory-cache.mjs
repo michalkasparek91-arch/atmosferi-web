@@ -6,7 +6,7 @@ export function territoryCache(directory) {
   const values=new Map(),pending=new Map(),retryAfter=new Map(),queue=[];
   const ttl=15*60000;
   let active=0;
-  const path=country=>join(directory,'territory-v1-'+country+'.json');
+  const path=country=>join(directory,'territory-v2-'+country+'.json');
   function runNext() {
     if(active>=2 || !queue.length)return;
     const {country,resolve,reject}=queue.shift();

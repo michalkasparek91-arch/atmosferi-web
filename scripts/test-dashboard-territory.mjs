@@ -10,7 +10,7 @@ test('saved country maps survive a panel restart and are cached separately', asy
   t.after(()=>rm(dir,{recursive:true,force:true}));
   const at=Date.now();
   for(const country of ['AT','DE']){
-    await writeFile(join(dir,'territory-v1-'+country+'.json'),JSON.stringify({country,at,categories:[]}));
+    await writeFile(join(dir,'territory-v2-'+country+'.json'),JSON.stringify({country,at,categories:[]}));
   }
   for(const read of [territoryCache(dir),territoryCache(dir)]){
     for(const country of ['AT','DE','AT']){
