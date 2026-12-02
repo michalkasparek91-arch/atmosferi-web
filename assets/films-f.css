@@ -313,3 +313,7 @@
   .v-uses { grid-template-columns: 1fr; }
   .v-uses li { min-height: 0; }
 }
+
+/* Compact editorial buying path; no additional enquiry CTA or media load. */
+.v-buying-guide { margin: 24px var(--pad) 0; font-size: 15px; line-height: 1.5; }
+.v-buying-guide a { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }

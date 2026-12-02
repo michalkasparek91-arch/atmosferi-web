@@ -269,3 +269,19 @@ const villaSchemas=[...villaHtml.matchAll(/<script type="application\/ld\+json">
 const villaEnquiry=new URL(simulate('/'+villaGuide,['site'],villaSchemas,['start.html?lang=en&from=viz'])[0],host);
 assert.equal(villaEnquiry.searchParams.get('via'),'guide_visualisation');
 assert.equal(villaEnquiry.searchParams.get('from'),'viz');
+
+const motionGuide='architectural-animation-and-360-tour-cost.html', motionHtml=read(motionGuide);
+assert.equal(all.get(motionGuide),'visualisation');
+assert(motionHtml.includes('href="studio.html#founder"'),'Motion guide author');
+assert(motionHtml.includes('€1,200 for an architectural film')&&motionHtml.includes('€650 for a 360° tour'),'Motion guide published starting prices');
+for(const price of ['€1,200','€650','€1,600','€400']) assert(read('pricing.html').includes('<strong>'+price+'</strong>'),'Motion price parity '+price);
+for(const source of ['films.html','architectural-animation-brief-shot-list-checklist.html','architectural-360-virtual-tour-mobile-qa-checklist.html','architectural-cgi-for-luxury-villas.html']) assert(read(source).includes('href="'+motionGuide+'"'),'Motion guide incoming link '+source);
+assert(read('sitemap.xml').includes('<loc>'+host+'/'+motionGuide+'</loc>'),'Motion guide sitemap');
+const motionSchemas=[...motionHtml.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m=>m[1]);
+const motionEnquiry=new URL(simulate('/'+motionGuide,['site'],motionSchemas,['start.html?lang=en&from=film'])[0],host);
+assert.equal(motionEnquiry.searchParams.get('via'),'guide_visualisation');
+assert.equal(motionEnquiry.searchParams.get('from'),'film');
+const motionHub=simulate('/'+motionGuide,['site'],motionSchemas,['films.html#tour360'])[0];
+const motionHubEnquiry=new URL(simulate(motionHub,['bridge'],[],['start.html?from=film'])[0],host);
+assert.equal(motionHubEnquiry.searchParams.get('via'),'guide_visualisation');
+assert.equal(motionHubEnquiry.searchParams.get('from'),'film');

@@ -54,5 +54,8 @@
     ["Skip to content", "Zum Inhalt springen", "Přeskočit na obsah"],
     ["Films & 360° tours", "Filme & 360°-Touren", "Filmy a 360° prohlídky"]
   ];
+  rows.push(["Compare film and 360° tour costs (English guide) ↗","Kosten für Filme und 360°-Touren vergleichen (englischer Leitfaden) ↗","Porovnat ceny filmů a 360° prohlídek (anglický průvodce) ↗"]);
+  D.fr = D.fr || {};
+  D.fr["Compare film and 360° tour costs (English guide) ↗"] = "Comparer les prix des films et visites à 360° (guide en anglais) ↗";
   rows.forEach(function (r) { if (!(r[0] in D.de)) D.de[r[0]] = r[1]; if (!(r[0] in D.cs)) D.cs[r[0]] = r[2]; });
 })();
