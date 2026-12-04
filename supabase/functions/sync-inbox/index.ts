@@ -23,6 +23,8 @@ const MAX_PER_RUN = 120;     // headers only; full messages are downloaded just 
 const TIME_BUDGET_MS = 60_000; // stop early and save progress well before the edge function limit
 const OWN = /@atmosferi\.com$/i;
 const DAEMON = /(mailer-daemon|postmaster|mail delivery (subsystem|system)|delivery status notification)/i;
+const UNSUB_SUBJECT = /^(odhlásit|odhlasit|odhlášení|unsubscribe|abmelden|abbestellen|se désabonner|désinscription|avmeld|wypisz)/i;
+const UNSUB_TEXT = /(odhlaste mě|odhlaste mne|nechci (už |již )?dostávat|nepište mi|vyřaďte|unsubscribe me|remove me from|stop emailing|keine (weiteren )?e-?mails|bitte austragen|ne plus m'envoyer|désabonnez)/i;
 const AUTO_SUBJECT = /^(automatic reply|auto(matic)?[- ]?reply|autoreply|out of (the )?office|automatická odpověď|automatische antwort|abwesenheit|absence|réponse automatique|fraværende|poza biurem|nepřítomn)/i;
 
 type Header = { key: string; value: string };
@@ -92,6 +94,17 @@ async function blockAddress(db: SupabaseClient, email: string, reason: string) {
   }
 }
 
+// An opt-out reply blocks the address for every campaign and takes the lead out of sending.
+async function optOutAddress(db: SupabaseClient, email: string) {
+  await db.from("email_recipient_suppression").upsert({ email, reason: "reply_unsubscribe" }, { onConflict: "email", ignoreDuplicates: true });
+  await db.from("agency_outreach_leads").update({ outreach_status: "do_not_contact", updated_at: new Date().toISOString() }).eq("email", email);
+  const { data: leads } = await db.from("marketing_leads").select("id,tags").eq("email", email);
+  for (const l of leads || []) {
+    const tags = [...new Set([...(l.tags || []), "email:suppressed", "email:unsubscribed"])];
+    await db.from("marketing_leads").update({ outreach_email_ready: false, marketing_notifications: false, tags }).eq("id", l.id);
+  }
+}
+
 async function classify(db: SupabaseClient, fromName: string, subject: string, text: string) {
   try {
     const keys = await getApiKeys(db);
@@ -145,7 +158,7 @@ Deno.serve(async (req: Request) => {
   // Breadcrumbs: if the platform stops the function mid-run, the admin still sees how far it got.
   const step = (text: string) => db.from("email_inbox_sync_state").update({ last_error: `Probíhá: ${text}` }).eq("id", 1);
   await step("připojuji se ke schránce");
-  const stats = { replies: 0, bounces: 0, blocked: 0, auto: 0, skipped: 0, scanned: 0, more: false };
+  const stats = { replies: 0, bounces: 0, blocked: 0, unsubscribed: 0, auto: 0, skipped: 0, scanned: 0, more: false };
   const client = new MiniImap(25_000);
 
   try {
@@ -176,7 +189,10 @@ Deno.serve(async (req: Request) => {
       const known = await contactedSet(db, metas.map(m => m.from).filter(f => f && !OWN.test(f) && !DAEMON.test(f)));
       const isDaemonMeta = (m: Meta) => DAEMON.test(m.from) || DAEMON.test(m.name)
         || /delivery status notification|undeliver|nedoručiteln|unzustellbar|returned mail/i.test(m.subject);
-      const wantedCount = metas.filter(m => isDaemonMeta(m) || known.has(m.from)).length;
+      // Opt-out mails ("Odhlásit", "Unsubscribe") count even from an address we do not know.
+      const isWanted = (m: Meta) => isDaemonMeta(m) || known.has(m.from)
+        || (!!m.from && !OWN.test(m.from) && UNSUB_SUBJECT.test(m.subject.replace(/^(re|aw|odp|sv|fw|wg):\s*/i, "").trim()));
+      const wantedCount = metas.filter(m => isWanted(m)).length;
 
       // Pass 2: bounces and messages from people we wrote to, downloaded 10 at a time
       // (first 200 kB of each: headers and text, never the big attachments).
@@ -185,10 +201,10 @@ Deno.serve(async (req: Request) => {
       for (let idx = 0; idx < metas.length; idx++) {
         const meta = metas[idx];
         if (Date.now() > deadline) break;
-        const wantedMeta = isDaemonMeta(meta) || known.has(meta.from);
+        const wantedMeta = isWanted(meta);
         if (!wantedMeta) { stats.scanned++; stats.skipped++; lastUid = meta.uid; continue; }
         if (!sources.has(meta.uid)) {
-          const batch = metas.slice(idx).filter(m => isDaemonMeta(m) || known.has(m.from)).slice(0, 10).map(m => m.uid);
+          const batch = metas.slice(idx).filter(m => isWanted(m)).slice(0, 10).map(m => m.uid);
           await db.from("email_inbox_sync_state").update({
             uid_validity: validity, last_uid: lastUid, last_error: `Probíhá: stahuji zprávy ${done + 1}–${done + batch.length} z ${wantedCount}`,
           }).eq("id", 1);
@@ -238,14 +254,20 @@ Deno.serve(async (req: Request) => {
             // 3) A real reply
             const { data: exists } = await db.from("email_replies").select("id").eq("message_id", messageId).maybeSingle();
             if (!exists) {
-              const ai = await classify(db, p.from?.name || from, subject, text);
+              // The footer link and Gmail's unsubscribe send "Odhlásit"/"Unsubscribe"; a bare "ne" counts too.
+              // These are recognised without AI so an opt-out never depends on a model's guess.
+              const optOut = UNSUB_SUBJECT.test(subject.replace(/^(re|aw|odp|sv|fw|wg):\s*/i, "").trim())
+                || /^(ne|no|nein|non|nei|nie)[.!]?$/i.test(text.trim())
+                || UNSUB_TEXT.test(text.slice(0, 600));
+              const ai = optOut ? { sentiment: "unsubscribe", draft: "" } : await classify(db, p.from?.name || from, subject, text);
               const { error } = await db.from("email_replies").insert({
                 message_id: messageId, kind: "reply", from_email: from, from_name: p.from?.name || from, subject, body_text: text,
                 ai_sentiment: ai.sentiment, ai_draft_reply: ai.draft, status: "unread", received_at: receivedAt,
               });
               if (!error) stats.replies++;
               if (ai.sentiment === "unsubscribe") {
-                await db.from("email_recipient_suppression").upsert({ email: from, reason: "reply_unsubscribe" }, { onConflict: "email", ignoreDuplicates: true });
+                await optOutAddress(db, from);
+                stats.unsubscribed++;
               }
             }
           }

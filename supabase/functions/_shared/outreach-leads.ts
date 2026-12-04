@@ -27,17 +27,26 @@ export function isEligibleForOutreach(lead: Record<string, any>, templateSlug: s
     && (!lead.outreach_template_slug || lead.outreach_template_slug === templateSlug);
 }
 
-/** ID kontaktů, které už pro danou šablonu leží v outboxu (nesmí se poslat znovu). */
-async function excludedLeadIds(db: SupabaseClient, slug: string): Promise<Set<string>> {
+/**
+ * ID kontaktů, které už leží v outboxu u JAKÉKOLI šablony (nesmí dostat další oslovení).
+ * Dřív se vylučovalo jen podle stejné šablony, takže dvě šablony se stejným oborem
+ * a jazykem mohly stejnou firmu oslovit dvakrát. Výsledek se 60 s drží v paměti,
+ * protože přehled se počítá pro desítky šablon za sebou.
+ */
+const excludedCache = new WeakMap<object, { at: number; ids: Set<string> }>();
+async function excludedLeadIds(db: SupabaseClient, _slug: string): Promise<Set<string>> {
+  const cached = excludedCache.get(db as object);
+  if (cached && Date.now() - cached.at < 60_000) return cached.ids;
   const excluded = new Set<string>();
   for (let from = 0; ; from += 1000) {
     const { data, error } = await db.from("email_outbox").select("lead_id")
-      .eq("template_slug", slug).not("lead_id", "is", null)
+      .not("lead_id", "is", null)
       .order("id").range(from, from + 999);
     if (error) throw error;
     for (const row of data) excluded.add(row.lead_id);
     if (data.length < 1000) break;
   }
+  excludedCache.set(db as object, { at: Date.now(), ids: excluded });
   return excluded;
 }
 

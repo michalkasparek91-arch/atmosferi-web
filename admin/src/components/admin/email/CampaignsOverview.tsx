@@ -188,6 +188,15 @@ export default function CampaignsOverview({ acquisitionOnly = false }: { acquisi
   void qc.invalidateQueries({ queryKey: ["campaigns-templates"] });
   void qc.invalidateQueries({ queryKey: ["campaigns-agency"] });
  }
+ async function setDispatch(on: boolean, limit?: number) {
+  if (on && !window.confirm("Spustit automatické odesílání akvizice? E-maily začnou odcházet skutečným kontaktům.")) return;
+  setBusy("dispatch");
+  const { error } = await db.rpc("admin_set_email_dispatch", { p_enabled: on, p_daily_limit: limit ?? null });
+  setBusy(null);
+  if (error) return toast.error(/admin_set_email_dispatch|function/i.test(error.message) ? "Chybí migrace 20261204100000_acquisition_resume.sql" : error.message);
+  toast.success(on ? "Akvizice běží" : "Akvizice pozastavena");
+  void qc.invalidateQueries({ queryKey: ["email-dispatch-state"] });
+ }
  const open = (r: Row) => r.group === "agency" ? navigate("/emaily/agentury")
   : navigate("/emaily/sablony", { state: { editTemplateId: r.key } });
 
@@ -197,7 +206,15 @@ export default function CampaignsOverview({ acquisitionOnly = false }: { acquisi
    <div className="rounded-[20px] bg-white p-5 col-span-2">
     <div className="flex items-center gap-2 text-sm">
      <span className={`h-2 w-2 rounded-full ${dispatch?.safety_paused ? "bg-red-500" : dispatch?.enabled ? "bg-foreground" : "bg-neutral-300"}`} />
-     <span className="font-medium">Akvizice: {dispatch?.safety_paused ? "pozastaveno kvůli doručitelnosti" : dispatch?.enabled ? `odesílá automaticky (${dispatch.provider})` : "rozesílání vypnuté"}</span>
+     <span className="font-medium">Akvizice: {dispatch?.safety_paused ? "pozastaveno kvůli doručitelnosti" : dispatch?.enabled ? `odesílá automaticky (${dispatch.provider}), max ${dispatch.daily_limit}/den` : "rozesílání vypnuté"}</span>
+     {dispatch && <span className="ml-auto flex items-center gap-1.5">
+      <input type="number" min={1} max={300} defaultValue={dispatch.daily_limit} aria-label="Denní limit akvizice"
+       className="w-20 h-8 text-sm" onBlur={e => { const v = Number(e.target.value); if (v && v !== dispatch.daily_limit) void setDispatch(dispatch.enabled && !dispatch.safety_paused, v); }} />
+      <Button size="sm" variant={dispatch.enabled && !dispatch.safety_paused ? "outline" : "default"} disabled={busy !== null}
+       onClick={() => void setDispatch(!(dispatch.enabled && !dispatch.safety_paused))}>
+       {dispatch.enabled && !dispatch.safety_paused ? "Pozastavit" : "Spustit akvizici"}
+      </Button>
+     </span>}
     </div>
     <div className="flex items-center gap-2 text-sm mt-2">
      <span className={`h-2 w-2 rounded-full ${agency?.settings?.enabled ? "bg-foreground" : "bg-neutral-300"}`} />
