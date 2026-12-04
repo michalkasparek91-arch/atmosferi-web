@@ -1,0 +1,19 @@
+/* Atmosferi: understated legal information, in normal document flow. */
+.at-legal{box-sizing:border-box;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:.65rem 1.5rem;padding:1rem clamp(1rem,4vw,3rem);margin:0 auto;width:100%;font-size:clamp(.75rem,1vw,.875rem);line-height:1.55;border-top:1px solid currentColor;overflow-wrap:anywhere;opacity:.85}
+.at-legal a,.at-legal-notice a,.at-policy a{text-decoration:underline;text-underline-offset:.2em;color:inherit}
+.at-legal [data-legal-identity]{flex:1 1 32rem;min-width:0}
+.at-legal a[data-legal-link]{flex:0 1 auto}
+.at-legal-standalone{padding:1rem 0}
+.at-legal-notice{font-size:.875rem;line-height:1.5;margin:1rem 0;grid-column:1/-1;color:inherit}
+.at-policy{min-height:100vh;background:#f5f2eb;color:#25231e;font-family:inherit}
+.at-policy-main{max-width:780px;padding:clamp(1.25rem,5vw,4rem);margin:0 auto}
+.at-policy-main header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1rem;align-items:center;margin-bottom:3rem}
+.at-policy-main nav{display:flex;flex-wrap:wrap;gap:.75rem;font-size:.85rem}
+.at-policy-main nav [aria-current=page]{font-weight:700}
+.at-policy-brand{font-size:1.5rem;font-weight:600}
+.at-policy-main h1{font-size:clamp(2rem,6vw,4rem);line-height:1.1;margin:0 0 1rem}
+.at-policy-main h2{font-size:1.25rem;line-height:1.3;margin:2rem 0 .6rem}
+.at-policy-main p{font-size:1rem;line-height:1.75;margin:.75rem 0}
+.at-policy-date{opacity:.7}
+.at-policy-main section{margin-bottom:1.5rem}
+@media(max-width:600px){.at-legal{display:grid;gap:.6rem}.at-policy-main header{margin-bottom:2rem}}
